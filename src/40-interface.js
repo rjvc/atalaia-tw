@@ -145,11 +145,22 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
   const pin = () => {
     if (!vv || !MOB() || box.classList.contains('drag')) { if (box.style.transform) box.style.transform = ''; return; }
     box.style.transform = '';
-    const s = vv.scale || 1, H = document.documentElement.clientHeight;
-    if (Math.abs(s - 1) < 0.01 && Math.abs(vv.offsetLeft) < 1 && Math.abs(vv.offsetTop) < 1 && Math.abs(vv.height - H) < 2) return;
-    const r = box.getBoundingClientRect(), gapB = H - r.bottom, gapL = r.left;
-    const tx = vv.offsetLeft + gapL / s - r.left, ty = vv.offsetTop + vv.height - gapB / s - r.bottom;
+    // A área do fixo mede-se com uma sonda: documentElement.clientHeight dá a altura da página inteira quando a
+    // página não tem <!doctype> (modo quirks, como a versão móvel do jogo), e empurrava o painel para fora do ecrã
+    const f = fixedArea(); if (!f) return;
+    const s = vv.scale || 1;
+    if (Math.abs(s - 1) < 0.01 && Math.abs(vv.offsetLeft - f.left) < 1 && Math.abs(vv.offsetTop - f.top) < 1 && Math.abs(vv.height - f.height) < 2) return;
+    const r = box.getBoundingClientRect(), gapB = Math.max(0, f.bottom - r.bottom), gapL = Math.max(0, r.left - f.left);
+    let tx = vv.offsetLeft + gapL / s - r.left, ty = vv.offsetTop + vv.height - gapB / s - r.bottom;
+    // nunca deixar o topo do painel acima da parte visível
+    const topAfter = r.bottom + ty - r.height / s; if (topAfter < vv.offsetTop) ty += vv.offsetTop - topAfter;
+    if (!isFinite(tx) || !isFinite(ty)) return;
     box.style.transformOrigin = '0 100%'; box.style.transform = `translate(${tx}px,${ty}px) scale(${1 / s})`;
+  };
+  let probe = null;
+  const fixedArea = () => {
+    if (!probe || !probe.isConnected) { probe = document.createElement('div'); probe.setAttribute('aria-hidden', 'true'); probe.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;visibility:hidden;pointer-events:none;z-index:-1'; box.parentElement.appendChild(probe); }
+    const p = probe.getBoundingClientRect(); return p.width > 0 && p.height > 0 ? p : null;
   };
   let pinQ = 0; const raf = window.requestAnimationFrame ? f => window.requestAnimationFrame(f) : f => setTimeout(f, 16);
   const pinSoon = () => { if (!pinQ) pinQ = raf(() => { pinQ = 0; pin(); }); };

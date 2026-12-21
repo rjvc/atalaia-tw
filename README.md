@@ -84,3 +84,6 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 
 ## 6.0.4
 - Telemóvel: o balão minimizado e o painel ficam presos à parte visível do ecrã (com zoom, com a barra do browser a esconder-se e quando a página do jogo tem transformações).
+
+## 6.0.5
+- Telemóvel: corrige o painel deslocado para cima na 6.0.4 (a versão móvel do jogo não tem doctype e a altura do ecrã vinha errada).
