@@ -31,6 +31,8 @@
       big: [...barbs].sort((a, b) => b.p - a.p).slice(0, 6),
       bonus: bonus.sort((a, b) => a.d - b.d).slice(0, 8),
       players: pl.slice(0, 15), nPlayers: pl.length,
+      // pontos de todos os jogadores no raio (sem bárbaras): mediana e os mais fortes, que são a ameaça real
+      ptsStats: (() => { const s = pl.map(p => p.pts).sort((a, b) => a - b); if (!s.length) return null; const top = [...pl].sort((a, b) => b.pts - a.pts).slice(0, 3).map(p => ({ name: p.name, pts: p.pts, d: p.d })); return { n: s.length, med: s[Math.floor((s.length - 1) / 2)] + (s.length % 2 ? 0 : (s[s.length / 2] - s[s.length / 2 - 1]) / 2), top }; })(),
       tribes: Object.values(tribes).sort((a, b) => b.n - a.n).slice(0, 6),
       // conquistas dos últimos 7 dias dentro do raio: o melhor sinal de quem anda a fazer nobres perto
       conq: cq.split('\n').map(l => l.split(',')).filter(a => a.length >= 4 && vxy[a[0]] && a[2] !== '0' && +a[2] !== +gd.player.id).map(a => ({ id: +a[0], ...vxy[a[0]], t: +a[1] * 1000, by: (players[a[2]] || {}).name || '?', byId: +a[2], byPts: (players[a[2]] || {}).pts || 0, fromBarb: a[3] === '0' })).sort((a, b) => b.t - a.t).slice(0, 10),

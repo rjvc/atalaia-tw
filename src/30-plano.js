@@ -10,9 +10,12 @@
     if (t != null && (known == null || t >= known)) return t;
     return known; // o total lido é menor do que o que se vê em casa e na busca: leitura errada, usar o mínimo conhecido
   };
+  // Em recrutamento, lido na última visita ao Recrutar. Total lido + fila lida = total quando a fila acabar,
+  // mesmo que parte da fila já tenha acabado entretanto (essas unidades ainda não estão no total guardado)
+  const unitQ = u => { const b = get('d_' + (U[u] ? U[u][4] : 'barracks'), null), q = b && isObj(b.q) && isNum(b.q[u]) ? b.q[u] : 0; return q > 0 ? q : 0; };
   function status(st, i) {
     if (st.t === 'build') { const cur = +(V.buildings[st.b] || 0), q = (get('queue', {})[st.b] || 0); return cur >= st.lvl ? 'feito' : Math.max(cur, q) >= st.lvl ? 'fila' : 'falta'; }
-    if (st.t === 'unit') { const t = unitTot(st.u); return t == null ? (manual[i] ? 'feito' : 'falta') : t >= st.n ? 'feito' : 'falta'; }
+    if (st.t === 'unit') { const t = unitTot(st.u); return t == null ? (manual[i] ? 'feito' : 'falta') : t >= st.n ? 'feito' : t + unitQ(st.u) >= st.n ? 'fila' : 'falta'; }
     return manual[i] ? 'feito' : 'falta';
   }
   const label = st => st.t === 'build' ? (B[st.b] ? B[st.b][0] : st.b) + ' ' + st.lvl : st.t === 'unit' ? (U[st.u] ? U[st.u][0] : st.u) + ': ter ' + fmt(st.n) : (st.txt || 'Nota');
@@ -107,7 +110,7 @@
       if (!n) return;
       out.push([u, n]); bud = bud.map((x, k) => x - n * c[k]); pop -= n * U[u][2];
     };
-    const tot = u => unitTot(u) || 0;
+    const tot = u => (unitTot(u) || 0) + unitQ(u);
     if (+V.buildings.stable > 0) take('spy', cfg.spy - tot('spy'));
     if (+V.buildings.stable >= 3 && researched('light') !== false) take('light', cfg.light - tot('light'));
     const [a, b] = cfg.mix.split(':').map(Number);

@@ -30,8 +30,14 @@
     if (!hist.length || now - hist[hist.length - 1][0] > 3 * 3600000) { hist.push([now, pts]); while (hist.length > 40) hist.shift(); setG('tbp_pts_' + pid, hist); }
     const old = hist.find(x => now - x[0] >= 20 * 3600000 && now - x[0] <= 72 * 3600000);
     const day = old ? (pts - old[1]) / ((now - old[0]) / 86400000) : null;
-    const mp = get('map', null), avg = mp && mp.players.length ? mp.players.reduce((a, x) => a + x.pts, 0) / mp.players.length : null;
-    add('Pontos', fmt(pts) + (day != null ? ` (+${fmt(day)}/dia)` : ''), avg && pts < avg * 0.5 ? 'y' : 'g', avg ? `vizinhos: média ${fmt(avg)}` : '', link('ranking'));
+    // Vizinhos: só jogadores (as bárbaras não entram). A média engana (muitos pequenos, poucos grandes):
+    // mediana de todos no raio e os mais fortes. Mapas guardados por versões antigas só têm os 15 mais próximos
+    const mp = get('map', null), ps = mp && isObj(mp.ptsStats) && isNum(mp.ptsStats.med) ? mp.ptsStats : null;
+    const near15 = mp && Array.isArray(mp.players) ? mp.players.filter(x => isObj(x) && isNum(x.pts)) : [];
+    const med = ps ? ps.med : near15.length ? (s => s[Math.floor((s.length - 1) / 2)])(near15.map(x => x.pts).sort((a, b) => a - b)) : null;
+    const top = (ps && Array.isArray(ps.top) ? ps.top : [...near15].sort((a, b) => b.pts - a.pts).slice(0, 3)).filter(x => isObj(x) && isNum(x.pts));
+    const vizTxt = med == null ? '' : `vizinhos${ps ? ' (' + fmt(ps.n) + ' no raio)' : ''}: mediana ${fmt(Math.round(med))}${top.length ? ' · mais fortes ' + top.map(x => esc(String(x.name || '?')) + ' ' + fmt(x.pts)).join(', ') : ''}`;
+    add('Pontos', fmt(pts) + (day != null ? ` (+${fmt(day)}/dia)` : ''), med && pts < med * 0.5 ? 'y' : top.length && top[0].pts > pts * 5 ? 'y' : 'g', vizTxt, link('ranking'));
     return `<table class="vis tbp-ev"><tr><th>Indicador</th><th style="text-align:right">Valor</th></tr>${rows.join('')}</table>` + renderNobre();
   }
 

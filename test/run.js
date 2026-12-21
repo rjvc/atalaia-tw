@@ -43,7 +43,28 @@ console.log('Leitores (fragmentos reais do jogo)');
 { // Recrutar com fila (sintético)
   const { api, d } = load({ screen: 'train', body: fx('train-fila.html') });
   const sp = api.parseTrainSplit(d);
-  eq(sp.barracks.qEnd, today(23, 10, 0), 'fila: quartel acaba hoje às 23:10'); eq(sp.stable.qEnd, today(0, 15, 30, 1), 'fila: estábulo acaba amanhã às 00:15:30');
+  eq(sp.barracks.qEnd, today(23, 50, 0), 'fila: quartel acaba hoje às 23:50'); eq(sp.stable.qEnd, today(0, 15, 30, 1), 'fila: estábulo acaba amanhã às 00:15:30');
+  eq([sp.barracks.q, sp.stable.q], [{ spear: 10, sword: 26 }, { light: 2 }], 'fila: unidades em recrutamento (pelo nome e pelo ícone)');
+}
+{ // Evolução: pontos dos vizinhos por mediana e mais fortes, não pela média
+  const base = { t: NOW, R: 15, myPts: 505, ring: [], big: [], bonus: [], tribes: [], conq: [], threats: [], targets: [] };
+  const players = [40, 60, 90, 120, 177, 300, 4800].map((p, i) => ({ id: i + 1, name: 'J' + (i + 1), pts: p, d: i + 1 }));
+  const { api, errs } = load({ store: { map_50001: Object.assign({ players, nPlayers: 7, ptsStats: { n: 30, med: 95, top: [{ name: 'Grande', pts: 9100, d: 6 }, { name: 'Medio', pts: 4800, d: 7 }] } }, base) } });
+  const t = api.renderEvol().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  eq(errs, [], 'evolução: sem erros');
+  ok(/30 no raio\): mediana 95 · mais fortes Grande 9 ?100, Medio 4 ?800/.test(t) && !/média/.test(t), 'evolução: mediana e mais fortes', t.slice(0, 400));
+  const o = load({ store: { map_50001: Object.assign({ players, nPlayers: 7 }, base) } });
+  ok(/vizinhos: mediana 120 · mais fortes J7/.test(o.api.renderEvol().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')), 'evolução: mapa antigo usa os 15 mais próximos');
+}
+{ // Plano: unidades em recrutamento contam (57 espadachins + 26 na fila chegam para "ter 60")
+  const plan = { steps: [{ t: 'unit', u: 'sword', n: 60 }, { t: 'unit', u: 'spear', n: 200 }] };
+  const { api, errs } = load({ store: { plan_50001: plan, d_barracks_50001: { t: NOW, tot: { spear: 135, sword: 57 }, qEnd: NOW + 3600000, q: { spear: 19, sword: 26 } } } });
+  eq(errs, [], 'plano com fila: sem erros');
+  eq([api.status(plan.steps[0], 0), api.status(plan.steps[1], 1)], ['fila', 'falta'], 'plano: espadachins na fila chegam, lanceiros não');
+  eq(api.nextStep() && api.nextStep().i, 1, 'plano: passo seguinte salta o que já está na fila');
+  ok(/135 \+ 19 em recrutamento/.test(api.renderPlano().replace(/<[^>]+>/g, ' ')), 'plano: mostra as unidades em recrutamento');
+  const old = load({ store: { plan_50001: plan, d_barracks_50001: { t: NOW, tot: { sword: 57 }, qEnd: 0 } } });
+  eq(old.api.status(plan.steps[0], 0), 'falta', 'plano: dados antigos sem fila continuam a funcionar');
 }
 { // Edifício principal
   const { api, d } = load({ screen: 'main', body: fx('main.html') });

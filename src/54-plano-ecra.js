@@ -14,7 +14,7 @@
           detail = `<div class="tbp-next">${nb.L < s0.lvl ? 'Agora o nível ' + nb.L + ': ' : ''}${nb.c.map((x, k) => rIco(k) + fmt(x)).join(' ')} · ${st}${nb.c.some(x => x > +V.storage_max) ? ' <span class="warn">(maior do que o armazém)</span>' : ''} <a class="btn" href="${link('main')}">Principal</a></div>`;
           if (screen === 'main') { const row = document.getElementById('main_buildrow_' + s0.b); if (row) row.classList.add('tbp-buildhl'); }
         }
-      } else if (s0.t === 'unit') detail = `<div class="tbp-next">tens ${fmt(unitTot(s0.u) || 0)} <a class="btn" href="${link('train')}">Recrutar</a></div>`;
+      } else if (s0.t === 'unit') detail = `<div class="tbp-next">tens ${fmt(unitTot(s0.u) || 0)}${unitQ(s0.u) ? ' + ' + fmt(unitQ(s0.u)) + ' em recrutamento' : ''} <a class="btn" href="${link('train')}">Recrutar</a></div>`;
       else detail = '<div class="tbp-next"><button class="btn" id="tbp-done">Marcar como feito</button></div>';
     }
     const stepRow = (s, i) => `<tr data-i="${i}"${i === ni ? ' class="tbp-cur"' : ''}><td>${dot(stats[i] === 'feito' ? 'g' : stats[i] === 'fila' ? 'y' : 'b')}<span style="${stats[i] === 'feito' ? 'text-decoration:line-through;color:#8a7a5c' : ''}">${esc(label(s))}</span>${stats[i] === 'fila' ? ' <span class="mut">na fila</span>' : ''}${i === ni ? detail : ''}</td></tr>`;

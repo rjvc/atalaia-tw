@@ -33,13 +33,28 @@
     });
     const rows = [...doc.querySelectorAll('[id^="trainqueue_wrap"] tr, .trainqueue_wrap tr')].filter(r => /Cancelar/.test(r.textContent) && parseWhen(r.textContent));
     const qEnd = rows.length ? parseWhen(rows[rows.length - 1].textContent) : 0;
-    return { t: Date.now(), tot, qEnd };
+    // Unidades em recrutamento ("19 Lanceiros"): somam por unidade para o plano não pedir o que já está na fila
+    const q = {};
+    rows.forEach(r => { const u = queueUnit(r), m = r.textContent.match(/(\d[\d.]*)/); if (u && m) q[u] = (q[u] || 0) + parseInt(m[1].replace(/\./g, ''), 10); });
+    return { t: Date.now(), tot, qEnd, q };
+  }
+  // Unidade de uma linha da fila: pelo ícone (classe ou imagem com o id da unidade) ou pelo nome em português
+  const QN = [['marcher', /arqueiros? a cavalo/], ['heavy', /cavalaria pesada/], ['light', /cavalaria leve/], ['spear', /lanceiro/], ['sword', /espadach/],
+    ['axe', /viking|b[áa]rbaro/], ['archer', /arqueiro/], ['spy', /batedor/], ['ram', /ar[íi]ete/], ['catapult', /catapulta/], ['knight', /paladino/], ['snob', /nobre/]];
+  function queueUnit(r) {
+    for (const el of r.querySelectorAll('[class], img')) {
+      const c = [...el.classList].find(x => U[x.replace(/^unit_/, '')]); if (c) return c.replace(/^unit_/, '');
+      const s = (el.getAttribute('src') || '').match(/unit_(\w+?)(?:_\w+)?\.(?:png|webp|gif)/); if (s && U[s[1]]) return s[1];
+    }
+    const t = (r.cells && r.cells[0] ? r.cells[0] : r).textContent.toLowerCase();
+    const f = QN.find(([, re]) => re.test(t)); return f ? f[0] : null;
   }
   // Ecrã Recrutar (screen=train): quartel e estábulo na mesma página
   function parseTrainSplit(doc) {
     const all = parseTrain(doc); if (!all) return null;
     const qOf = k => { const w = doc.querySelector('#trainqueue_wrap_' + k) || doc.querySelector('[id*="trainqueue"][id*="' + k + '"]'); if (!w) return 0; const rows = [...w.querySelectorAll('tr')].filter(r => /Cancelar/.test(r.textContent) && parseWhen(r.textContent)); return rows.length ? parseWhen(rows[rows.length - 1].textContent) : 0; };
-    const pick = k => { const t = {}; Object.keys(all.tot).forEach(u => { if (U[u] && U[u][4] === k) t[u] = all.tot[u]; }); return { t: Date.now(), tot: t, qEnd: qOf(k) }; };
+    const only = (o, k) => { const t = {}; Object.keys(o).forEach(u => { if (U[u] && U[u][4] === k) t[u] = o[u]; }); return t; };
+    const pick = k => ({ t: Date.now(), tot: only(all.tot, k), qEnd: qOf(k), q: only(all.q, k) });
     return { barracks: pick('barracks'), stable: pick('stable') };
   }
   // Fila de obras. No computador cada obra é uma linha com a classe buildorder_X; na versão móvel a estrutura pode

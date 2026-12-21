@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atalaia (Tribos)
 // @namespace    atalaia-tribos
-// @version      6.0.2
+// @version      6.0.3
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
 // @grant        GM_getValue
@@ -253,13 +253,28 @@
     });
     const rows = [...doc.querySelectorAll('[id^="trainqueue_wrap"] tr, .trainqueue_wrap tr')].filter(r => /Cancelar/.test(r.textContent) && parseWhen(r.textContent));
     const qEnd = rows.length ? parseWhen(rows[rows.length - 1].textContent) : 0;
-    return { t: Date.now(), tot, qEnd };
+    // Unidades em recrutamento ("19 Lanceiros"): somam por unidade para o plano não pedir o que já está na fila
+    const q = {};
+    rows.forEach(r => { const u = queueUnit(r), m = r.textContent.match(/(\d[\d.]*)/); if (u && m) q[u] = (q[u] || 0) + parseInt(m[1].replace(/\./g, ''), 10); });
+    return { t: Date.now(), tot, qEnd, q };
+  }
+  // Unidade de uma linha da fila: pelo ícone (classe ou imagem com o id da unidade) ou pelo nome em português
+  const QN = [['marcher', /arqueiros? a cavalo/], ['heavy', /cavalaria pesada/], ['light', /cavalaria leve/], ['spear', /lanceiro/], ['sword', /espadach/],
+    ['axe', /viking|b[áa]rbaro/], ['archer', /arqueiro/], ['spy', /batedor/], ['ram', /ar[íi]ete/], ['catapult', /catapulta/], ['knight', /paladino/], ['snob', /nobre/]];
+  function queueUnit(r) {
+    for (const el of r.querySelectorAll('[class], img')) {
+      const c = [...el.classList].find(x => U[x.replace(/^unit_/, '')]); if (c) return c.replace(/^unit_/, '');
+      const s = (el.getAttribute('src') || '').match(/unit_(\w+?)(?:_\w+)?\.(?:png|webp|gif)/); if (s && U[s[1]]) return s[1];
+    }
+    const t = (r.cells && r.cells[0] ? r.cells[0] : r).textContent.toLowerCase();
+    const f = QN.find(([, re]) => re.test(t)); return f ? f[0] : null;
   }
   // Ecrã Recrutar (screen=train): quartel e estábulo na mesma página
   function parseTrainSplit(doc) {
     const all = parseTrain(doc); if (!all) return null;
     const qOf = k => { const w = doc.querySelector('#trainqueue_wrap_' + k) || doc.querySelector('[id*="trainqueue"][id*="' + k + '"]'); if (!w) return 0; const rows = [...w.querySelectorAll('tr')].filter(r => /Cancelar/.test(r.textContent) && parseWhen(r.textContent)); return rows.length ? parseWhen(rows[rows.length - 1].textContent) : 0; };
-    const pick = k => { const t = {}; Object.keys(all.tot).forEach(u => { if (U[u] && U[u][4] === k) t[u] = all.tot[u]; }); return { t: Date.now(), tot: t, qEnd: qOf(k) }; };
+    const only = (o, k) => { const t = {}; Object.keys(o).forEach(u => { if (U[u] && U[u][4] === k) t[u] = o[u]; }); return t; };
+    const pick = k => ({ t: Date.now(), tot: only(all.tot, k), qEnd: qOf(k), q: only(all.q, k) });
     return { barracks: pick('barracks'), stable: pick('stable') };
   }
   // Fila de obras. No computador cada obra é uma linha com a classe buildorder_X; na versão móvel a estrutura pode
@@ -559,9 +574,12 @@
     if (t != null && (known == null || t >= known)) return t;
     return known; // o total lido é menor do que o que se vê em casa e na busca: leitura errada, usar o mínimo conhecido
   };
+  // Em recrutamento, lido na última visita ao Recrutar. Total lido + fila lida = total quando a fila acabar,
+  // mesmo que parte da fila já tenha acabado entretanto (essas unidades ainda não estão no total guardado)
+  const unitQ = u => { const b = get('d_' + (U[u] ? U[u][4] : 'barracks'), null), q = b && isObj(b.q) && isNum(b.q[u]) ? b.q[u] : 0; return q > 0 ? q : 0; };
   function status(st, i) {
     if (st.t === 'build') { const cur = +(V.buildings[st.b] || 0), q = (get('queue', {})[st.b] || 0); return cur >= st.lvl ? 'feito' : Math.max(cur, q) >= st.lvl ? 'fila' : 'falta'; }
-    if (st.t === 'unit') { const t = unitTot(st.u); return t == null ? (manual[i] ? 'feito' : 'falta') : t >= st.n ? 'feito' : 'falta'; }
+    if (st.t === 'unit') { const t = unitTot(st.u); return t == null ? (manual[i] ? 'feito' : 'falta') : t >= st.n ? 'feito' : t + unitQ(st.u) >= st.n ? 'fila' : 'falta'; }
     return manual[i] ? 'feito' : 'falta';
   }
   const label = st => st.t === 'build' ? (B[st.b] ? B[st.b][0] : st.b) + ' ' + st.lvl : st.t === 'unit' ? (U[st.u] ? U[st.u][0] : st.u) + ': ter ' + fmt(st.n) : (st.txt || 'Nota');
@@ -656,7 +674,7 @@
       if (!n) return;
       out.push([u, n]); bud = bud.map((x, k) => x - n * c[k]); pop -= n * U[u][2];
     };
-    const tot = u => unitTot(u) || 0;
+    const tot = u => (unitTot(u) || 0) + unitQ(u);
     if (+V.buildings.stable > 0) take('spy', cfg.spy - tot('spy'));
     if (+V.buildings.stable >= 3 && researched('light') !== false) take('light', cfg.light - tot('light'));
     const [a, b] = cfg.mix.split(':').map(Number);
@@ -751,6 +769,8 @@
       big: [...barbs].sort((a, b) => b.p - a.p).slice(0, 6),
       bonus: bonus.sort((a, b) => a.d - b.d).slice(0, 8),
       players: pl.slice(0, 15), nPlayers: pl.length,
+      // pontos de todos os jogadores no raio (sem bárbaras): mediana e os mais fortes, que são a ameaça real
+      ptsStats: (() => { const s = pl.map(p => p.pts).sort((a, b) => a - b); if (!s.length) return null; const top = [...pl].sort((a, b) => b.pts - a.pts).slice(0, 3).map(p => ({ name: p.name, pts: p.pts, d: p.d })); return { n: s.length, med: s[Math.floor((s.length - 1) / 2)] + (s.length % 2 ? 0 : (s[s.length / 2] - s[s.length / 2 - 1]) / 2), top }; })(),
       tribes: Object.values(tribes).sort((a, b) => b.n - a.n).slice(0, 6),
       // conquistas dos últimos 7 dias dentro do raio: o melhor sinal de quem anda a fazer nobres perto
       conq: cq.split('\n').map(l => l.split(',')).filter(a => a.length >= 4 && vxy[a[0]] && a[2] !== '0' && +a[2] !== +gd.player.id).map(a => ({ id: +a[0], ...vxy[a[0]], t: +a[1] * 1000, by: (players[a[2]] || {}).name || '?', byId: +a[2], byPts: (players[a[2]] || {}).pts || 0, fromBarb: a[3] === '0' })).sort((a, b) => b.t - a.t).slice(0, 10),
@@ -1249,8 +1269,14 @@ ${accLine}${others}
     if (!hist.length || now - hist[hist.length - 1][0] > 3 * 3600000) { hist.push([now, pts]); while (hist.length > 40) hist.shift(); setG('tbp_pts_' + pid, hist); }
     const old = hist.find(x => now - x[0] >= 20 * 3600000 && now - x[0] <= 72 * 3600000);
     const day = old ? (pts - old[1]) / ((now - old[0]) / 86400000) : null;
-    const mp = get('map', null), avg = mp && mp.players.length ? mp.players.reduce((a, x) => a + x.pts, 0) / mp.players.length : null;
-    add('Pontos', fmt(pts) + (day != null ? ` (+${fmt(day)}/dia)` : ''), avg && pts < avg * 0.5 ? 'y' : 'g', avg ? `vizinhos: média ${fmt(avg)}` : '', link('ranking'));
+    // Vizinhos: só jogadores (as bárbaras não entram). A média engana (muitos pequenos, poucos grandes):
+    // mediana de todos no raio e os mais fortes. Mapas guardados por versões antigas só têm os 15 mais próximos
+    const mp = get('map', null), ps = mp && isObj(mp.ptsStats) && isNum(mp.ptsStats.med) ? mp.ptsStats : null;
+    const near15 = mp && Array.isArray(mp.players) ? mp.players.filter(x => isObj(x) && isNum(x.pts)) : [];
+    const med = ps ? ps.med : near15.length ? (s => s[Math.floor((s.length - 1) / 2)])(near15.map(x => x.pts).sort((a, b) => a - b)) : null;
+    const top = (ps && Array.isArray(ps.top) ? ps.top : [...near15].sort((a, b) => b.pts - a.pts).slice(0, 3)).filter(x => isObj(x) && isNum(x.pts));
+    const vizTxt = med == null ? '' : `vizinhos${ps ? ' (' + fmt(ps.n) + ' no raio)' : ''}: mediana ${fmt(Math.round(med))}${top.length ? ' · mais fortes ' + top.map(x => esc(String(x.name || '?')) + ' ' + fmt(x.pts)).join(', ') : ''}`;
+    add('Pontos', fmt(pts) + (day != null ? ` (+${fmt(day)}/dia)` : ''), med && pts < med * 0.5 ? 'y' : top.length && top[0].pts > pts * 5 ? 'y' : 'g', vizTxt, link('ranking'));
     return `<table class="vis tbp-ev"><tr><th>Indicador</th><th style="text-align:right">Valor</th></tr>${rows.join('')}</table>` + renderNobre();
   }
 
@@ -1296,7 +1322,7 @@ ${accLine}${others}
           detail = `<div class="tbp-next">${nb.L < s0.lvl ? 'Agora o nível ' + nb.L + ': ' : ''}${nb.c.map((x, k) => rIco(k) + fmt(x)).join(' ')} · ${st}${nb.c.some(x => x > +V.storage_max) ? ' <span class="warn">(maior do que o armazém)</span>' : ''} <a class="btn" href="${link('main')}">Principal</a></div>`;
           if (screen === 'main') { const row = document.getElementById('main_buildrow_' + s0.b); if (row) row.classList.add('tbp-buildhl'); }
         }
-      } else if (s0.t === 'unit') detail = `<div class="tbp-next">tens ${fmt(unitTot(s0.u) || 0)} <a class="btn" href="${link('train')}">Recrutar</a></div>`;
+      } else if (s0.t === 'unit') detail = `<div class="tbp-next">tens ${fmt(unitTot(s0.u) || 0)}${unitQ(s0.u) ? ' + ' + fmt(unitQ(s0.u)) + ' em recrutamento' : ''} <a class="btn" href="${link('train')}">Recrutar</a></div>`;
       else detail = '<div class="tbp-next"><button class="btn" id="tbp-done">Marcar como feito</button></div>';
     }
     const stepRow = (s, i) => `<tr data-i="${i}"${i === ni ? ' class="tbp-cur"' : ''}><td>${dot(stats[i] === 'feito' ? 'g' : stats[i] === 'fila' ? 'y' : 'b')}<span style="${stats[i] === 'feito' ? 'text-decoration:line-through;color:#8a7a5c' : ''}">${esc(label(s))}</span>${stats[i] === 'fila' ? ' <span class="mut">na fila</span>' : ''}${i === ni ? detail : ''}</td></tr>`;
@@ -1974,6 +2000,6 @@ ${accLine}${others}
   setInterval(() => { if (document.hidden) return; if (getG('tbp_auto', true)) refresh(false); else if (tab === 'agora' || tab === 'evol') safeRender(); }, 30000);
   try { if (W.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
   // Gancho para os testes automáticos (não é usado no jogo)
-  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, recommend, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderAgora, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
+  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, recommend, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
   }
 })();
