@@ -1,0 +1,76 @@
+# Atalaia
+
+Centro de controlo para o Tribos (userscript para Tampermonkey). Lê e calcula; cada ação no jogo é um clique do jogador.
+
+## Usar
+
+Com o Tampermonkey instalado, abrir este link e carregar em Instalar:
+
+https://raw.githubusercontent.com/rjvc/atalaia-tw/main/atalaia.user.js
+
+O Tampermonkey verifica atualizações sozinho (ou em Painel > Utilitários > Verificar atualizações).
+Os dados guardados mantêm-se entre versões.
+
+Só funciona em mundos .com.pt: os leitores dependem do texto em português.
+
+## Publicar uma versão
+
+1. Subir `@version` em `src/00-cabecalho.js` (e em `package.json`). Sem subir a versão, o Tampermonkey ignora a atualização.
+2. `npm test` (monta `atalaia.user.js` e testa).
+3. Commit e push para `main`, com `atalaia.user.js` incluído.
+
+## Desenvolver
+
+    npm install        # só para os testes (jsdom)
+    npm run build      # junta src/*.js em atalaia.user.js
+    npm test           # monta e corre os testes
+    npm run fuzz       # teste de stress: todos os ecrãs x telemóvel/computador x dados vazios, normais e estragados (cerca de 8 min)
+
+O userscript é um único ficheiro. `build.js` junta os módulos de `src/` pela ordem do nome; todos partilham o mesmo âmbito.
+
+| Módulo | Conteúdo |
+|---|---|
+| 00-cabecalho, 01-arranque | Cabeçalho do userscript, arranque e mensagem de erro visível |
+| 10-mundo, 12-config-do-mundo | Valores de recurso (PT119) e leitura das configurações reais do mundo |
+| 11-utilitarios | Armazenamento por aldeia, formatos, registo das aldeias |
+| 20-leitores | Leitura das páginas do jogo (busca, recrutar, obras, comandos, ataques, ferreiro) |
+| 21-sincronizacao | Quando ler: ecrã atual, ações do jogador, horas previstas |
+| 30-plano, 31-busca, 32-mapa | Plano, noite, recrutamento recomendado, divisão ótima da busca, vizinhança |
+| 40-interface | Estilos, painel, navegação, arrastar e redimensionar |
+| 50 a 55 | Ecrãs do painel: Resumo, Evolução, Tropas, Vizinhos, Plano, Envio |
+| 60-ecras-do-jogo | Ferramentas por página do jogo (Saque, Recrutar, Busca, Principal) |
+| 70-montagem, 80-tempo-real, 99-inicio | Desenho, eventos, contagens, arranque |
+
+## Testes
+
+`test/run.js` carrega o script montado numa página simulada com os fragmentos de `test/fixtures/`.
+Os fragmentos vêm do jogo, reduzidos, sem tokens e anonimizados (nomes, ids e coordenadas trocados).
+Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
+
+## Regras
+
+- Sem automatismos: um gesto do jogador, uma ação no jogo.
+- Pedidos ao servidor só com motivo, um de cada vez.
+- Sem travessões nem emojis no código e na interface.
+
+## 5.6.0
+- Resumo: bloco "Antes de dormir" (busca até acordar, fila noturna, recompensas, hora a que o armazém enche).
+- Resumo: conselho de mercado quando antecipa a próxima obra; alerta de batedores fora de casa.
+- Ataques: comboio de nobres detetado; atalho "snipe" que preenche a hora de regresso.
+- Evolução: caminho até ao 1.º nobre com custos, prazo, recurso que trava e alvos de conquista.
+- Assistente de Saque: histórico das cargas (esgotada / sempre cheia) e ordenação por rendimento.
+
+## 6.0.0
+- Qualquer mundo PT: dados guardados por mundo (o PT119 continua a ler o que já tinha); unidades, edifícios, níveis máximos, arqueiros, paladino, igreja, vigia, busca e nobres por moedas ou pacotes lidos da configuração do mundo.
+- Separador Conta (Conta Premium, 2+ aldeias): aldeias que precisam de ti por urgência com botão Seguinte; apoio a enviar para ataques prováveis; recursos entre aldeias (o mercado preenche); operação com hora de saída de cada aldeia (a praça preenche o alvo); função de cada aldeia com plano-modelo.
+- Assistente de Saque: "só as desta aldeia" esconde bárbaras mais perto de outra aldeia tua.
+- Leitores das Visualizações testados com páginas sintéticas: confirmar com as reais.
+- Ações diretas: Recrutar (preenche e submete), Construir (botão do jogo), Enviar no mercado, alvo e todas as tropas na praça.
+- Envio rápido A/B continua pelas "Bárbaras por atacar" quando a lista do assistente acaba.
+- 1.º botão da navegação: menu com os ecrãs do jogo, abertos diretamente.
+- Nunca usa pontos Premium: cliques do Atalaia recusam botões Premium (construção mais barata, conclusões pagas, troca premium) e, se o jogo perguntar por pontos Premium, cancela e desmarca "não voltar a perguntar".
+
+## 6.0.1
+- Atualizações automáticas pelo Tampermonkey a partir do GitHub.
+- Testes e fragmentos anonimizados.
+

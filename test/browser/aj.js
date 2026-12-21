@@ -1,0 +1,21 @@
+const {chromium, devices}=require('playwright');const fs=require('fs');
+const src=fs.readFileSync(require('path').resolve(__dirname, '../..') + '/' + 'atalaia.user.js','utf8'),jq=fs.readFileSync('/tmp/node_modules/jquery/dist/jquery.min.js','utf8');
+(async()=>{
+ const b=await chromium.launch({executablePath:''+(process.env.CHROME||'/usr/bin/google-chrome')+'',args:['--no-sandbox']});
+ const ctx=await b.newContext({...devices['Desktop Chrome']});const p=await ctx.newPage();
+ const hits=[];p.on('pageerror',e=>console.log('PAGEERR',e.message));
+ await p.route('**/game.php*',r=>{const u=r.request().url();hits.push(u.replace(/^.*\?/,''));if(/ajaxaction/.test(u))return r.fulfill({contentType:'application/json',body:'{}'});r.fulfill({contentType:'text/html',body:`<!doctype html><html><body><div id="content_value">x</div></body></html>`})});
+ await p.goto('https://pt119.tribalwars.com.pt/game.php?village=50001&screen=overview_villages');
+ await p.evaluate(([src,jq])=>{const S=Math.floor(Date.now()/1000);const now=Date.now();const store={tbp_auto:false,tbp_tab:'agora',d_main_50001:{t:now,q:{},qEnd:0},d_barracks_50001:{t:now,tot:{},qEnd:0}};
+  const j=document.createElement('script');j.textContent=jq;document.head.appendChild(j);
+  window.UI={SuccessMessage:()=>{},ErrorMessage:()=>{}};
+  window.game_data={device:'desktop',screen:'overview_villages',player:{id:9,points:'600',incomings:'0',date_started:String(S-6*86400)},village:{id:50001,name:'A',x:355,y:612,wood:100,stone:100,iron:100,wood_prod:0.08,stone_prod:0.08,iron_prod:0.06,storage_max:4247,pop:440,pop_max:600,buildings:{main:'10',farm:'8',storage:'8',wall:'10',stable:'3',smith:'5',barracks:'5'}}};
+  window.GM_getValue=(k,v)=>k in store?store[k]:v;window.GM_setValue=(k,v)=>store[k]=v;window.GM_notification=()=>{};
+  const s=document.createElement('script');s.textContent=src;document.head.appendChild(s);},[src,jq]);
+ await p.waitForTimeout(800);hits.length=0;
+ const ev=()=>p.evaluate(()=>{const r=[...document.querySelectorAll('#tbp-body tr')].map(t=>t.innerText.replace(/\s+/g,' ')).join(' | ');return r.slice(0,220)});
+ const before=await ev();
+ await p.evaluate(()=>{game_data.village={...game_data.village,wood:3000,stone:3000,iron:3000};$.post('game.php?village=50001&screen=barracks&ajaxaction=train&mode=train',{});});
+ await p.waitForTimeout(2000);
+ console.log('requests:',hits.join(' || '));console.log('before:',before);console.log('after :',await ev());
+ await b.close();})();

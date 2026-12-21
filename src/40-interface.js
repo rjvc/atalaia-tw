@@ -1,0 +1,265 @@
+  // ================= Interface =================
+  const css = `
+#tbp{position:fixed;right:8px;bottom:8px;z-index:12000;width:min(440px,calc(100vw - 16px));height:min(560px,calc(100vh - 16px));min-width:280px;min-height:140px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);display:flex;flex-direction:column;margin:0;background:#f4e4bc;border:1px solid #7d510f;box-shadow:0 6px 22px rgba(0,0,0,.45);font:12px Verdana,Arial,sans-serif;resize:both;overflow:hidden}
+#tbp.min{height:auto!important;min-height:0;width:auto!important;min-width:0;resize:none}
+#tbp.min>h4.head .sp{flex:none;margin-right:4px}
+#tbp.drag{opacity:.85;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+#tbp>h4.head{display:flex;align-items:center;gap:6px;cursor:move;margin:0;user-select:none;touch-action:none;flex:none}
+#tbp .tbp-btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:22px;height:20px;border-radius:3px}
+#tbp .tbp-btn:hover{background:rgba(255,255,255,.35)}
+#tbp .tbp-grip{opacity:.55;display:inline-flex}
+#tbp .tbp-taps{display:inline-flex;gap:4px;flex-wrap:wrap}#tbp .tbp-taps .btn{margin:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#tbp .tbp-taps .btn.holding{outline:2px solid #c0392b;outline-offset:1px}
+#tbp .tbp-key{width:22px;text-align:center}
+#tbp .tbp-cnt{display:inline-block;min-width:16px;padding:0 4px;margin-left:4px;border-radius:8px;background:#c0392b;color:#fff;font-size:10px;font-weight:bold;text-align:center;line-height:15px}
+#tbp>h4.head .sp{flex:1}
+#tbp>h4.head svg{width:14px;height:14px;flex:none}
+#tbp .widget_content{overflow:auto;padding:0 4px 4px;display:block;flex:1;min-height:0;margin:0}
+#tbp #tbp-ctx:empty{display:none}
+#tbp tr.tbp-cur>td{font-weight:bold;background:rgba(255,255,255,.35)}#tbp .tbp-next{font-weight:normal;margin:4px 0 2px 16px;color:#2b1d0e}
+#tbp table.vis th{background:#dec393!important;color:#3b2a14!important;text-shadow:none!important;font-weight:bold}
+#tbp table.vis th a,#tbp table.vis th a:visited{color:#603000!important;text-decoration:none}
+#tbp a,#tbp a:visited{color:#603000}#tbp a.btn,#tbp a.btn:visited,#tbp a.btn:hover{color:#fff!important;display:inline-block;width:auto;text-decoration:none;min-height:0;padding:3px 10px;font-size:12px;line-height:16px;vertical-align:middle;margin:0 0 0 6px}#tbp td,#tbp p,#tbp label,#tbp summary{color:#2b1d0e}#tbp .mut{color:#6b5a3e}#tbp .warn{color:#b3261e}#tbp .ok{color:#2c6e1c}
+#tbp .tbp-nav{display:flex;flex-wrap:nowrap;gap:2px;padding:3px 4px;background:#e8d5a8;border-bottom:1px solid #c1a264;flex:none}
+#tbp .tbp-nb{position:relative;display:inline-flex;flex-direction:column;align-items:center;gap:1px;flex:1 1 0;min-width:0;justify-content:center;padding:3px 0;border:0;border-radius:3px;background:none;color:#603000;font:bold 10px Verdana,Arial,sans-serif;cursor:pointer}
+#tbp .tbp-nb span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tbp .tbp-nb svg{width:16px;height:16px;flex:none}
+#tbp .tbp-nb .tbp-cnt{position:absolute;top:0;left:calc(50% + 4px);margin:0}
+#tbp .tbp-nb:hover{background:rgba(255,255,255,.45)}
+#tbp .tbp-nb.selected{background:#f4e4bc;color:#000;box-shadow:inset 0 -2px 0 #9a3a12}
+#tbp .tbp-caret{width:10px!important;height:10px!important;vertical-align:-1px;margin-left:1px}
+#tbp-go{position:fixed;z-index:2147483000;font:bold 12px Verdana,Arial,sans-serif;min-width:190px;max-height:60vh;overflow:auto;background:#f4e4bc;border:1px solid #7d510f;border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.3);padding:3px 0}
+#tbp-go[hidden]{display:none}
+#tbp-go a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;color:#603000;font-weight:bold;text-decoration:none;white-space:nowrap}
+#tbp-go a:hover,#tbp-go a:focus{background:#e3c98e;outline:none}
+#tbp-go a.cur{color:#000;background:#ecd7a5}
+#tbp-go .tbp-dotm{width:6px;height:6px;border-radius:50%;background:#9a3a12;flex:none}
+#tbp .tbp-nb .tbp-cnt{font-style:normal;margin-left:2px}
+#tbp.min .tbp-nav{display:none}
+#tbp .tbp-state{display:flex;align-items:center;gap:6px;margin:4px 0 6px;padding:6px 8px;border-radius:4px;font-size:12px;line-height:1.3}
+#tbp .tbp-state svg{width:18px;height:18px;flex:none}
+#tbp .tbp-state span{color:inherit;opacity:.9}
+#tbp .tbp-state.s0{background:#dfe9cf;color:#2c5a14}
+#tbp .tbp-state.s1{background:#f6e1a6;color:#6b4a00}
+#tbp .tbp-state.s2{background:#f3c7c0;color:#8a1c12}
+#tbp .tbp-inc{text-align:right;white-space:nowrap}
+#tbp .tbp-lv{display:inline-block;padding:1px 6px;border-radius:9px;font-size:10px;font-weight:bold;color:#fff;background:#6b5a3e}
+#tbp .tbp-lv.l0{background:#2f6b8a}#tbp .tbp-lv.l1{background:#8a7a5c}#tbp .tbp-lv.l2{background:#d35400}#tbp .tbp-lv.l3{background:#c0392b}
+#tbp button.tbp-lv{border:0;cursor:pointer;font-family:inherit;padding:3px 9px}#tbp .tbp-lv.on{outline:2px solid #3b2a14;outline-offset:1px}
+#tbp:not(.min) #tbp-badge{display:none}
+#tbp summary::-webkit-details-marker{display:none}
+#tbp summary:before{content:'+ ';font-weight:bold}
+#tbp details[open]>summary:before{content:'- '}
+#tbp.min .widget_content{display:none}
+#tbp table.vis{width:100%;margin:0 0 6px}
+#tbp table.vis td,#tbp table.vis th{padding:3px 4px;vertical-align:middle}
+#tbp .modemenu{width:100%;margin:0 0 6px;position:sticky;top:0;z-index:2}
+#tbp .tbp-grp th{font-size:11px}
+#tbp .tbp-grp td{line-height:1.5}
+#tbp .modemenu td{text-align:center;cursor:pointer;white-space:nowrap}
+#tbp .modemenu,#tbp .modemenu tbody{display:block}#tbp .modemenu tr{display:flex;flex-wrap:wrap}#tbp .modemenu td{flex:1 0 auto;padding:3px 6px}
+#tbp .modemenu td.tbp-here a{font-weight:bold}
+#tbp .tbp-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle;border:1px solid rgba(0,0,0,.35)}
+#tbp .r{background:#c0392b}#tbp .y{background:#e0a800}#tbp .g{background:#3a7d22}#tbp .b{background:#2f6b8a}
+#tbp .mut{color:#6b5a3e;font-size:11px}
+#tbp .warn{color:#b3261e;font-weight:bold}
+#tbp .ok{color:#2c6e1c;font-weight:bold}
+#tbp .big{font-size:15px;font-weight:bold}
+#tbp input[type=number],#tbp input[type=text],#tbp input[type=date],#tbp input[type=time],#tbp select{font:12px Verdana,Arial;padding:2px;max-width:100%}
+#tbp details>summary{padding:2px 0}
+#tbp textarea{width:100%;min-height:120px;font:11px monospace;box-sizing:border-box}
+#tbp .btn{margin:2px 2px 2px 0;padding:2px 8px;font-size:11px;line-height:16px}
+#tbp .bar{height:6px;background:#d6c39a;margin-top:2px}#tbp .bar i{display:block;height:100%;background:#7d510f}
+#tbp .icon.header{vertical-align:middle}
+#tbp a{cursor:pointer}
+#tbp :focus-visible{outline:2px solid #c0392b;outline-offset:1px}
+#tbp .tbp-fab{white-space:nowrap;text-align:right}
+#tbp .tbp-fab .btn{min-width:26px;padding:1px 6px;margin:0 4px 0 0}
+#tbp .tbp-fab a{margin-left:2px}
+#tbp .tbp-onway{color:#b3261e;font-size:11px;font-weight:bold}
+#tbp .tbp-att{width:14px;height:14px;vertical-align:-2px}
+#tbp .tbp-thchk{float:right;font-weight:normal;font-size:11px;cursor:pointer}#tbp .tbp-thchk input{vertical-align:middle;margin:0 2px 0 0}
+#tbp summary{list-style:none}#tbp summary::marker{content:''}
+#tbp .tbp-ev td:first-child{width:auto}#tbp .tbp-ev td:last-child{white-space:nowrap;padding-left:8px}
+@media (max-width:700px){
+#tbp{left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%!important;max-width:100%;min-width:0;height:70vh!important;max-height:70vh!important;resize:none;border-radius:12px 12px 0 0;font-size:13px;box-shadow:0 -6px 24px rgba(0,0,0,.45)}
+#tbp.min{left:12px!important;right:auto!important;bottom:12px!important;width:auto!important;background:transparent;border:0;box-shadow:none;border-radius:22px}
+#tbp.min>h4.head{border-radius:22px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#tbp>h4.head{margin:0!important;padding:0 2px 0 14px!important;height:42px!important;min-height:42px;line-height:1!important;display:flex!important;align-items:center;gap:8px;background:linear-gradient(#9a3a12,#7a2a0a)!important;color:#fff!important;border:0!important;border-radius:12px 12px 0 0;font:bold 15px Verdana,Arial,sans-serif!important;font-style:normal!important;text-shadow:none!important;box-sizing:border-box;cursor:pointer}
+#tbp>h4.head .sp{flex:1}
+#tbp>h4.head .tbp-cnt{font-size:11px;line-height:18px;min-width:18px;margin:0}
+#tbp .tbp-btn,#tbp .tbp-btn:hover{background:none!important}
+#tbp .widget_content{background:#f4e4bc;padding:0 6px 8px;-webkit-overflow-scrolling:touch}
+#tbp.min>h4.head{height:40px!important;min-height:40px;padding:0 2px 0 14px!important}
+#tbp.min>h4.head .sp{flex:none}
+#tbp textarea{font-size:16px;min-height:150px}
+#tbp details summary{list-style:none;cursor:pointer;padding:5px 0}
+#tbp .tbp-grip{display:none}
+#tbp .tbp-btn{width:40px;height:40px}
+#tbp .tbp-btn svg{width:18px;height:18px}
+#tbp .tbp-nav{order:3;flex-wrap:nowrap;gap:0;padding:2px 0 calc(2px + env(safe-area-inset-bottom));border-top:1px solid #c1a264;border-bottom:0;background:#ecdcb3;box-shadow:0 -2px 6px rgba(0,0,0,.12)}
+#tbp .tbp-nb{flex:1 1 0;min-width:0;flex-direction:column;gap:2px;padding:6px 0 5px;font-size:10px;font-weight:normal;border-radius:0}
+#tbp .tbp-nb span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tbp .tbp-nb svg{width:20px;height:20px}
+#tbp .tbp-nb.selected{background:none;color:#9a3a12;font-weight:bold;box-shadow:inset 0 3px 0 #9a3a12}
+#tbp .tbp-nb .tbp-cnt{position:absolute;top:2px;left:calc(50% + 4px);margin:0}
+#tbp-go a{padding:12px 16px;font-size:15px}
+#tbp .tbp-state{font-size:13px}
+#tbp button.tbp-lv{min-height:32px;padding:4px 12px;font-size:12px;border-radius:16px}
+#tbp .modemenu,#tbp .modemenu tbody{display:block}
+#tbp .modemenu tr{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#tbp .modemenu td{flex:none;padding:8px 11px;font-size:13px}
+#tbp table.vis td,#tbp table.vis th{padding:5px 5px;font-size:13px}
+#tbp .mut{font-size:12px}
+#tbp .btn{min-height:32px;padding:4px 10px;font-size:13px}
+#tbp .tbp-fab .btn{min-width:42px;min-height:38px;padding:4px 0;font-size:14px}
+#tbp .tbp-fab a{display:inline-block;padding:10px 2px 10px 6px}
+#tbp .tbp-onway{font-size:12px}
+#tbp .tbp-taps{display:flex;width:100%}#tbp .tbp-taps .btn{flex:1;min-height:38px}
+#tbp .widget_content{padding-bottom:8px}
+#tbp .modemenu{box-shadow:0 2px 4px rgba(0,0,0,.12)}
+#tbp .modemenu td.selected{box-shadow:inset 0 -3px 0 #9a3a12}
+#tbp-body td>a:only-child:not(.btn){display:block;padding:3px 0}
+#tbp .tbp-thchk{font-size:12px}
+#tbp input[type=number],#tbp input[type=text],#tbp input[type=date],#tbp input[type=time],#tbp select{font-size:16px;min-height:30px;padding:1px 4px;box-sizing:border-box}
+#tbp .tbp-key{width:30px}
+#tbp input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
+}
+`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const box = document.createElement('div'); box.id = 'tbp'; box.className = 'vis widget';
+  if (getG('tbp_min', false)) box.classList.add('min');
+  const chev = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>';
+  box.innerHTML = `<h4 class="head" title="Arrasta para mover. Duplo clique repõe a posição."><span class="tbp-grip"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><circle cx="8" cy="6" r="1.6"/><circle cx="16" cy="6" r="1.6"/><circle cx="8" cy="12" r="1.6"/><circle cx="16" cy="12" r="1.6"/><circle cx="8" cy="18" r="1.6"/><circle cx="16" cy="18" r="1.6"/></svg></span><span class="sp">Atalaia</span><span id="tbp-cdh"></span><span id="tbp-badge"></span><span class="tbp-btn" id="tbp-min" title="Minimizar (Esc)" tabindex="0" role="button" aria-label="Minimizar ou abrir">${chev}</span></h4><nav class="tbp-nav" id="tbp-tabs" role="tablist"></nav><div class="widget_content"><div id="tbp-ctx"></div><div id="tbp-body"></div></div>`;
+  document.body.appendChild(box);
+  const $ = id => box.querySelector('#' + id);
+  // Secções que abrem e fecham: a versão móvel do jogo bloqueia o comportamento normal, por isso abrimos nós
+  const openDet = new Set();
+  box.addEventListener('click', e => {
+    const sm = e.target.closest('summary'); if (!sm || !box.contains(sm)) return;
+    const d = sm.parentElement; if (!d || d.tagName !== 'DETAILS') return;
+    e.preventDefault(); d.open = !d.open;
+    const key = sm.textContent.trim(); if (d.open) openDet.add(key); else openDet.delete(key);
+  });
+  box.addEventListener('keydown', e => {
+    const t = e.target;
+    if ((e.key === 'Enter' || e.key === ' ') && t.matches && t.matches('[data-tab], #tbp-min, summary')) { e.preventDefault(); t.click(); return; }
+    if (e.key === 'Escape' && !box.classList.contains('min')) { box.classList.add('min'); setG('tbp_min', true); }
+  });
+  const restoreDet = () => box.querySelectorAll('details').forEach(d => { const sm = d.querySelector('summary'); if (sm && openDet.has(sm.textContent.trim())) d.open = true; });
+  $('tbp-min').addEventListener('click', e => { e.stopPropagation(); box.classList.toggle('min'); setG('tbp_min', box.classList.contains('min')); });
+  // Mover livremente (rato e toque) e lembrar posição e tamanho
+  {
+    const head = box.querySelector('h4');
+    const place = (x, y) => { const r = box.getBoundingClientRect(); x = Math.max(0, Math.min(x, innerWidth - Math.min(r.width, innerWidth))); y = Math.max(0, Math.min(y, innerHeight - 28)); Object.assign(box.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' }); };
+    const fitH = h => { box.style.height = 'auto'; box.style.maxHeight = Math.min(h, innerHeight - 8) + 'px'; };
+    const sz = getG('tbp_size', null); if (sz) { box.style.width = sz.w + 'px'; fitH(sz.h); }
+    // ao pegar no canto para redimensionar, volta a altura fixa para o arrasto funcionar
+    box.addEventListener('pointerdown', e => { if (e.target !== box || MOB()) return; const r = box.getBoundingClientRect(), mh = parseFloat(box.style.maxHeight) || r.height; box.style.maxHeight = ''; box.style.height = Math.max(r.height, Math.min(mh, r.height)) + 'px'; });
+    const pos = getG('tbp_pos', null); if (pos) place(pos.x, pos.y);
+    // Tamanho e lugar por defeito: na margem livre ao lado do jogo, sem tapar a página
+    let autoSz = null;
+    const autoFit = () => {
+      if (MOB() || getG('tbp_pos', null) || getG('tbp_size', null)) return;
+      const c = ['#contentContainer', '#main_layout', '#content_value'].map(q => document.querySelector(q)).find(x => x && x.getBoundingClientRect().width > 300);
+      const tb = document.querySelector('#topContainer'), top = Math.max(8, tb ? Math.round(tb.getBoundingClientRect().bottom) + 8 : 8);
+      const h = Math.min(900, innerHeight - top - 8);
+      const st = { left: '', right: '', top: '', bottom: '', width: '', height: '', maxHeight: '' };
+      if (c) {
+        const r = c.getBoundingClientRect(), gapR = Math.floor(innerWidth - r.right - 12), gapL = Math.floor(r.left - 12);
+        if (gapR >= 300) Object.assign(st, { right: '6px', top: top + 'px', bottom: 'auto', width: Math.min(440, gapR) + 'px', height: 'auto', maxHeight: h + 'px' });
+        else if (gapL >= 300) Object.assign(st, { left: '6px', right: 'auto', top: top + 'px', bottom: 'auto', width: Math.min(440, gapL) + 'px', height: 'auto', maxHeight: h + 'px' });
+      }
+      if (!st.width) Object.assign(st, { width: Math.min(360, innerWidth - 16) + 'px', height: 'auto', maxHeight: Math.min(520, Math.round(innerHeight * 0.65)) + 'px' });
+      Object.assign(box.style, st);
+      autoSz = { w: parseInt(st.width, 10) };
+    };
+    autoFit(); setTimeout(autoFit, 600);
+    head.addEventListener('click', e => { if (MOB() && !e.target.closest('.tbp-btn')) { box.classList.toggle('min'); setG('tbp_min', box.classList.contains('min')); } });
+    head.addEventListener('pointerdown', e => {
+      if (MOB() || e.button !== 0 || e.target.closest('.tbp-btn')) return;
+      const r = box.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top; let moved = false;
+      head.setPointerCapture(e.pointerId);
+      const mv = ev => { if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return; moved = true; box.classList.add('drag'); place(ev.clientX - ox, ev.clientY - oy); };
+      const up = () => { head.removeEventListener('pointermove', mv); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up); box.classList.remove('drag'); if (moved) { const r2 = box.getBoundingClientRect(); setG('tbp_pos', { x: Math.round(r2.left), y: Math.round(r2.top) }); } };
+      head.addEventListener('pointermove', mv); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
+    });
+    head.addEventListener('dblclick', e => { if (MOB() || e.target.closest('.tbp-btn')) return; setG('tbp_pos', null); setG('tbp_size', null); ['left', 'top', 'right', 'bottom', 'width', 'height', 'maxHeight'].forEach(k => box.style[k] = ''); autoFit(); });
+    let rz = null; addEventListener('resize', () => { if (getG('tbp_pos', null)) { const r = box.getBoundingClientRect(); place(r.left, r.top); } else { clearTimeout(rz); rz = setTimeout(autoFit, 200); } });
+    let rt = null; if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => {
+      if (MOB() || box.classList.contains('min') || box.classList.contains('drag')) return;
+      if (!box.style.height || box.style.height === 'auto') return; // só interessa quando foi o utilizador a redimensionar
+      clearTimeout(rt); rt = setTimeout(() => { const r = box.getBoundingClientRect(); autoSz = null; setG('tbp_size', { w: Math.round(r.width), h: Math.round(r.height) }); box.style.width = Math.round(r.width) + 'px'; fitH(Math.round(r.height)); }, 600);
+    }).observe(box);
+  }
+  const TABS = [['agora', 'Resumo'], ['tropas', 'Tropas'], ['mapa', 'Vizinhos'], ['evol', 'Evolução'], ['plano', 'Plano'], ['envio', 'Envio']];
+  const ICO = {
+    agora: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+    aqui: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/>',
+    tropas: '<path d="M14.5 17.5 4 7V4h3l10.5 10.5M13 19l6-6M16 16l4 4"/>',
+    mapa: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/>',
+    evol: '<path d="M4 20V11M10 20V5M16 20v-8M21 20H3"/>',
+    plano: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+    envio: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/>',
+    ecras: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    conta: '<path d="M3 21h18M5 21V10l4-3 4 3v11M13 21V6l3-3 3 3v15"/>'
+  };
+  // ===== Nunca gastar pontos Premium =====
+  // Qualquer clique do Atalaia num elemento do jogo passa por aqui. Recusa tudo o que cheire a Premium
+  // (construção mais barata, conclusão paga, troca premium, PP). Se mesmo assim o jogo abrir uma pergunta
+  // sobre pontos Premium nos 4 s seguintes, o Atalaia carrega em Cancelar.
+  const PP_RE = /premium|\bpp\b|btn-bcr|\bbcr\b|cheap|mais barat|instant|conclus[aã]o|finish|buy_|premium_exchange/i;
+  const isPremiumEl = el => { if (!el) return false; const s = [el.className, el.getAttribute && el.getAttribute('href'), el.getAttribute && el.getAttribute('onclick'), el.value, el.title, el.id, el.dataset && JSON.stringify(el.dataset), (el.textContent || '').slice(0, 80)].map(x => String(x || '')).join(' '); return PP_RE.test(s); };
+  let ppWatch = null;
+  const cancelPremiumAsk = () => {
+    clearTimeout(ppWatch && ppWatch.t); if (ppWatch && ppWatch.o) ppWatch.o.disconnect();
+    const check = () => { try { return check0(); } catch (e) { return false; } };
+    const check0 = () => {
+      // só caixas de diálogo pequenas que perguntam por pontos Premium (nunca a página inteira, que tem "Cancelar" de obras)
+      const box2 = [...document.querySelectorAll('.popup_box, [id^="popup_box"], .confirmation-box, .ui-dialog')].filter(b => !box.contains(b) && b.textContent.length < 600 && /pontos premium|premium points/i.test(b.textContent) && b.querySelector('button, .btn')).sort((x, y) => x.textContent.length - y.textContent.length)[0];
+      if (!box2) return false;
+      const keep = box2.querySelector('input[type="checkbox"]'); if (keep && keep.checked) { keep.checked = false; keep.dispatchEvent(new Event('change', { bubbles: true })); }
+      const cancel = [...box2.querySelectorAll('button, .btn, a')].find(b => /cancelar|cancel|n[aã]o\b/i.test(b.textContent));
+      if (cancel) { cancel.click(); toast('O jogo pediu pontos Premium: cancelei. O Atalaia nunca os usa.', false); return true; }
+      return false;
+    };
+    const o = new MutationObserver(() => { if (check()) { o.disconnect(); } });
+    o.observe(document.body, { childList: true, subtree: true });
+    ppWatch = { o, t: setTimeout(() => o.disconnect(), 4000) };
+    setTimeout(check, 50);
+  };
+  const gameClick = el => {
+    if (!el) return false;
+    if (isPremiumEl(el) || (el.form && isPremiumEl(el.form))) { toast('Bloqueado: esta ação usaria pontos Premium.', false); return false; }
+    cancelPremiumAsk(); el.click(); return true;
+  };
+  // Ações que apagam algo: o 1.º toque pede confirmação, o 2.º (até 4 s depois) faz
+  const confirmTwice = b => { if (b.dataset.armed && Date.now() - +b.dataset.armed < 4000) return true; b.dataset.armed = Date.now(); b.dataset.txt = b.dataset.txt || b.textContent; b.textContent = 'Confirmar?'; setTimeout(() => { if (b.isConnected) { b.textContent = b.dataset.txt; delete b.dataset.armed; } }, 4000); return false; };
+  const CARET = '<svg viewBox="0 0 24 24" class="tbp-caret" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  // Menu do 1.º botão: ecrãs do jogo, abertos diretamente (o ponto marca os que têm ferramentas do Atalaia)
+  const GO = () => [['overview', 'Aldeia', 'overview', 0], ['main', 'Edifício principal', 'main', 1], ['train', 'Recrutar', 'train', 1], ['am_farm', 'Assistente de Saque', 'am_farm', 1],
+    WORLD.scav ? ['scav', 'Busca', 'place&mode=scavenge', 1] : null, ['place', 'Praça de reuniões', 'place', 0], +V.buildings.market > 0 ? ['market', 'Mercado', 'market&mode=send', 1] : null,
+    +V.buildings.smith > 0 ? ['smith', 'Ferreiro', 'smith', 0] : null, ['inc', 'Ataques a chegar', 'overview_villages&mode=incomings&subtype=attacks', 0], ['map', 'Mapa', 'map', 0], ['report', 'Relatórios', 'report', 0]].filter(Boolean);
+  const hereKey = () => screen === 'place' && mode === 'scavenge' ? 'scav' : screen === 'overview_villages' && mode === 'incomings' ? 'inc' : screen;
+  const goEl = () => document.getElementById('tbp-go');
+  function goMenu(force) {
+    let m = goEl();
+    const open = force === false ? false : force === true ? true : !(m && !m.hidden);
+    if (!open) { if (m) m.hidden = true; return; }
+    if (!m) { m = document.createElement('div'); m.id = 'tbp-go'; m.className = 'tbp-go'; m.setAttribute('role', 'menu'); document.body.appendChild(m); }
+    m.innerHTML = GO().map(([k, n, sc, tools]) => `<a role="menuitem" href="${link(sc)}"${k === hereKey() ? ' class="cur" aria-current="page"' : ''}>${esc(n)}${tools ? '<i class="tbp-dotm" title="Com ferramentas do Atalaia"></i>' : ''}</a>`).join('');
+    // fora do painel e por cima de tudo: alinhado ao 1.º botão, abre para onde houver espaço
+    const btn = box.querySelector('[data-tab="aqui"]') || $('tbp-tabs'), r = btn.getBoundingClientRect(), H = window.innerHeight, Wd = window.innerWidth;
+    m.hidden = false; m.style.maxHeight = ''; m.style.left = Math.max(4, Math.min(r.left, Wd - m.offsetWidth - 4)) + 'px';
+    const below = H - r.bottom - 8, above = r.top - 8;
+    if (MOB() || below < Math.min(m.offsetHeight, 300) && above > below) { m.style.top = ''; m.style.bottom = (H - r.top + 4) + 'px'; m.style.maxHeight = above + 'px'; }
+    else { m.style.bottom = ''; m.style.top = (r.bottom + 2) + 'px'; m.style.maxHeight = below + 'px'; }
+    const first = m.querySelector('a'); if (first && document.activeElement && document.activeElement.closest && document.activeElement.closest('#tbp-tabs')) first.focus();
+  }
+  document.addEventListener('click', e => { const m = goEl(); if (m && !m.hidden && !m.contains(e.target) && !(e.target.closest && e.target.closest('#tbp [data-tab="aqui"]'))) m.hidden = true; }, true);
+  ['resize', 'scroll'].forEach(ev => window.addEventListener(ev, () => { const m = goEl(); if (m && !m.hidden && !(ev === 'scroll' && m.matches(':hover'))) m.hidden = true; }, true));
+  document.addEventListener('keydown', e => { const m = goEl(); if (e.key === 'Escape' && m && !m.hidden) { m.hidden = true; e.stopPropagation(); } }, true);
+  const navIco = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO.aqui}</svg>`;
+  let tab = getG('tbp_tab', 'agora'), view = null;
+  // Ferramentas do ecrã atual ficam num separador próprio; os outros separadores estão sempre à mão
+  const ctxName = () => ({ am_farm: 'Saque', train: 'Recrutar', barracks: 'Quartel', stable: 'Estábulo', main: 'Principal', smith: 'Ferreiro', overview: 'Aldeia', market: 'Mercado' })[screen] || (screen === 'place' ? (mode === 'scavenge' ? 'Busca' : 'Praça') : 'Este ecrã');
+

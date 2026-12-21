@@ -1,0 +1,351 @@
+// Testes automáticos: carregam o userscript montado numa página simulada (jsdom) com fragmentos reais do jogo.
+const fs = require('fs'), path = require('path');
+const { JSDOM } = require('jsdom');
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'atalaia.user.js'), 'utf8');
+// As ligações das fixtures foram guardadas como "#ecra-id" (sem tokens); aqui voltam à forma que o jogo usa
+const fx = n => fs.readFileSync(path.join(__dirname, 'fixtures', n), 'utf8').replace(/href="#(\w+)(?:-(\d+))?"/g, (m, sc, id) => `href="/game.php?village=50001&screen=${sc}${id ? '&id=' + id : ''}"`);
+const NOW = Date.now(), S = Math.floor(NOW / 1000);
+let pass = 0, fail = 0; const wins = [];
+const ok = (cond, name, extra) => { if (cond) pass++; else { fail++; console.log('  FALHOU: ' + name + (extra !== undefined ? ' -> ' + JSON.stringify(extra) : '')); } };
+const eq = (a, b, name) => ok(JSON.stringify(a) === JSON.stringify(b), name, a);
+
+function load({ screen = 'overview', mode = '', body = '', store = {}, player = {}, village = {}, host = 'pt119', features = {}, pages = {} } = {}) {
+  const dom = new JSDOM(`<!doctype html><html><head><meta charset="utf-8"></head><body>${body}</body></html>`, { url: `https://${host}.tribalwars.com.pt/game.php?village=50001&screen=${screen}${mode ? '&mode=' + mode : ''}`, runScripts: 'outside-only' });
+  const w = dom.window; wins.push(w);
+  w.game_data = { device: 'desktop', screen, features, player: Object.assign({ id: 9, ally: '0', points: '437', incomings: '0', villages: '1', date_started: String(S - 6 * 86400) }, player),
+    village: Object.assign({ id: 50001, name: 'Aldeia Exemplo', x: 355, y: 612, wood: 2494, stone: 1841, iron: 366, wood_prod: 0.077, stone_prod: 0.086, iron_prod: 0.075, storage_max: 6420, pop: 575, pop_max: 854, buildings: { main: '10', farm: '11', storage: '10', wall: '10', stable: '3', smith: '5', barracks: '5', place: '1', wood: '11', stone: '11', iron: '11', market: '4' } }, village) };
+  w.UI = { SuccessMessage() {}, ErrorMessage() {} };
+  w.Timing = { getCurrentServerTime: () => Date.now() };
+  w.fetch = async u => { const k = Object.keys(pages).find(p => String(u).includes(p)); return { text: async () => (k ? pages[k] : '') }; };
+  w.GM_getValue = (k, d) => (k in store ? store[k] : d); w.GM_setValue = (k, v) => { store[k] = v; }; w.GM_notification = () => {};
+  w.unsafeWindow = w; w.scrollTo = () => {};
+  if (!w.matchMedia) w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const errs = []; const ce = console.error; console.error = (...a) => errs.push(a.map(String).join(' '));
+  w.__ATALAIA_TEST__ = {};
+  try { w.eval(SRC.replace(/typeof unsafeWindow/g, 'typeof window.unsafeWindow')); } finally { console.error = ce; }
+  return { w, d: w.document, api: w.__ATALAIA_TEST__, store, errs };
+}
+const pending = [], U_KEYS = ['spear', 'sword', 'axe', 'archer', 'spy', 'light', 'marcher', 'heavy', 'ram', 'catapult', 'knight', 'snob'];
+const sv = (st, k) => st['pt119:' + k] !== undefined ? st['pt119:' + k] : st[k];
+const today = (h, m, s, plusDays = 0) => { const d = new Date(); d.setHours(h, m, s, 0); d.setDate(d.getDate() + plusDays); return d.getTime(); };
+
+console.log('Leitores (fragmentos reais do jogo)');
+{ // Recrutar
+  const { api, d, store, errs } = load({ screen: 'train', body: fx('train.html') });
+  eq(errs, [], 'recrutar: arranca sem erros');
+  eq(api.parseTrain(d).tot, { spear: 94, sword: 53, spy: 30, light: 23 }, 'recrutar: totais por unidade');
+  const sp = api.parseTrainSplit(d);
+  eq(sp.barracks.tot, { spear: 94, sword: 53 }, 'recrutar: quartel'); eq(sp.stable.tot, { spy: 30, light: 23 }, 'recrutar: estábulo');
+  eq([sp.barracks.qEnd, sp.stable.qEnd], [0, 0], 'recrutar: sem fila');
+  eq(sv(store, 'd_barracks_50001') && sv(store, 'd_barracks_50001').tot, { spear: 94, sword: 53 }, 'recrutar: guardado ao abrir o ecrã');
+  ok(/Recrutar/.test(d.querySelector('#tbp-tabs').textContent), 'recrutar: botão do ecrã na navegação');
+}
+{ // Recrutar com fila (sintético)
+  const { api, d } = load({ screen: 'train', body: fx('train-fila.html') });
+  const sp = api.parseTrainSplit(d);
+  eq(sp.barracks.qEnd, today(23, 10, 0), 'fila: quartel acaba hoje às 23:10'); eq(sp.stable.qEnd, today(0, 15, 30, 1), 'fila: estábulo acaba amanhã às 00:15:30');
+}
+{ // Edifício principal
+  const { api, d } = load({ screen: 'main', body: fx('main.html') });
+  const m = api.parseMain(d);
+  eq(m.q, { iron: 12, wood: 12 }, 'principal: níveis em fila'); eq(m.qEnd, today(23, 13, 8), 'principal: fim da fila');
+}
+{ // Vista geral: comandos
+  const body = fx('overview.html').replace('ENDTIME1', S + 34).replace('ENDTIME2', S + 125).replace('ENDTIME3', S + 480);
+  const { api, d } = load({ screen: 'overview', body });
+  const c = api.parseCmds(d);
+  eq(c.out.map(x => x.type), ['volta', 'volta', 'ataque'], 'comandos: tipos'); eq(c.out[2].to, '349|610', 'comandos: destino do ataque');
+  eq(c.out[0].end, (S + 34) * 1000, 'comandos: hora de chegada');
+}
+{ // Busca
+  const html = fx('scavenge.html').replace('RET2', S + 600).replace('RET3', S + 500);
+  const { api } = load({ screen: 'place', mode: 'scavenge', body: html });
+  const s = api.parseScav(html);
+  eq(s.opts.map(o => o.locked), [false, false, false, true], 'busca: opções bloqueadas'); eq(s.opts[0].ret, null, 'busca: opção 1 livre');
+  eq([s.opts[1].ret, s.opts[1].units.spear, s.opts[2].units.sword], [(S + 600) * 1000, 61, 16], 'busca: esquadrões fora');
+  eq([s.home.spear, s.home.light, s.home.spy], [4, 1, 27], 'busca: tropas em casa'); eq(s.opts[3].unlock, { c: [10000, 12000, 10000], dur: 21600 }, 'busca: custo de desbloqueio');
+  const c = api.scavConst(html); eq([c.d1, c.d2, Math.round(c.d3 * 1e4)], [0.45, 1800, 8001], 'busca: constantes da duração');
+}
+{ // Ferreiro
+  const html = fx('smith.html'); const { api, d } = load({ screen: 'smith', body: html });
+  const s = api.parseSmith(html, d); eq([s.lv.light, s.lv.axe], [[1, 1], [0, 0]], 'ferreiro: níveis de pesquisa');
+}
+{ // Ataques a chegar (sintético)
+  const body = fx('incomings.html').replace('INC1', '0:40:00').replace('INC2', '1:10:00');
+  const { api, d } = load({ screen: 'overview_villages', mode: 'incomings', body, player: { incomings: '2' } });
+  const i = api.parseInc(d);
+  eq(i.out.length, 2, 'ataques: duas linhas'); eq([i.out[0].from, i.out[0].to, i.out[0].player], [[362, 615], [355, 612], 'Vizinho Mau'], 'ataques: origem, destino e jogador');
+  ok(Math.abs(i.out[0].end - (Date.now() + 2400000)) < 5000, 'ataques: hora de chegada pelo contador');
+}
+{ // Assistente de Saque
+  const { d, store, errs } = load({ screen: 'am_farm', body: fx('am_farm.html') });
+  eq(errs, [], 'saque: arranca sem erros'); eq(sv(store, 'fa_tpl_50001'), { a: 1201, b: 1202 }, 'saque: modelos A e B'); eq(sv(store, 'fa_lc_50001'), { a: 1, b: 0 }, 'saque: leves por modelo');
+  ok(/A mostrar 2 de 2\. 2 voltaram cheias/.test(d.querySelector('#tbp-fs').textContent), 'saque: cargas cheias (max_loot/1@2x)', d.querySelector('#tbp-fs').textContent);
+}
+
+{ // Assistente de Saque na versão móvel (aldeia em duas linhas): Enviar A tem de encontrar o botão na linha de baixo
+  const { w, d, errs } = load({ screen: 'am_farm', body: fx('am_farm-movel.html'), store: { fa_tpl_50001: { a: 1201, b: 1202 } } });
+  const sent = []; w.Accountmanager = { farm: { sendUnits(l, t, tp) { sent.push([t, tp]); return false; } } };
+  d.querySelectorAll('a.farm_icon').forEach(a => a.addEventListener('click', () => { const m = a.getAttribute('onclick').match(/(\d+), (\d+)\)/); sent.push([+m[1], +m[2]]); }));
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetParent', { get() { return this.style.display === 'none' ? null : this.parentNode; } });
+  eq(errs, [], 'saque móvel: arranca sem erros');
+  const btn = d.querySelector('[data-tap="a"]');
+  btn.dispatchEvent(new w.Event('click', { bubbles: true }));
+  eq(sent, [[60232, 1201]], 'saque móvel: Enviar A encontra o botão na linha de baixo');
+  ok(/A mostrar 2 de 2\. 2 voltaram cheias/.test(d.querySelector('#tbp-fs').textContent), 'saque móvel: grupos contados', d.querySelector('#tbp-fs').textContent);
+}
+
+{ // Edifício principal com blocos em vez de linhas (versão móvel): o painel não pode ficar vazio
+  const plan = { steps: [{ t: 'build', b: 'wood', lvl: 12 }] };
+  const { d, errs } = load({ screen: 'main', body: fx('main-movel.html'), store: { plan_50001: plan } });
+  eq(errs, [], 'principal móvel: sem erros');
+  ok(/Próxima obra do plano/.test(d.querySelector('#tbp-ctx').textContent) && d.querySelectorAll('#tbp-tabs button').length > 3, 'principal móvel: ferramentas e navegação desenhadas', d.querySelector('#tbp').textContent.slice(0, 120));
+  ok(/próximo do plano/.test(d.getElementById('main_buildrow_wood').textContent), 'principal móvel: Bosque marcado');
+}
+
+{ // Fila de obras noutra estrutura (sem classes buildorder_): reconhecer pelo nome; sem fila à vista, não apagar nada
+  const { api, w } = load({ screen: 'main', body: fx('main.html') });
+  const doc = h => new w.DOMParser().parseFromString(h, 'text/html');
+  const m = api.parseMain(doc('<div id="buildqueue"><div class="q"><span>Bosque</span> Nível 12 <span>hoje às 23:13:08</span></div><div class="q"><span>Mina de Ferro</span> Nível 12 <span data-endtime="1797805567"></span></div></div>'));
+  eq(Object.keys(m.q).sort().map(k => k + m.q[k]), ['iron12', 'wood12'], 'fila móvel: edifícios reconhecidos pelo nome');
+  eq(api.parseMain(doc('<div id="buildings_mobile"><div id="main_buildrow_main">Edifício principal</div></div>')), null, 'fila móvel: sem fila à vista não devolve nada');
+  const mob = api.parseMain(doc('<div id="content_value"><div class="box"><h2 class="head">Fila de construção</h2><div class="content"><div class="entry"><img src="x"><div><b>Poço de Argila (nível 12)</b><br>0:45:22 - amanhã às 00:15:58 <a class="btn">-50%</a> <a class="btn">Cancelar</a></div></div></div></div><div class="list"><div><b>Edifício principal (10)</b> 908 908 706 Recursos disponíveis amanhã às 00:03</div><div><b>Quartel (5)</b> <a class="btn">Expandir para o nível 6</a></div></div></div>'));
+  eq([mob.q, mob.qEnd], [{ stone: 12 }, today(0, 15, 58, 1)], 'fila móvel real: Poço de Argila (nível 12), acaba amanhã às 00:15:58');
+}
+
+console.log('Configurações do mundo');
+{
+  const { api } = load();
+  const w = api.parseWorldXml(fx('get_config.xml'), fx('get_unit_info.xml'), fx('get_building_info.xml'));
+  eq([w.cfg.speed, w.cfg.unitSpeed, w.cfg.nightStart, w.cfg.nightEnd, w.cfg.newbieDays, w.cfg.snobDist, w.cfg.cancelSec], [1.5, 0.6, 23, 8, 5, 100, 600], 'mundo: configuração'); eq(w.cfg.coin, [28000, 30000, 25000], 'mundo: custo da moeda');
+  eq([w.units.light.carry, w.units.light.pop, Math.round(w.units.snob.speed * 100)], [80, 4, 3889], 'mundo: unidades'); eq([w.builds.main.c, w.builds.main.f, w.builds.main.max], [[90, 80, 70], [1.26, 1.275, 1.26], 30], 'mundo: edifícios');
+  w.cfg.newbieDays = 7; w.units.light.carry = 100; api.applyWorld(w);
+  eq([api.WORLD.newbieDays, api.U.light[3]], [7, 100], 'mundo: valores lidos substituem os de recurso');
+}
+
+console.log('Regras');
+{
+  const { api } = load();
+  const p = api.scavPlan({ spear: 100, sword: 50 }, [0, 1, 2], { d1: 0.45, d2: 1800, d3: 0.8001102 }, 'max', 0);
+  { const used = p.out.filter(o => o.R), ts = used.map(o => o.t); ok(used.length === 2 && used.every(o => o.i > 0) && Math.max(...ts) / Math.min(...ts) < 1.05, 'busca: opções usadas acabam quase ao mesmo tempo e a opção de 10% fica de fora', p.out.map(o => [o.i, o.R, Math.round(o.t)])); } ok(p.out.reduce((a, o) => a + (o.units.spear || 0), 0) === 100, 'busca: usa todas as tropas no modo máximo');
+  eq(api.guessUnit(7.6 * 10 * 60, 7.6)[0], 'spy', 'ataque: velocidade de batedor'); eq(api.guessUnit(7.6 * 38.888889 * 60, 7.6)[0], 'snob', 'ataque: velocidade de nobre');
+  eq(api.cost('main', 11), [908, 908, 706], 'custos: Edifício principal 11 como no jogo');
+}
+{ // Situação: ataque real com defesa em busca, e ataque a outra aldeia
+  const store = { tbp_villages: { 50001: { name: 'A', x: 355, y: 612, t: NOW }, 80000: { name: 'Segunda', x: 400, y: 600, t: NOW } },
+    d_main_80000: { t: NOW, q: {}, qEnd: NOW - 1000 },
+    d_scav_50001: { t: NOW, home: { spear: 4 }, opts: [{ locked: false, ret: NOW + 3 * 3600000, units: { spear: 90, sword: 50 } }, { locked: false }, { locked: true }, { locked: true }] },
+    d_inc_50001: { t: NOW, out: [{ id: '1', end: NOW + 3600000, from: [362, 615], to: [355, 612], player: 'X' }, { id: '2', end: NOW + 7200000, from: [362, 615], to: [400, 600], player: 'X' }] },
+    tbp_seen: { 1: { R: 7.6 * 38.888889 * 60, t: NOW }, 2: { R: 600, t: NOW } } };
+  const { api, d, errs } = load({ store, player: { incomings: '2', villages: '2' } });
+  const sit = api.situation();
+  eq(errs, [], 'situação: sem erros'); eq([sit.level, sit.real.length, sit.away, sit.unread], [2, 1, 1, 0], 'situação: 1 ataque real aqui, 1 a outra aldeia');
+  eq(sit.lateU, { spear: 90, sword: 50 }, 'situação: tropas em busca que voltam depois do ataque'); eq(sit.wallTarget, 20, 'situação: muralha 20 com ataque real');
+  const ov = api.otherVillages(); eq([ov.length, ov[0].name, ov[0].todo], [1, 'Segunda', ['obras paradas']], 'várias aldeias: resumo da outra aldeia');
+  ok(/Em risco/.test(d.querySelector('#tbp-body').textContent) && /Outras aldeias/.test(d.querySelector('#tbp-body').textContent), 'resumo: estado e bloco das outras aldeias');
+}
+{ // Vizinho fraco não é ameaça
+  const store = { map_50001: { t: NOW, R: 15, myPts: 437, ring: [], big: [], bonus: [], players: [], tribes: [], nPlayers: 0, conq: [], threats: [{ id: 5, name: 'tozada', pts: 995, d: 9.5, grow: 186 }] } };
+  const { api } = load({ store });
+  const sit = api.situation(); eq([sit.level, sit.threats.length, sit.wallTarget], [0, 0, 0], 'vizinhos: 995 pontos não é ameaça para quem tem 437');
+}
+
+console.log('Novidades 5.6');
+{ // Antes de dormir: bloco único, sem as linhas soltas da noite
+  const h = new Date().getHours(), sl = [(h + 1) % 24, (h + 9) % 24];
+  const store = { plan_50001: { steps: [], sleep: sl }, d_scav_50001: { t: NOW, home: { spear: 40, light: 3 }, opts: [{ locked: false }, { locked: false }, { locked: true }, { locked: true }] } };
+  const { api, d, errs } = load({ store, village: { wood: 6000, stone: 6000, iron: 6000 } });
+  eq(errs, [], 'noite: sem erros');
+  const nq = api.nightQueue(); ok(nq.need > 0 && nq.n > 0 && nq.n <= nq.need, 'noite: fila noturna calculada', nq);
+  const rows = api.rowsAgora(), night = rows.filter(r => r.sev === 2).map(r => r.html).join(' | ');
+  ok(/Busca até às/.test(night) && /Fila noturna/.test(night), 'noite: busca e fila dentro do bloco', night);
+  ok(!rows.some(r => r.sev <= 1 && /Noite:|Antes de dormir, gasta/.test(r.html || r.label || '')), 'noite: sem linhas soltas repetidas');
+  ok(/Antes de dormir/.test(d.querySelector('#tbp-body').textContent), 'noite: bloco visível no resumo');
+}
+{ // Mercado: só aconselha quando antecipa a obra
+  const store = { plan_50001: { steps: [{ t: 'build', b: 'wall', L: 11 }] } };
+  const { api } = load({ store, village: { wood: 5000, stone: 100, iron: 3000, stone_prod: 0.01, buildings: { main: '10', farm: '11', storage: '10', wall: '10', stable: '3', smith: '5', barracks: '5', place: '1', wood: '11', stone: '11', iron: '11', market: '4' } } });
+  const mk = api.marketAdvice(); ok(mk && mk.to === 1 && mk.n > 0 && mk.n <= 4000, 'mercado: troca madeira por argila', mk);
+  const { api: a2 } = load({ store, village: { buildings: { main: '10', market: '0', wall: '10' } } });
+  eq(a2.marketAdvice(), null, 'mercado: sem mercado não aconselha');
+}
+{ // Comboio de nobres e atalho para o snipe
+  const store = { d_inc_50001: { t: NOW, out: [{ id: '1', end: NOW + 3600000, from: [362, 615], to: [355, 612], player: 'X' }, { id: '2', end: NOW + 3600400, from: [362, 615], to: [355, 612], player: 'X' }] },
+    tbp_seen: { 1: { R: 35 * 38.888889 * 60, t: NOW }, 2: { R: 35 * 38.888889 * 60, t: NOW } } };
+  const { d, store: st, errs } = load({ store, player: { incomings: '2' } });
+  eq(errs, [], 'comboio: sem erros');
+  ok(/comboio de 2/.test(d.querySelector('#tbp-body').textContent), 'comboio: dois ataques do mesmo sítio no mesmo segundo');
+  const sn = d.querySelector('#tbp-body [data-snipe]'); ok(sn, 'snipe: ligação no ataque provável');
+  if (sn) { sn.click(); ok(/^\d\d:\d\d:\d\d\.000$/.test((sv(st, 'tbp_sendcfg') || {}).cr || ''), 'snipe: hora de regresso preenchida', sv(st, 'tbp_sendcfg')); }
+}
+{ // Nobre: requisitos e alvos
+  const store = { map_50001: { t: NOW, R: 15, myPts: 437, ring: [], big: [], bonus: [], players: [], tribes: [], nPlayers: 0, conq: [], threats: [], targets: [{ id: 3, x: 358, y: 615, p: 450, b: 2, d: 4.2, h: 2.1, kind: 'barb' }] } };
+  const { api, errs } = load({ store });
+  const html = api.renderNobre(); eq(errs, [], 'nobre: sem erros');
+  ok(/Academia/.test(html) && /358\|615/.test(html) && !/NaN|undefined/.test(html), 'nobre: caminho e alvo', html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
+}
+{ // Farm: histórico das cargas marca bárbaras sempre cheias e esgotadas
+  const body = fx('am_farm.html').replace(/max_loot\/1@2x/, 'max_loot/0@2x');
+  const ids = [...body.matchAll(/id="village_(\d+)"/g)].map(m => +m[1]);
+  const store = { fa_hist_50001: Object.fromEntries(ids.map(i => [i, { t: NOW, w: 1, b: '00' }])) };
+  const { d, store: st, errs } = load({ screen: 'am_farm', body, store });
+  eq(errs, [], 'farm histórico: sem erros');
+  const h = sv(st, 'fa_hist_50001') || {}, marked = Object.values(h).filter(x => x.b.length === 3);
+  ok(marked.length >= 1 && /esgotada/.test(d.querySelector('#plunder_list').textContent), 'farm histórico: 3 cargas vazias seguidas marcam "esgotada"', h);
+  ok(d.querySelector('#tbp-fso'), 'farm: ordenar por rendimento disponível');
+}
+
+console.log('Mundo e conta (6.0)');
+{ // Armazenamento por mundo: o PT119 lê as chaves antigas, outro mundo não
+  const old = { plan_50001: { steps: [{ t: 'build', b: 'wall', lvl: 15 }] } };
+  const { api: a1, store: s1 } = load({ store: Object.assign({}, old) });
+  ok(s1['pt119:plan_50001'] === undefined, 'mundo: ler não copia nada');
+  const { d: d2, store: s2 } = load({ host: 'pt120', store: Object.assign({}, old) });
+  ok(!/Muralha 15/.test(d2.querySelector('#tbp').textContent), 'mundo: o PT120 não vê o plano do PT119');
+  ok(Object.keys(s2).every(k => !/^[a-z]/.test(k) || /^(pt120:|tbp_(pos|size|min|tab|every|auto|world_))|^plan_50001$/.test(k)), 'mundo: escritas do PT120 com prefixo', Object.keys(s2));
+}
+{ // Mundo com arqueiros e sem busca nem paladino
+  const cfg = fx('get_config.xml').replace('<archer>0</archer>', '<archer>1</archer>').replace('<knight>3</knight>', '<knight>0</knight>').replace('<scavenging>1</scavenging>', '<scavenging>0</scavenging>');
+  const ui = fx('get_unit_info.xml').replace(/<knight>[\s\S]*?<\/knight>/, '').replace('</spear>', '</spear><archer><build_time>800</build_time><pop>1</pop><speed>20</speed><attack>15</attack><defense>50</defense><defense_cavalry>40</defense_cavalry><defense_archer>5</defense_archer><carry>10</carry></archer>');
+  const { api, errs } = load({});
+  const w = api.parseWorldXml(cfg, ui, fx('get_building_info.xml')); api.applyWorld(w);
+  eq(errs, [], 'mundo arqueiros: sem erros');
+  eq([api.HAS('archer'), api.HAS('knight'), api.WORLD.scav, api.WORLD.archer], [true, false, 0, 1], 'mundo arqueiros: unidades e busca lidas');
+  const p = api.roleTemplate('def'); ok(p.steps.some(s => s.u === 'archer') && !p.steps.some(s => s.u === 'knight'), 'mundo arqueiros: plano defensivo com arqueiros');
+}
+const ACCP = { 'mode=prod': fx('acc-prod.html'), 'mode=buildings': fx('acc-builds.html'), 'mode=units': fx('acc-units.html') };
+{ // Leitores das Visualizações
+  const { api, w } = load({});
+  const doc = h => new w.DOMParser().parseFromString(h, 'text/html');
+  const p = api.parseProd(doc(ACCP['mode=prod']));
+  eq(p && Object.keys(p).length, 3, 'conta: produção com 3 aldeias');
+  eq(p && [p[80001].r, p[80001].cap, p[80001].mer, p[80001].pop, p[80001].qB, p[50001].qB, p[80001].pts], [[6300, 6350, 6400], 6420, [10, 10], [900, 900], false, true, 1500], 'conta: produção lida');
+  const b = api.parseBuilds(doc(ACCP['mode=buildings'])); eq(b && [b[80001].L.main, b[80001].L.wood, b[50001].L.storage], [20, 25, 10], 'conta: edifícios lidos');
+  const u = api.parseUnits(doc(ACCP['mode=units'])); eq(u && [u[80001].own.spear, u[80001].own.heavy, u[80002].own.snob, u[80002].own.axe], [3000, 200, 1, 2000], 'conta: tropas lidas');
+}
+{ // Sincronização, triagem, recursos, apoio, operação e separador
+  const store = { tbp_roles: { 50001: 'coin' }, d_inc_50001: { t: NOW, out: [{ id: '9', end: NOW + 8 * 3600000, from: [350, 630], to: [362, 618], player: 'X' }] }, tbp_seen: { 9: { R: 8 * 3600, t: NOW } } };
+  const { api, d, errs } = load({ store, pages: ACCP, player: { villages: '3', incomings: '1' }, features: { Premium: { active: true } } });
+  pending.push(api.refreshAcc(true).then(okR => {
+    ok(okR && api.accData() && Object.keys(api.accData().v).length === 3, 'conta: lida com 3 pedidos');
+    const tri = api.triage(); ok(tri.length >= 2 && tri[0].v.id === 80001, 'conta: aldeia atacada e cheia primeiro', tri.map(r => r.v.name + ':' + r.why.map(x => x.txt).join(',')));
+    const tr = api.transfers(); ok(tr.length && tr.every(t => t.from !== t.to && t.a.reduce((s, n) => s + n, 0) >= 1000), 'conta: envios de recursos', tr);
+    const sp = api.supportPlan(api.situation()); ok(sp.length === 1 && sp[0].tv && sp[0].tv.id === 80001, 'conta: apoio para a aldeia atacada', sp);
+    const op = api.opPlan({ x: 350, y: 605, arr: NOW + 10 * 3600000, kind: 'ataque' }); ok(op.length === 1 && op[0].v.id === 80002, 'conta: operação só com quem tem aríetes', op.map(x => x.v.name));
+    d.querySelector('[data-tab="conta"]').click();
+    const t = d.querySelector('#tbp-body').textContent; eq(errs, [], 'conta: sem erros');
+    ok(/Precisam de ti/.test(t) && /Seguinte/.test(t) && !/undefined|NaN/.test(t), 'conta: separador desenhado', t.slice(0, 300));
+    d.querySelector('[data-tab="agora"]').click(); ok(/aldeias precisam de ti/.test(d.querySelector('#tbp-body').textContent), 'conta: linha no Resumo');
+  }).catch(e => ok(false, 'conta: exceção', String(e && e.stack))));
+}
+{ // Mercado: preenche o envio planeado; praça: operação; saque: bárbaras de outra aldeia escondidas
+  const tr = [{ from: 50001, to: 80001, fromN: 'A', toN: 'Segunda', tx: 362, ty: 618, a: [1000, 2000, 0], d: 9.2 }];
+  const body = '<div id="content_value"><form><input name="wood"><input name="stone"><input name="iron"><input name="x"><input name="y"><input type="submit" value="OK"></form></div>';
+  const { d, errs } = load({ screen: 'market', mode: 'send', body, store: { acc_tr: tr } });
+  eq(errs, [], 'mercado: sem erros'); const b = d.querySelector('[data-mt]'); ok(b, 'mercado: envio planeado mostrado');
+  let subm = false; d.addEventListener('submit', e => { e.preventDefault(); subm = true; }, true);
+  if (b) { b.click(); eq(['wood', 'stone', 'x', 'y'].map(n => d.querySelector(`input[name="${n}"]`).value), ['1000', '2000', '362', '618'], 'mercado: quantidades e destino preenchidos'); ok(subm, 'mercado: Enviar submete o formulário'); }
+  const acc = { t: NOW, v: { 50001: { id: 50001, name: 'A', x: 355, y: 612, own: { ram: 10, axe: 100 } } } };
+  const { d: d2, errs: e2 } = load({ screen: 'place', body: '<div id="content_value"><input id="inputx" name="x"><input id="inputy" name="y"></div>', store: { acc, tbp_ops: [{ x: 350, y: 605, arr: NOW + 5 * 3600000, kind: 'ataque' }] } });
+  eq(e2, [], 'praça: sem erros'); const f = d2.getElementById('tbp-opf'); ok(f, 'praça: operação mostrada');
+  if (f) { f.click(); eq([d2.getElementById('inputx').value, d2.getElementById('inputy').value], ['350', '605'], 'praça: alvo preenchido'); }
+  const { d: d3, errs: e3 } = load({ screen: 'am_farm', body: fx('am_farm.html'), store: { tbp_villages: { 50001: { name: 'A', x: 355, y: 612, t: NOW }, 80001: { name: 'B', x: 359, y: 613, t: NOW } }, tbp_farm: { r: 30, mine: 1 } } });
+  eq(e3, [], 'saque várias aldeias: sem erros');
+  const hidden = [...d3.querySelectorAll('#plunder_list tr[id^="village_"]')].filter(r => r.style.display === 'none' && /359\|613/.test(r.textContent));
+  ok(d3.getElementById('tbp-fm') && hidden.length === 1, 'saque: bárbara mais perto de outra aldeia escondida');
+}
+{ // Recrutar sugerido: um toque preenche e submete o formulário do jogo
+  const { d, errs } = load({ screen: 'train', body: fx('train.html'), village: { wood: 6000, stone: 6000, iron: 6000 } });
+  let sub = null; d.addEventListener('submit', e => { e.preventDefault(); sub = [...d.querySelectorAll('#train_form input[name]')].filter(i => i.value && U_KEYS.includes(i.name)).map(i => i.name); }, true);
+  const b = d.getElementById('tbp-rf2'); eq([errs.length, b && b.textContent], [0, 'Recrutar'], 'recrutar: botão Recrutar');
+  if (b) { b.click(); ok(sub && sub.length > 0, 'recrutar: formulário submetido com as quantidades', sub); }
+}
+{ // Menu do 1.º botão e Construir direto
+  const { d, errs } = load({ screen: 'overview' });
+  const b = d.querySelector('[data-tab="aqui"]'); ok(b && /Ecrãs/.test(b.textContent), 'menu: botão Ecrãs sem ferramentas nesta página');
+  b.click(); const m = d.getElementById('tbp-go'); ok(m && !m.hidden && m.querySelectorAll('a').length >= 8 && /screen=am_farm/.test(m.innerHTML), 'menu: ecrãs do jogo com ligação direta');
+  b.click(); ok(m.hidden, 'menu: segundo toque fecha'); eq(errs, [], 'menu: sem erros');
+  const body = fx('main.html').replace('<span>Nível 11</span></td>', '<span>Nível 11</span></td><td><a class="btn btn-bcr" data-building="stone" href="#cheap" title="20% mais barato">-20%</a><a class="btn btn-build" data-building="stone" href="#">Nível 12</a></td>');
+  const { d: d2 } = load({ screen: 'main', body, village: { wood: 9000, stone: 9000, iron: 9000, storage_max: 20000 }, store: { plan_50001: { steps: [{ t: 'build', b: 'stone', lvl: 30 }] } } });
+  let clicked = 0; const gb = d2.querySelector('#main_buildrow_stone a.btn-build'); if (gb) gb.addEventListener('click', e => { e.preventDefault(); clicked++; });
+  const bn = d2.getElementById('tbp-bnow'); ok(bn, 'principal: botão Construir com recursos prontos', d2.getElementById('tbp-ctx').textContent);
+  let cheap = 0; d2.querySelector('#main_buildrow_stone a.btn-bcr').addEventListener('click', e => { e.preventDefault(); cheap++; });
+  if (bn) { bn.click(); eq([clicked, cheap], [1, 0], 'principal: Construir usa o botão normal, nunca o de pontos Premium'); }
+  // se o jogo perguntar por pontos Premium, o Atalaia cancela e desmarca "não voltar a perguntar"
+  let cancelled = 0;
+  gb.addEventListener('click', () => { const p = d2.createElement('div'); p.className = 'popup_box'; p.innerHTML = 'Gostaria de usar 30 pontos Premium? <input type="checkbox" checked> <button class="btn">Confirmar</button><button class="btn">Cancelar</button>'; p.querySelectorAll('button')[1].addEventListener('click', () => cancelled++); d2.body.appendChild(p); });
+  if (bn) { bn.click(); pending.push(new Promise(r => setTimeout(r, 200)).then(() => eq([cancelled, d2.querySelector('.popup_box input').checked], [1, false], 'premium: pergunta do jogo cancelada'))); }
+  const body2 = fx('main.html').replace('<span>Nível 11</span></td>', '<span>Nível 11</span></td><td><a class="btn btn-bcr" data-building="stone" href="#cheap">-20%</a></td>');
+  const { d: d3 } = load({ screen: 'main', body: body2, village: { wood: 9000, stone: 9000, iron: 9000, storage_max: 20000 }, store: { plan_50001: { steps: [{ t: 'build', b: 'stone', lvl: 30 }] } } });
+  ok(!d3.getElementById('tbp-bnow'), 'premium: sem botão normal não há Construir');
+}
+{ // Mercado: oferta sugerida criada num toque (formulário com tabela de layout à volta, como no jogo)
+  const rad = n => ['wood', 'stone', 'iron'].map(v => `<input type="radio" name="${n}" value="${v}">`).join('');
+  const body = `<div id="content_value"><table><tr><td>Comércio</td><td><form id="f"><table><tr><td>Estou a oferecer:</td><td><input name="sell" type="text" value="1000"></td><td>${rad('res_sell')}</td></tr><tr><td>Quero:</td><td><input name="buy" type="text" value="1000"></td><td>${rad('res_buy')}</td></tr></table><table><tr><td>Quantas ofertas:</td><td><input name="multi" type="text" value="2"></td></tr><tr><td>Tempo máximo de viagem:</td><td><input name="max_time" type="text" value="5"></td></tr></table><input type="submit" value="Criar"></form></td></tr></table></div>`;
+  const store = { plan_50001: { steps: [{ t: 'build', b: 'wall', lvl: 11 }] } };
+  const { d, errs } = load({ screen: 'market', mode: 'own_offer', body, store, village: { wood: 5000, stone: 100, iron: 3000, stone_prod: 0.01 } });
+  let got = null; d.addEventListener('submit', e => { e.preventDefault(); const f = e.target; const q = n => f.querySelector(`[name=${n}]`).value; got = [q('sell'), q('buy'), q('multi'), [...f.querySelectorAll('input[name=res_sell]')].find(r => r.checked).value, [...f.querySelectorAll('input[name=res_buy]')].find(r => r.checked).value]; }, true);
+  eq(errs, [], 'oferta: sem erros');
+  const b = d.getElementById('tbp-mko'); ok(b, 'oferta: botão Criar oferta no mercado');
+  if (b) { b.click(); ok(got && got[2] === '1' && got[3] === 'wood' && got[4] === 'stone' && got[0] === got[1], 'oferta: preenchida e criada', got); }
+  const a = [...d.querySelectorAll('#tbp-body a')].find(x => /Mercado: oferece/.test(x.textContent));
+  ok(a && /mode=own_offer/.test(a.getAttribute('href')) && !a.dataset.mkoffer, 'oferta: o texto do Resumo só abre o mercado');
+}
+{ // Mercado no telemóvel: títulos e campos em blocos separados (sem linhas de tabela)
+  const rad = n => ['wood', 'stone', 'iron'].map(v => `<label><input type="radio" name="${n}" value="${v}"></label>`).join('');
+  const body = `<div id="content_value"><form><div class="box"><div class="head">Estou a oferecer:</div><div><input type="text" value="1000"> ${rad('a1')}</div></div><div class="box"><div class="head">Quero:</div><div><input type="text" value="1000"> ${rad('a2')}</div></div><table><tr><td>Quantas ofertas:</td><td><input type="text" value="1"></td><td>ofertas</td></tr><tr><td>Tempo máximo de viagem:</td><td><input type="text" value="5"></td></tr></table><input type="submit" value="Criar"></form></div>`;
+  const { d, errs } = load({ screen: 'market', mode: 'own_offer', body, store: { plan_50001: { steps: [{ t: 'build', b: 'wall', lvl: 11 }] } }, village: { wood: 5000, stone: 100, iron: 3000, stone_prod: 0.01 } });
+  let got = null; d.addEventListener('submit', e => { e.preventDefault(); const ins = [...d.querySelectorAll('#content_value input')]; got = [ins[0].value, ins[4].value, ins[8].value, ins[9].value, ins.findIndex(i => i.checked), ins.slice(4).findIndex(i => i.checked) + 4]; }, true);
+  const b = d.getElementById('tbp-mko'); eq(errs, [], 'oferta móvel: sem erros');
+  if (b) { b.click(); ok(got && got[0] === got[1] && got[0] !== '1000' && got[2] === '1' && got[3] === '5' && got[4] === 1 && got[5] === 6, 'oferta móvel: preenchida e criada', got); } else ok(false, 'oferta móvel: botão');
+}
+{ // Ofertas abertas: não volta a sugerir a mesma oferta
+  const offers = '<h3>As suas ofertas</h3><table class="vis"><tr><th>Ofereço</th><th>Procuro</th><th>Quantidade</th><th>Ajustado</th><th>Tempo máximo de viagem</th><th>Tipo</th></tr><tr><td><input type="checkbox"> <span class="icon header wood"></span>1.100</td><td><img src="/graphic/holz.png"><span class="icon header stone"></span>1.100</td><td>1</td><td>hoje às 02:52:45</td><td>5 horas</td><td>Público</td></tr></table>';
+  const base = { screen: 'market', mode: 'own_offer', store: { plan_50001: { steps: [{ t: 'build', b: 'wall', lvl: 11 }] } }, village: { wood: 5000, stone: 100, iron: 3000, stone_prod: 0.01 } };
+  const { api: a0 } = load(Object.assign({}, base, { body: '<div id="content_value"></div>' })); ok(a0.marketAdvice(), 'ofertas: sem ofertas abertas há sugestão');
+  const { api, d, store, errs } = load(Object.assign({}, base, { body: '<div id="content_value">' + offers + '</div>' }));
+  eq(errs, [], 'ofertas: sem erros'); eq(sv(store, 'd_offers_50001') && sv(store, 'd_offers_50001').list, [{ from: 0, to: 1, n: 1100, q: 1 }], 'ofertas: lidas de "As suas ofertas"');
+  eq([api.marketAdvice(), !!d.getElementById('tbp-mko')], [null, false], 'ofertas: a mesma oferta não é sugerida outra vez');
+}
+{ // Recrutar no telemóvel: blocos por unidade, "na aldeia/total" por baixo da imagem (leves fora a farmar)
+  const blk = (u, nm, a, b) => `<div class="unit-block"><div class="img"><img src="/graphic/unit/unit_${u}.webp"><div>${a}/${b}</div></div><div><b>${nm}</b><div>50 30 10</div><input name="${u}" type="text"> <a href="#">(5)</a></div></div>`;
+  const body = `<div id="content_value"><table><tr><td><h2>Recrutamento</h2><form id="train_form">${blk('spear', 'Lanceiro', 4, 123)}${blk('sword', 'Espadachim', 0, 57)}${blk('spy', 'Batedor', 30, 30)}${blk('light', 'Cavalaria leve', 0, 28)}<input type="submit" value="Recrutar"></form></td></tr></table></div>`;
+  const { api, w } = load({ screen: 'train' });
+  const r = api.parseTrain(new w.DOMParser().parseFromString(body, 'text/html'));
+  eq(r && r.tot, { spear: 123, sword: 57, spy: 30, light: 28 }, 'recrutar móvel: total de cada unidade (inclui as que estão fora)');
+  const { d } = load({ screen: 'train', body, store: { plan_50001: { steps: [{ t: 'unit', u: 'light', n: 25 }, { t: 'build', b: 'wall', lvl: 30 }] } } });
+  d.querySelector('[data-tab="plano"]').click();
+  ok(!/Cavalaria leve: ter 25/.test(d.querySelector('#tbp-body .tbp-cur') ? d.querySelector('#tbp-body .tbp-cur').textContent : ''), 'recrutar móvel: 28 leves contam como feito no plano', d.querySelector('#tbp-body').textContent.slice(0, 200));
+}
+{ // Busca: o jogo exige 10 ou mais de população por busca
+  const { api } = load({});
+  const c = { d1: 0.45, d2: 1800, d3: 0.8001 };
+  eq(api.scavPlan({ spear: 8 }, [0, 1, 2], c, 'max', 0), null, 'busca: 8 lanças (8 pop) não dá plano');
+  const p = api.scavPlan({ spear: 25 }, [0, 1, 2, 3], c, 'max', 0), pop = o => (o.units.spear || 0);
+  ok(p && p.out.filter(o => o.R > 0).every(o => pop(o) >= 10) && p.out.filter(o => o.R > 0).reduce((a, o) => a + pop(o), 0) <= 25, 'busca: cada opção lançada tem 10 ou mais de população', p && p.out.map(o => [o.i, pop(o), o.R]));
+  const st = { d_scav_50001: { t: NOW, home: { spear: 8 }, opts: [{ locked: false }, { locked: false }, { locked: true }, { locked: true }] } };
+  const { d } = load({ store: st });
+  ok(!/Lançar busca|Busca até|busca longa/.test(d.querySelector('#tbp-body').textContent), 'busca: sem aviso para lançar 8 unidades');
+}
+{ // Recrutar no telemóvel: o botão do jogo é fixo no fundo, fora do formulário e sem "submit"
+  const blk = (u, a, b) => `<div><div>${a}/${b}</div><input name="${u}" type="text"></div>`;
+  const body = `<div id="content_value"><form id="train_form">${blk('spear', 8, 127)}${blk('sword', 0, 57)}${blk('light', 0, 28)}</form></div><div class="mobile-footer"><a class="btn" href="#"><span class="icon"></span> Recrutar </a></div>`;
+  const { d, errs } = load({ screen: 'train', body, village: { wood: 6000, stone: 6000, iron: 6000 } });
+  let got = null; d.querySelector('.mobile-footer a').addEventListener('click', e => { e.preventDefault(); got = ['spear', 'sword'].map(n => d.querySelector(`input[name=${n}]`).value); });
+  const b = d.getElementById('tbp-rf2'); eq(errs, [], 'recrutar móvel: sem erros');
+  if (b) { b.click(); ok(got && got.some(x => +x > 0), 'recrutar móvel: carrega no botão Recrutar do fundo do ecrã', got); } else ok(false, 'recrutar móvel: botão do Atalaia');
+}
+
+console.log('Interface');
+for (const [screen, mode, file] of [['overview', '', 'overview.html'], ['main', '', 'main.html'], ['train', '', 'train.html'], ['am_farm', '', 'am_farm.html'], ['place', 'scavenge', 'scavenge.html'], ['smith', '', 'smith.html']]) {
+  const body = fx(file).replace(/ENDTIME\d/g, S + 300).replace(/RET\d/g, S + 300);
+  const { d, errs } = load({ screen, mode, body });
+  eq(errs, [], screen + ': sem erros');
+  for (const b of [...d.querySelectorAll('#tbp-tabs button')]) { b.click(); const t = d.querySelector('#tbp').textContent; ok(!/Este separador falhou|undefined|NaN/.test(t), screen + ' / ' + b.textContent.trim().replace(/\d+$/, '') + ': sem "undefined" nem "NaN"', (t.match(/.{0,40}(undefined|NaN|falhou).{0,40}/) || [])[0]); }
+}
+
+Promise.all(pending).then(() => {
+  wins.forEach(w => { try { w.close(); } catch (e) {} });
+  console.log(`\n${pass} testes passaram, ${fail} falharam.`);
+  process.exit(fail ? 1 : 0);
+});

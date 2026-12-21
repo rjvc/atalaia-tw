@@ -1,0 +1,135 @@
+  // ================= Plano =================
+  let plan = get('plan', { steps: [] }), manual = get('manual', {});
+  if (!plan || !Array.isArray(plan.steps)) plan = { steps: [] };
+  plan.steps = plan.steps.filter(x => x && (x.t === 'build' ? B[x.b] : x.t === 'unit' ? U[x.u] : x.t === 'note'));
+  const sleepWin = () => Array.isArray(plan.sleep) && plan.sleep.length === 2 && plan.sleep.every(h => Number.isInteger(h) && h >= 0 && h <= 23) && plan.sleep[0] !== plan.sleep[1] ? plan.sleep : [1, 10];
+  const unitTot = u => {
+    const s = get('d_scav', null), now = Date.now();
+    const known = s && s.home ? (s.home[u] || 0) + (s.opts || []).reduce((a, o) => a + (o.ret && o.ret > now && o.units ? (o.units[u] || 0) : 0), 0) : null;
+    const b = get('d_' + (U[u] ? U[u][4] : 'barracks'), null), t = b && b.tot && isNum(b.tot[u]) ? b.tot[u] : null;
+    if (t != null && (known == null || t >= known)) return t;
+    return known; // o total lido é menor do que o que se vê em casa e na busca: leitura errada, usar o mínimo conhecido
+  };
+  function status(st, i) {
+    if (st.t === 'build') { const cur = +(V.buildings[st.b] || 0), q = (get('queue', {})[st.b] || 0); return cur >= st.lvl ? 'feito' : Math.max(cur, q) >= st.lvl ? 'fila' : 'falta'; }
+    if (st.t === 'unit') { const t = unitTot(st.u); return t == null ? (manual[i] ? 'feito' : 'falta') : t >= st.n ? 'feito' : 'falta'; }
+    return manual[i] ? 'feito' : 'falta';
+  }
+  const label = st => st.t === 'build' ? (B[st.b] ? B[st.b][0] : st.b) + ' ' + st.lvl : st.t === 'unit' ? (U[st.u] ? U[st.u][0] : st.u) + ': ter ' + fmt(st.n) : (st.txt || 'Nota');
+  function nextStep() { const s = plan.steps || []; const i = s.findIndex((x, k) => status(x, k) === 'falta'); return i < 0 ? null : { i, s: s[i] }; }
+  function nextBuildStep() { const s = plan.steps || []; const i = s.findIndex((x, k) => x.t === 'build' && status(x, k) === 'falta'); return i < 0 ? null : { i, s: s[i] }; }
+  function nextBuildCost() { const n = nextBuildStep(); if (!n) return null; const cur = +(V.buildings[n.s.b] || 0), q = get('queue', {})[n.s.b] || 0; const L = Math.max(cur, q) + 1; return { b: n.s.b, L, c: cost(n.s.b, L) }; }
+  const etaFor = c => { const r = res(), p = prod(); return Math.max(0, ...c.map((x, k) => (x - r[k]) / (p[k] || 1e-9))); };
+
+  // ================= Noite =================
+  function wakeWindow() {
+    const [s, e] = sleepWin(), now = new Date(), at = (h, add) => { const d = new Date(now); d.setHours(h, 0, 0, 0); if (add) d.setDate(d.getDate() + add); return d.getTime(); };
+    const inside = s < e ? now.getHours() >= s && now.getHours() < e : now.getHours() >= s || now.getHours() < e;
+    let tS, tE;
+    if (inside) { tS = now.getTime(); tE = at(e, now.getHours() < e ? 0 : 1); } else { tS = at(s, 0); if (tS < now.getTime()) tS = at(s, 1); tE = at(e, 0); while (tE <= tS) tE += 86400000; }
+    return { s, e, inside, tS, sec: (tE - now.getTime()) / 1000 };
+  }
+
+  // Fila noturna: lanças e espadas que gastam o que o armazém não aguenta até acordar
+  function nightQueue() {
+    const w = wakeWindow(), r = res(), p = prod(), cap = +V.storage_max, free = +V.pop_max - +V.pop;
+    const exc = r.map((x, k) => x + p[k] * w.sec - cap);
+    const pack = [0, 1, 2].map(k => 2 * U.spear[1][k] + U.sword[1][k]);
+    const need = Math.max(0, ...exc.map((x, k) => x > 0 ? Math.ceil(x / pack[k]) : 0));
+    const mx = Math.max(0, Math.min(...pack.map((c, k) => Math.floor(r[k] / c)), Math.floor(free / 3)));
+    const fill = r.map((x, k) => p[k] ? Math.max(0, (cap - x) / p[k]) : Infinity), fk = fill.indexOf(Math.min(...fill));
+    return { w, need, n: Math.min(need, mx), fillAt: Date.now() + fill[fk] * 1000, fk };
+  }
+  // Mercado: o que sobra pelo que falta para a próxima obra do plano (só quando acelera a obra)
+  // "As suas ofertas" (separador Criar ofertas): recurso oferecido, pedido, quantidade por oferta e número de ofertas
+  function parseOffers(doc) {
+    const t = [...doc.querySelectorAll('table')].find(x => { const h = x.querySelector('tr'); return h && /ofere[çc]o/i.test(h.textContent) && /procuro/i.test(h.textContent); });
+    if (!t) return null;
+    const resOf = c => { const s = [...c.querySelectorAll('span, img')].map(e => (e.className || '') + ' ' + (e.getAttribute('src') || '')).join(' '); const k = RC.findIndex(x => new RegExp('\\b' + x + '\\b|/' + x + '\\.').test(s)); return k; };
+    const list = [];
+    [...t.rows].slice(1).forEach(tr => { const c = tr.cells; if (c.length < 4) return; const ci = [...c].findIndex(x => resOf(x) >= 0); if (ci < 0 || !c[ci + 1]) return;
+      const from = resOf(c[ci]), to = resOf(c[ci + 1]), n = numIn(c[ci].textContent), q = numIn(c[ci + 2] ? c[ci + 2].textContent : '1') || 1;
+      if (from >= 0 && to >= 0 && n > 0) list.push({ from, to, n, q }); });
+    return { t: Date.now(), list };
+  }
+  function marketAdvice() {
+    if (!(+V.buildings.market > 0)) return null;
+    const nb = nextBuildCost(); if (!nb) return null;
+    // ofertas tuas ainda abertas: o recurso pedido conta como se já tivesse chegado (não se sugere outra igual)
+    const of = get('d_offers', null), pend = [0, 0, 0];
+    if (of && Date.now() - of.t < 6 * 3600000) of.list.forEach(x => { pend[x.to] += x.n * x.q; });
+    const r = res().map((x, k) => x + pend[k]), p = prod(), c = nb.c, def = c.map((x, k) => x - r[k]), sur = c.map((x, k) => r[k] - pend[k] - x);
+    const to = def.indexOf(Math.max(...def)), from = sur.indexOf(Math.max(...sur));
+    if (def[to] <= 0 || sur[from] <= 0 || to === from) return null;
+    const merchants = Math.min(+V.buildings.market, 10);
+    const n = Math.min(def[to], sur[from], merchants * 1000);
+    const eta = arr => Math.max(0, ...c.map((x, k) => (x - arr[k]) / (p[k] || 1e-9)));
+    const after = r.slice(); after[to] += n; after[from] -= n;
+    if (n < 300 || eta(r) - eta(after) < 900) return null;
+    return { from, to, n: Math.ceil(n / 100) * 100, nb, saves: eta(r) - eta(after) };
+  }
+
+  // Criar oferta no mercado (separador "Criar ofertas"): oferece n de um recurso por n de outro, 1 oferta, e carrega em Criar.
+  // Os campos procuram-se pelo texto da linha ("oferecer" / "Quero") e pela ordem madeira, argila, ferro dos botões de escolha.
+  function marketOffer(o) {
+    // Ordem dos campos no formulário (igual no PC e no telemóvel): quantidade + 3 botões (oferecer), quantidade + 3 botões (quero),
+    // depois "Quantas ofertas" e "Tempo máximo de viagem". Primeiro pelos nomes conhecidos; se não existirem, pela ordem.
+    const root = document.querySelector('#content_value') || document;
+    const txt = i => i.tagName === 'INPUT' && /^(text|number|)$/i.test(i.getAttribute('type') || '');
+    const groups = []; root.querySelectorAll('input[type="radio"]').forEach(r => { let g = groups.find(x => x.name === r.name); if (!g) groups.push(g = { name: r.name, rs: [] }); g.rs.push(r); });
+    const res3 = groups.filter(g => g.rs.length === 3);
+    const gS = res3.find(g => /sell/i.test(g.name)) || res3[0], gB = res3.find(g => /buy/i.test(g.name)) || res3.find(g => g !== gS);
+    if (!gS || !gB) { toast('Não encontrei o formulário Criar ofertas. Abre esse separador do mercado.', false); return false; }
+    const all = [...root.querySelectorAll('input')], before = r => { const k = all.indexOf(r); for (let i = k - 1; i >= 0; i--) if (txt(all[i])) return all[i]; return null; };
+    const a1 = root.querySelector('input[name="sell"]') || before(gS.rs[0]), a2 = root.querySelector('input[name="buy"]') || before(gB.rs[0]);
+    if (!a1 || !a2 || a1 === a2) { toast('Não encontrei as quantidades da oferta.', false); return false; }
+    const fire = i => ['input', 'keyup', 'change'].forEach(ev => i.dispatchEvent(new Event(ev, { bubbles: true })));
+    const pick = (g, k) => { const r = g.rs.find(x => x.value === RC[k]) || g.rs[k]; r.checked = true; r.click(); fire(r); };
+    a1.value = String(o.n); fire(a1); a2.value = String(o.n); fire(a2); pick(gS, o.from); pick(gB, o.to);
+    const after = all.slice(all.indexOf(gB.rs[gB.rs.length - 1]) + 1).filter(txt);
+    const mul = root.querySelector('input[name="multi"]') || after.find(i => /quantas/i.test((i.closest('tr, div, label') || {}).textContent || '')) || after[0];
+    if (mul) { mul.value = '1'; fire(mul); }
+    const form = a1.form || gS.rs[0].form, sb = (form || root).querySelector('input[type="submit"], button[type="submit"]');
+    if (!sb) { toast('Oferta preenchida. Carrega em Criar.'); return true; }
+    return gameClick(sb);
+  }
+
+  // ================= Recrutamento recomendado =================
+  const researched = u => { const sm = get('d_smith', null); if (!sm || !sm.lv || !Array.isArray(sm.lv[u])) return null; return sm.lv[u][0] >= 1; };
+  function recommend() {
+    const cfg = getG('tbp_rec', { spy: 15, light: 25, mix: '2:1' });
+    const nb = nextBuildCost(), r = res(), reserve = nb ? nb.c : [0, 0, 0];
+    let bud = r.map((x, k) => Math.max(0, x - reserve[k])), pop = +V.pop_max - +V.pop;
+    const out = [];
+    const take = (u, want) => {
+      if (want <= 0) return;
+      const c = U[u][1], n = Math.max(0, Math.min(want, ...c.map((x, k) => x ? Math.floor(bud[k] / x) : Infinity), Math.floor(pop / U[u][2])));
+      if (!n) return;
+      out.push([u, n]); bud = bud.map((x, k) => x - n * c[k]); pop -= n * U[u][2];
+    };
+    const tot = u => unitTot(u) || 0;
+    if (+V.buildings.stable > 0) take('spy', cfg.spy - tot('spy'));
+    if (+V.buildings.stable >= 3 && researched('light') !== false) take('light', cfg.light - tot('light'));
+    const [a, b] = cfg.mix.split(':').map(Number);
+    const pack = [0, 1, 2].map(k => a * U.spear[1][k] + b * U.sword[1][k]);
+    const n = Math.max(0, Math.min(...pack.map((x, k) => x ? Math.floor(bud[k] / x) : Infinity), Math.floor(pop / (a + b || 1))));
+    if (n) { if (a) out.push(['spear', a * n]); if (b) out.push(['sword', b * n]); }
+    return { out, cfg, nb, popFree: +V.pop_max - +V.pop };
+  }
+  // Recrutar: um toque = uma ordem no jogo. Limpa os outros campos, põe as quantidades e carrega no botão do próprio jogo.
+  function fillTrain(map) {
+    const form = document.querySelector('#train_form'); if (!form) { toast('Abre o ecrã Recrutar.', false); return; }
+    const fire = i => ['input', 'keyup', 'change'].forEach(ev => i.dispatchEvent(new Event(ev, { bubbles: true })));
+    form.querySelectorAll('input[name]').forEach(i => { if (U[i.name] && !(i.name in map) && i.value) { i.value = ''; fire(i); } });
+    let any = false;
+    Object.entries(map).forEach(([u, n]) => { const i = form.querySelector('input[name="' + u + '"]'); if (i && n > 0) { i.value = String(n); any = true; fire(i); } });
+    if (!any) { toast('Nada para recrutar aqui.', false); return; }
+    // PC: botão de submeter no formulário. Telemóvel: botão fixo no fundo do ecrã, que pode estar fora do formulário e não ser "submit".
+    const isRec = e => !box.contains(e) && /^\s*recrutar\s*$/i.test(e.tagName === 'INPUT' ? e.value : e.textContent);
+    const sb = form.querySelector('input.btn-recruit, input[type="submit"], button[type="submit"]')
+      || [...form.querySelectorAll('button, input[type="button"], a, .btn, [role="button"]')].find(isRec)
+      || [...document.querySelectorAll('.btn-recruit, button, input[type="button"], input[type="submit"], a.btn, a[class*="btn"], [role="button"], .btn')].find(isRec);
+    if (!sb) { toast('Campos preenchidos, mas não encontrei o botão Recrutar do jogo.', false); return; }
+    gameClick(sb);
+  }
+

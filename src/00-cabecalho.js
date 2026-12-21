@@ -1,0 +1,15 @@
+// ==UserScript==
+// @name         Atalaia (Tribos)
+// @namespace    atalaia-tribos
+// @version      6.0.1
+// @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
+// @match        https://*.tribalwars.com.pt/game.php*
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_notification
+// @grant        unsafeWindow
+// @run-at       document-idle
+// @homepageURL  https://github.com/rjvc/atalaia-tw
+// @updateURL    https://raw.githubusercontent.com/rjvc/atalaia-tw/main/atalaia.user.js
+// @downloadURL  https://raw.githubusercontent.com/rjvc/atalaia-tw/main/atalaia.user.js
+// ==/UserScript==
