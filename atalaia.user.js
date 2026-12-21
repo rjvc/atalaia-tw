@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atalaia (Tribos)
 // @namespace    atalaia-tribos
-// @version      6.0.1
+// @version      6.0.2
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
 // @grant        GM_getValue
@@ -799,6 +799,11 @@
 #tbp .tbp-caret{width:10px!important;height:10px!important;vertical-align:-1px;margin-left:1px}
 #tbp-go{position:fixed;z-index:2147483000;font:bold 12px Verdana,Arial,sans-serif;min-width:190px;max-height:60vh;overflow:auto;background:#f4e4bc;border:1px solid #7d510f;border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.3);padding:3px 0}
 #tbp-go[hidden]{display:none}
+.tbp-buildhl{outline:3px solid #2e7d32!important;outline-offset:-3px}.tbp-buildhl>td,.tbp-buildhl>div{background:#d4ecc4!important}
+.tbp-buildhl .tbp-rec{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:8px;background:#2e7d32;color:#fff;font:bold 11px Verdana,Arial,sans-serif;white-space:nowrap}
+a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,125,50,.6)!important;animation:tbp-pulse 1.6s ease-in-out infinite}
+@keyframes tbp-pulse{50%{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 2px 0 rgba(46,125,50,.2)}}
+@media (prefers-reduced-motion:reduce){a.tbp-buildbtn{animation:none}}
 #tbp-go a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;color:#603000;font-weight:bold;text-decoration:none;white-space:nowrap}
 #tbp-go a:hover,#tbp-go a:focus{background:#e3c98e;outline:none}
 #tbp-go a.cur{color:#000;background:#ecd7a5}
@@ -1289,7 +1294,7 @@ ${accLine}${others}
           const e2 = Math.max(0, ...nb.c.map((x, k) => (x - r[k] - rr[k]) / (prod()[k] || 1e-9)));
           const st = e <= 0 ? '<span class="ok">recursos prontos</span>' : e2 <= 0 ? '<span class="ok">dá já com recompensas</span>' : 'faltam ' + cd(Date.now() + e * 1000);
           detail = `<div class="tbp-next">${nb.L < s0.lvl ? 'Agora o nível ' + nb.L + ': ' : ''}${nb.c.map((x, k) => rIco(k) + fmt(x)).join(' ')} · ${st}${nb.c.some(x => x > +V.storage_max) ? ' <span class="warn">(maior do que o armazém)</span>' : ''} <a class="btn" href="${link('main')}">Principal</a></div>`;
-          if (screen === 'main') { const row = document.getElementById('main_buildrow_' + s0.b); if (row) { row.style.outline = '2px solid #c0392b'; row.style.outlineOffset = '-2px'; } }
+          if (screen === 'main') { const row = document.getElementById('main_buildrow_' + s0.b); if (row) row.classList.add('tbp-buildhl'); }
         }
       } else if (s0.t === 'unit') detail = `<div class="tbp-next">tens ${fmt(unitTot(s0.u) || 0)} <a class="btn" href="${link('train')}">Recrutar</a></div>`;
       else detail = '<div class="tbp-next"><button class="btn" id="tbp-done">Marcar como feito</button></div>';
@@ -1579,10 +1584,10 @@ ${accLine}${others}
       if (!nb) h = '<table class="vis"><tr><th>Plano</th></tr><tr><td class="ok">Sem obras pendentes no plano. Pede o próximo.</td></tr></table>';
       else {
         const e = etaFor(nb.c), rw = get('rewards', null), rr = rw ? rw.r : [0, 0, 0], r = res(), e2 = Math.max(0, ...nb.c.map((x, k) => (x - r[k] - rr[k]) / (prod()[k] || 1e-9)));
-        h = `<table class="vis"><tr><th colspan="2">Próxima obra do plano</th></tr><tr><td class="big">${esc(B[nb.b][0])} ${nb.L}</td><td>${nb.c.map((x, k) => rIco(k) + fmt(x)).join(' ')}</td></tr><tr><td colspan="2">${e <= 0 ? (buildBtn(nb.b) ? '<button class="btn btn-confirm-yes" type="button" id="tbp-bnow">Construir ' + esc(B[nb.b][0]) + ' ' + nb.L + '</button>' : '<span class="ok">Recursos prontos: adiciona à fila (linha marcada a vermelho).</span>') : e2 <= 0 ? '<span class="ok">Dá já se recolheres recompensas.</span>' : 'Recursos em ' + cd(Date.now() + e * 1000)}</td></tr>`;
+        h = `<table class="vis"><tr><th colspan="2">Próxima obra do plano</th></tr><tr><td class="big">${esc(B[nb.b][0])} ${nb.L}</td><td>${nb.c.map((x, k) => rIco(k) + fmt(x)).join(' ')}</td></tr><tr><td colspan="2">${e <= 0 ? (buildBtn(nb.b) ? '<button class="btn btn-confirm-yes" type="button" id="tbp-bnow">Construir ' + esc(B[nb.b][0]) + ' ' + nb.L + '</button>' : '<span class="ok">Recursos prontos: adiciona à fila (linha marcada a verde).</span>') : e2 <= 0 ? '<span class="ok">Dá já se recolheres recompensas.</span>' : 'Recursos em ' + cd(Date.now() + e * 1000)}</td></tr>`;
         h += '</table>';
         const row = document.getElementById('main_buildrow_' + nb.b);
-        if (row) { row.style.outline = '2px solid #c0392b'; row.style.outlineOffset = '-2px'; const lab = document.createElement('span'); lab.className = 'tbp-rec'; lab.textContent = ' próximo do plano'; lab.style.cssText = 'color:#c0392b;font-weight:bold;font-size:11px'; const cell = (row.cells && row.cells[0]) || row.querySelector('.bmain_list_img, a, b, strong') && row.querySelector('.bmain_list_img, a, b, strong').parentElement || row; if (cell && !cell.querySelector('.tbp-rec')) cell.appendChild(lab); }
+        if (row) { row.classList.add('tbp-buildhl'); const bb = buildBtn(nb.b); if (bb) bb.classList.add('tbp-buildbtn'); const lab = document.createElement('span'); lab.className = 'tbp-rec'; lab.textContent = 'próximo do plano'; const cell = (row.cells && row.cells[0]) || row.querySelector('.bmain_list_img, a, b, strong') && row.querySelector('.bmain_list_img, a, b, strong').parentElement || row; if (cell && !cell.querySelector('.tbp-rec')) cell.appendChild(lab); }
       }
       el.innerHTML = h;
       const bn = $('tbp-bnow'); if (bn) bn.addEventListener('click', () => { const a = buildBtn(nb.b); if (a) gameClick(a); else toast('O botão de construir do jogo desapareceu: a fila pode estar cheia.', false); });

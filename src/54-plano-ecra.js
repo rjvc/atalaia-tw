@@ -12,7 +12,7 @@
           const e2 = Math.max(0, ...nb.c.map((x, k) => (x - r[k] - rr[k]) / (prod()[k] || 1e-9)));
           const st = e <= 0 ? '<span class="ok">recursos prontos</span>' : e2 <= 0 ? '<span class="ok">dá já com recompensas</span>' : 'faltam ' + cd(Date.now() + e * 1000);
           detail = `<div class="tbp-next">${nb.L < s0.lvl ? 'Agora o nível ' + nb.L + ': ' : ''}${nb.c.map((x, k) => rIco(k) + fmt(x)).join(' ')} · ${st}${nb.c.some(x => x > +V.storage_max) ? ' <span class="warn">(maior do que o armazém)</span>' : ''} <a class="btn" href="${link('main')}">Principal</a></div>`;
-          if (screen === 'main') { const row = document.getElementById('main_buildrow_' + s0.b); if (row) { row.style.outline = '2px solid #c0392b'; row.style.outlineOffset = '-2px'; } }
+          if (screen === 'main') { const row = document.getElementById('main_buildrow_' + s0.b); if (row) row.classList.add('tbp-buildhl'); }
         }
       } else if (s0.t === 'unit') detail = `<div class="tbp-next">tens ${fmt(unitTot(s0.u) || 0)} <a class="btn" href="${link('train')}">Recrutar</a></div>`;
       else detail = '<div class="tbp-next"><button class="btn" id="tbp-done">Marcar como feito</button></div>';

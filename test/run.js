@@ -101,6 +101,7 @@ console.log('Leitores (fragmentos reais do jogo)');
   eq(errs, [], 'principal móvel: sem erros');
   ok(/Próxima obra do plano/.test(d.querySelector('#tbp-ctx').textContent) && d.querySelectorAll('#tbp-tabs button').length > 3, 'principal móvel: ferramentas e navegação desenhadas', d.querySelector('#tbp').textContent.slice(0, 120));
   ok(/próximo do plano/.test(d.getElementById('main_buildrow_wood').textContent), 'principal móvel: Bosque marcado');
+  ok(d.getElementById('main_buildrow_wood').classList.contains('tbp-buildhl'), 'principal móvel: linha marcada a verde');
 }
 
 { // Fila de obras noutra estrutura (sem classes buildorder_): reconhecer pelo nome; sem fila à vista, não apagar nada

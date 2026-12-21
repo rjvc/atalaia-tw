@@ -74,3 +74,6 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 - Atualizações automáticas pelo Tampermonkey a partir do GitHub.
 - Testes e fragmentos anonimizados.
 
+
+## 6.0.2
+- Edifício principal: a obra seguinte do plano fica marcada a verde (linha, etiqueta e botão Construir).
