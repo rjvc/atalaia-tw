@@ -91,3 +91,8 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.0.6
 - Envio rápido: nunca mais de 5 envios por segundo e nada depois de largar (o painel redesenhava-se durante a repetição e ficavam dois temporizadores a enviar). A repetição continua enquanto se segura.
 - Recrutar: a fila também é lida em blocos só com duração (versão móvel), para o plano contar as unidades em recrutamento.
+
+## 6.0.7
+- Interface blindada: no computador o painel inteiro fica sempre dentro da janela (posição e tamanho guardados noutro ecrã voltam para dentro); no telemóvel nunca cresce para lá do ecrã quando a página está afastada; o menu "Ecrãs" abre sempre dentro da parte visível, com zoom e sem doctype.
+- Estilos de reserva para os botões e o título do painel quando o estilo do jogo falta.
+- Testes: `npm run browser` corre todas as verificações em Chrome real; `ui` cobre 84 combinações de ecrã.

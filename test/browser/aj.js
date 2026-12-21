@@ -1,5 +1,5 @@
 const {chromium, devices}=require('playwright');const fs=require('fs');
-const src=fs.readFileSync(require('path').resolve(__dirname, '../..') + '/' + 'atalaia.user.js','utf8'),jq=fs.readFileSync('/tmp/node_modules/jquery/dist/jquery.min.js','utf8');
+const src=fs.readFileSync(require('path').resolve(__dirname, '../..') + '/' + 'atalaia.user.js','utf8'),jq=fs.readFileSync(require.resolve('jquery/dist/jquery.min.js'),'utf8');
 (async()=>{
  const b=await chromium.launch({executablePath:''+(process.env.CHROME||'/usr/bin/google-chrome')+'',args:['--no-sandbox']});
  const ctx=await b.newContext({...devices['Desktop Chrome']});const p=await ctx.newPage();

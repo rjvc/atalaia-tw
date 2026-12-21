@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atalaia (Tribos)
 // @namespace    atalaia-tribos
-// @version      6.0.6
+// @version      6.0.7
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
 // @grant        GM_getValue
@@ -835,7 +835,7 @@
 #tbp .tbp-nb:hover{background:rgba(255,255,255,.45)}
 #tbp .tbp-nb.selected{background:#f4e4bc;color:#000;box-shadow:inset 0 -2px 0 #9a3a12}
 #tbp .tbp-caret{width:10px!important;height:10px!important;vertical-align:-1px;margin-left:1px}
-#tbp-go{position:fixed;z-index:2147483000;font:bold 12px Verdana,Arial,sans-serif;min-width:190px;max-height:60vh;overflow:auto;background:#f4e4bc;border:1px solid #7d510f;border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.3);padding:3px 0}
+#tbp-go{box-sizing:border-box;position:fixed;z-index:2147483000;font:bold 12px Verdana,Arial,sans-serif;min-width:190px;max-height:60vh;overflow:auto;background:#f4e4bc;border:1px solid #7d510f;border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.3);padding:3px 0}
 #tbp-go[hidden]{display:none}
 .tbp-buildhl{outline:3px solid #2e7d32!important;outline-offset:-3px}.tbp-buildhl>td,.tbp-buildhl>div{background:#d4ecc4!important}
 .tbp-buildhl .tbp-rec{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:8px;background:#2e7d32;color:#fff;font:bold 11px Verdana,Arial,sans-serif;white-space:nowrap}
@@ -881,6 +881,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
 #tbp details>summary{padding:2px 0}
 #tbp textarea{width:100%;min-height:120px;font:11px monospace;box-sizing:border-box}
 #tbp .btn{margin:2px 2px 2px 0;padding:2px 8px;font-size:11px;line-height:16px}
+:where(#tbp .btn){background:#6c4824 linear-gradient(#947a62,#7b5c3d 22%,#6c4824 30%,#6c4824);color:#fff;border:1px solid #000;border-radius:5px;cursor:pointer}
 #tbp .bar{height:6px;background:#d6c39a;margin-top:2px}#tbp .bar i{display:block;height:100%;background:#7d510f}
 #tbp .icon.header{vertical-align:middle}
 #tbp a{cursor:pointer}
@@ -897,7 +898,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
 #tbp{box-sizing:border-box;left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%!important;max-width:100%;min-width:0;height:70vh!important;max-height:70vh!important;resize:none;border-radius:12px 12px 0 0;font-size:13px;box-shadow:0 -6px 24px rgba(0,0,0,.45)}
 #tbp.min{left:12px!important;right:auto!important;bottom:12px!important;width:auto!important;background:transparent;border:0;box-shadow:none;border-radius:22px}
 #tbp.min>h4.head{border-radius:22px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
-#tbp>h4.head{margin:0!important;padding:0 2px 0 14px!important;height:42px!important;min-height:42px;line-height:1!important;display:flex!important;align-items:center;gap:8px;background:linear-gradient(#9a3a12,#7a2a0a)!important;color:#fff!important;border:0!important;border-radius:12px 12px 0 0;font:bold 15px Verdana,Arial,sans-serif!important;font-style:normal!important;text-shadow:none!important;box-sizing:border-box;cursor:pointer}
+#tbp>h4.head{margin:0!important;padding:0 2px 0 14px!important;height:42px!important;min-height:42px;line-height:1!important;display:flex!important;align-items:center;gap:8px;background:#8a3210 linear-gradient(#9a3a12,#7a2a0a)!important;color:#fff!important;border:0!important;border-radius:12px 12px 0 0;font:bold 15px Verdana,Arial,sans-serif!important;font-style:normal!important;text-shadow:none!important;box-sizing:border-box;cursor:pointer}
 #tbp>h4.head .sp{flex:1}
 #tbp>h4.head .tbp-cnt{font-size:11px;line-height:18px;min-width:18px;margin:0}
 #tbp .tbp-btn,#tbp .tbp-btn:hover{background:none!important}
@@ -959,23 +960,44 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     const s = vv.scale || 1;
     if (Math.abs(s - 1) < 0.01 && Math.abs(vv.offsetLeft - f.left) < 1 && Math.abs(vv.offsetTop - f.top) < 1 && Math.abs(vv.height - f.height) < 2) return;
     const r = box.getBoundingClientRect(), gapB = Math.max(0, f.bottom - r.bottom), gapL = Math.max(0, r.left - f.left);
+    // escala que anula o zoom, mas nunca maior do que a parte visível (com a página afastada, s < 1, o painel crescia
+    // para lá do ecrã)
+    const k = Math.min(1 / s, (vv.width - gapL / s) / r.width, (vv.height - gapB / s) / r.height);
     let tx = vv.offsetLeft + gapL / s - r.left, ty = vv.offsetTop + vv.height - gapB / s - r.bottom;
     // nunca deixar o topo do painel acima da parte visível
-    const topAfter = r.bottom + ty - r.height / s; if (topAfter < vv.offsetTop) ty += vv.offsetTop - topAfter;
-    if (!isFinite(tx) || !isFinite(ty)) return;
-    box.style.transformOrigin = '0 100%'; box.style.transform = `translate(${tx}px,${ty}px) scale(${1 / s})`;
+    const topAfter = r.bottom + ty - r.height * k; if (topAfter < vv.offsetTop) ty += vv.offsetTop - topAfter;
+    if (!isFinite(tx) || !isFinite(ty) || !isFinite(k) || k <= 0) return;
+    box.style.transformOrigin = '0 100%'; box.style.transform = `translate(${tx}px,${ty}px) scale(${k})`;
   };
   let probe = null;
   const fixedArea = () => {
     if (!probe || !probe.isConnected) { probe = document.createElement('div'); probe.setAttribute('aria-hidden', 'true'); probe.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;visibility:hidden;pointer-events:none;z-index:-1'; box.parentElement.appendChild(probe); }
     const p = probe.getBoundingClientRect(); return p.width > 0 && p.height > 0 ? p : null;
   };
+  // Computador (e telemóvel deitado): o painel inteiro fica sempre dentro da janela. Mais largo ou mais alto do que a
+  // janela encolhe; fora dela volta para dentro. Corre depois de qualquer mudança de tamanho, conteúdo ou posição
+  const keepIn = () => {
+    if (MOB() || box.classList.contains('drag')) return;
+    const f = fixedArea(); if (!f) return;
+    const m = 4, W = f.width - 2 * m, H = f.height - 2 * m;
+    let r = box.getBoundingClientRect();
+    if (r.width > W + 1) box.style.width = Math.max(200, W) + 'px';
+    if (r.height > H + 1) { box.style.height = 'auto'; box.style.maxHeight = Math.max(60, H) + 'px'; }
+    r = box.getBoundingClientRect();
+    let x = r.left, y = r.top;
+    if (r.right > f.right - m) x = f.right - m - r.width;
+    if (x < f.left + m) x = f.left + m;
+    if (r.bottom > f.bottom - m) y = f.bottom - m - r.height;
+    if (y < f.top + m) y = f.top + m;
+    if (Math.abs(x - r.left) > 0.5 || Math.abs(y - r.top) > 0.5) Object.assign(box.style, { left: Math.round(x - f.left) + 'px', top: Math.round(y - f.top) + 'px', right: 'auto', bottom: 'auto' });
+  };
   let pinQ = 0; const raf = window.requestAnimationFrame ? f => window.requestAnimationFrame(f) : f => setTimeout(f, 16);
-  const pinSoon = () => { if (!pinQ) pinQ = raf(() => { pinQ = 0; pin(); }); };
+  const pinSoon = () => { if (!pinQ) pinQ = raf(() => { pinQ = 0; pin(); keepIn(); }); };
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(pinSoon).observe(box);
   if (vv) { vv.addEventListener('resize', pinSoon); vv.addEventListener('scroll', pinSoon); }
   addEventListener('scroll', pinSoon, { passive: true }); addEventListener('resize', pinSoon);
   if (typeof MutationObserver !== 'undefined') new MutationObserver(pinSoon).observe(box, { attributes: true, attributeFilter: ['class'] });
-  setTimeout(pin, 0);
+  setTimeout(pinSoon, 0);
   const $ = id => box.querySelector('#' + id);
   // Secções que abrem e fecham: a versão móvel do jogo bloqueia o comportamento normal, por isso abrimos nós
   const openDet = new Set();
@@ -995,8 +1017,8 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
   // Mover livremente (rato e toque) e lembrar posição e tamanho
   {
     const head = box.querySelector('h4');
-    const place = (x, y) => { const r = box.getBoundingClientRect(); x = Math.max(0, Math.min(x, innerWidth - Math.min(r.width, innerWidth))); y = Math.max(0, Math.min(y, innerHeight - 28)); Object.assign(box.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' }); };
-    const fitH = h => { box.style.height = 'auto'; box.style.maxHeight = Math.min(h, innerHeight - 8) + 'px'; };
+    const place = (x, y) => { Object.assign(box.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', right: 'auto', bottom: 'auto' }); keepIn(); };
+    const fitH = h => { box.style.height = 'auto'; box.style.maxHeight = h + 'px'; keepIn(); };
     const sz = getG('tbp_size', null); if (sz) { box.style.width = sz.w + 'px'; fitH(sz.h); }
     // ao pegar no canto para redimensionar, volta a altura fixa para o arrasto funcionar
     box.addEventListener('pointerdown', e => { if (e.target !== box || MOB()) return; const r = box.getBoundingClientRect(), mh = parseFloat(box.style.maxHeight) || r.height; box.style.maxHeight = ''; box.style.height = Math.max(r.height, Math.min(mh, r.height)) + 'px'; });
@@ -1016,7 +1038,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
       }
       if (!st.width) Object.assign(st, { width: Math.min(360, innerWidth - 16) + 'px', height: 'auto', maxHeight: Math.min(520, Math.round(innerHeight * 0.65)) + 'px' });
       Object.assign(box.style, st);
-      autoSz = { w: parseInt(st.width, 10) };
+      autoSz = { w: parseInt(st.width, 10) }; keepIn();
     };
     autoFit(); setTimeout(autoFit, 600);
     head.addEventListener('click', e => { if (MOB() && !e.target.closest('.tbp-btn')) { box.classList.toggle('min'); setG('tbp_min', box.classList.contains('min')); } });
@@ -1090,14 +1112,21 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     let m = goEl();
     const open = force === false ? false : force === true ? true : !(m && !m.hidden);
     if (!open) { if (m) m.hidden = true; return; }
-    if (!m) { m = document.createElement('div'); m.id = 'tbp-go'; m.className = 'tbp-go'; m.setAttribute('role', 'menu'); document.body.appendChild(m); }
+    if (!m) { m = document.createElement('div'); m.id = 'tbp-go'; m.className = 'tbp-go'; m.setAttribute('role', 'menu'); }
+    if (m.parentElement !== box.parentElement) box.parentElement.appendChild(m); // mesmo sítio do painel (fixo a sério)
     m.innerHTML = GO().map(([k, n, sc, tools]) => `<a role="menuitem" href="${link(sc)}"${k === hereKey() ? ' class="cur" aria-current="page"' : ''}>${esc(n)}${tools ? '<i class="tbp-dotm" title="Com ferramentas do Atalaia"></i>' : ''}</a>`).join('');
     // fora do painel e por cima de tudo: alinhado ao 1.º botão, abre para onde houver espaço
-    const btn = box.querySelector('[data-tab="aqui"]') || $('tbp-tabs'), r = btn.getBoundingClientRect(), H = window.innerHeight, Wd = window.innerWidth;
-    m.hidden = false; m.style.maxHeight = ''; m.style.left = Math.max(4, Math.min(r.left, Wd - m.offsetWidth - 4)) + 'px';
-    const below = H - r.bottom - 8, above = r.top - 8;
-    if (MOB() || below < Math.min(m.offsetHeight, 300) && above > below) { m.style.top = ''; m.style.bottom = (H - r.top + 4) + 'px'; m.style.maxHeight = above + 'px'; }
-    else { m.style.bottom = ''; m.style.top = (r.bottom + 2) + 'px'; m.style.maxHeight = below + 'px'; }
+    // Contas na parte visível (com zoom no telemóvel, o menu anula o zoom como o painel); nunca sai do ecrã
+    const btn = box.querySelector('[data-tab="aqui"]') || $('tbp-tabs'), r = btn.getBoundingClientRect(), f = fixedArea() || { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    const s = vv && MOB() ? vv.scale || 1 : 1, vis = vv && MOB() ? { l: vv.offsetLeft, t: vv.offsetTop, r: vv.offsetLeft + vv.width, b: vv.offsetTop + vv.height } : { l: f.left, t: f.top, r: f.right, b: f.bottom };
+    m.hidden = false; Object.assign(m.style, { maxHeight: 'none', top: '0px', left: '0px', bottom: '', transformOrigin: '0 0', transform: s !== 1 ? `scale(${1 / s})` : '' });
+    const g = 4 / s, h0 = m.offsetHeight / s, w0 = Math.min(m.offsetWidth / s, vis.r - vis.l - 2 * g);
+    const below = vis.b - r.bottom - g, above = r.top - vis.t - g;
+    const up = MOB() ? above >= Math.min(h0, 120 / s) || above > below : below < Math.min(h0, 300 / s) && above > below;
+    const room = Math.max(40 / s, up ? above : below), h = Math.min(h0, room);
+    const top = up ? r.top - g / 2 - h : r.bottom + g / 2;
+    const left = Math.max(vis.l + g, Math.min(r.left, vis.r - g - w0));
+    Object.assign(m.style, { maxHeight: Math.floor(room * s) + 'px', top: Math.round(top - f.top) + 'px', left: Math.round(left - f.left) + 'px' });
     const first = m.querySelector('a'); if (first && document.activeElement && document.activeElement.closest && document.activeElement.closest('#tbp-tabs')) first.focus();
   }
   document.addEventListener('click', e => { const m = goEl(); if (m && !m.hidden && !m.contains(e.target) && !(e.target.closest && e.target.closest('#tbp [data-tab="aqui"]'))) m.hidden = true; }, true);
