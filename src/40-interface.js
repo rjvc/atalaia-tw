@@ -86,7 +86,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
 #tbp summary{list-style:none}#tbp summary::marker{content:''}
 #tbp .tbp-ev td:first-child{width:auto}#tbp .tbp-ev td:last-child{white-space:nowrap;padding-left:8px}
 @media (max-width:700px){
-#tbp{left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%!important;max-width:100%;min-width:0;height:70vh!important;max-height:70vh!important;resize:none;border-radius:12px 12px 0 0;font-size:13px;box-shadow:0 -6px 24px rgba(0,0,0,.45)}
+#tbp{box-sizing:border-box;left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%!important;max-width:100%;min-width:0;height:70vh!important;max-height:70vh!important;resize:none;border-radius:12px 12px 0 0;font-size:13px;box-shadow:0 -6px 24px rgba(0,0,0,.45)}
 #tbp.min{left:12px!important;right:auto!important;bottom:12px!important;width:auto!important;background:transparent;border:0;box-shadow:none;border-radius:22px}
 #tbp.min>h4.head{border-radius:22px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 #tbp>h4.head{margin:0!important;padding:0 2px 0 14px!important;height:42px!important;min-height:42px;line-height:1!important;display:flex!important;align-items:center;gap:8px;background:linear-gradient(#9a3a12,#7a2a0a)!important;color:#fff!important;border:0!important;border-radius:12px 12px 0 0;font:bold 15px Verdana,Arial,sans-serif!important;font-style:normal!important;text-shadow:none!important;box-sizing:border-box;cursor:pointer}
@@ -135,7 +135,28 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
   if (getG('tbp_min', false)) box.classList.add('min');
   const chev = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>';
   box.innerHTML = `<h4 class="head" title="Arrasta para mover. Duplo clique repõe a posição."><span class="tbp-grip"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><circle cx="8" cy="6" r="1.6"/><circle cx="16" cy="6" r="1.6"/><circle cx="8" cy="12" r="1.6"/><circle cx="16" cy="12" r="1.6"/><circle cx="8" cy="18" r="1.6"/><circle cx="16" cy="18" r="1.6"/></svg></span><span class="sp">Atalaia</span><span id="tbp-cdh"></span><span id="tbp-badge"></span><span class="tbp-btn" id="tbp-min" title="Minimizar (Esc)" tabindex="0" role="button" aria-label="Minimizar ou abrir">${chev}</span></h4><nav class="tbp-nav" id="tbp-tabs" role="tablist"></nav><div class="widget_content"><div id="tbp-ctx"></div><div id="tbp-body"></div></div>`;
-  document.body.appendChild(box);
+  // position:fixed só fica preso ao ecrã se nenhum antepassado criar um bloco de contenção (transform, filter, contain...).
+  // Se o body do jogo o fizer, o painel vai para o <html>
+  const trapsFixed = el => { try { const s = getComputedStyle(el); return s.transform !== 'none' || s.filter !== 'none' || s.perspective !== 'none' || /paint|layout|strict|content/.test(s.contain || '') || /transform|filter|perspective/.test(s.willChange || ''); } catch (e) { return false; } };
+  (trapsFixed(document.body) || trapsFixed(document.documentElement) ? document.documentElement : document.body).appendChild(box);
+  // Telemóvel: com zoom ou com a barra do browser a esconder-se, o fixo segue a área de layout e não a parte visível
+  // (o balão acabava no fundo da página). Acompanha a área visível (visualViewport) e anula o zoom
+  const vv = window.visualViewport;
+  const pin = () => {
+    if (!vv || !MOB() || box.classList.contains('drag')) { if (box.style.transform) box.style.transform = ''; return; }
+    box.style.transform = '';
+    const s = vv.scale || 1, H = document.documentElement.clientHeight;
+    if (Math.abs(s - 1) < 0.01 && Math.abs(vv.offsetLeft) < 1 && Math.abs(vv.offsetTop) < 1 && Math.abs(vv.height - H) < 2) return;
+    const r = box.getBoundingClientRect(), gapB = H - r.bottom, gapL = r.left;
+    const tx = vv.offsetLeft + gapL / s - r.left, ty = vv.offsetTop + vv.height - gapB / s - r.bottom;
+    box.style.transformOrigin = '0 100%'; box.style.transform = `translate(${tx}px,${ty}px) scale(${1 / s})`;
+  };
+  let pinQ = 0; const raf = window.requestAnimationFrame ? f => window.requestAnimationFrame(f) : f => setTimeout(f, 16);
+  const pinSoon = () => { if (!pinQ) pinQ = raf(() => { pinQ = 0; pin(); }); };
+  if (vv) { vv.addEventListener('resize', pinSoon); vv.addEventListener('scroll', pinSoon); }
+  addEventListener('scroll', pinSoon, { passive: true }); addEventListener('resize', pinSoon);
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(pinSoon).observe(box, { attributes: true, attributeFilter: ['class'] });
+  setTimeout(pin, 0);
   const $ = id => box.querySelector('#' + id);
   // Secções que abrem e fecham: a versão móvel do jogo bloqueia o comportamento normal, por isso abrimos nós
   const openDet = new Set();

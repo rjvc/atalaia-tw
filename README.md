@@ -81,3 +81,6 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.0.3
 - Plano: as unidades em recrutamento contam para "ter N" (o passo fica amarelo e o seguinte avança); o recrutamento recomendado também as desconta.
 - Evolução: pontos dos vizinhos pela mediana de todos os jogadores no raio e pelos mais fortes, em vez da média dos 15 mais próximos.
+
+## 6.0.4
+- Telemóvel: o balão minimizado e o painel ficam presos à parte visível do ecrã (com zoom, com a barra do browser a esconder-se e quando a página do jogo tem transformações).
