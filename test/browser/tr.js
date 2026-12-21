@@ -16,6 +16,6 @@ const src=fs.readFileSync(require('path').resolve(__dirname, '../..') + '/' + 'a
  await p.waitForTimeout(1200);
  console.log(mode,'nav:',await p.$$eval('#tbp-tabs button',bs=>bs.map(b=>b.innerText.replace(/\s+/g,' ')).join(' | ')));
  console.log(' ctx:',(await p.$eval('#tbp-ctx',e=>e.innerText.replace(/\s+/g,' '))).slice(0,260));
- console.log(' dbg:',await p.evaluate(()=>{const w=document.querySelector('#trainqueue_wrap_barracks');return w?[...w.querySelectorAll('tr')].map(r=>r.textContent).join('/'):'nowrap'}));console.log(' stored:',JSON.stringify(await p.evaluate(()=>[_st.d_barracks_50001&&_st.d_barracks_50001.tot,_st.d_stable_50001&&_st.d_stable_50001.tot,!!(_st.d_barracks_50001&&_st.d_barracks_50001.qEnd)])));
+ console.log(' dbg:',await p.evaluate(()=>{const w=document.querySelector('#trainqueue_wrap_barracks');return w?[...w.querySelectorAll('tr')].map(r=>r.textContent).join('/'):'nowrap'}));console.log(' stored:',JSON.stringify(await p.evaluate(()=>[_st['pt119:d_barracks_50001']&&_st['pt119:d_barracks_50001'].tot,_st['pt119:d_stable_50001']&&_st['pt119:d_stable_50001'].tot,!!(_st['pt119:d_barracks_50001']&&_st['pt119:d_barracks_50001'].qEnd)])));
  await p.screenshot({path:`train_${mode}.png`});await ctx.close();}
  await b.close();})();

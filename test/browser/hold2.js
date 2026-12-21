@@ -5,7 +5,7 @@ const src=fs.readFileSync(require('path').resolve(__dirname, '../..') + '/' + 'a
  const ctx=await b.newContext({...devices['Pixel 7']});const p=await ctx.newPage();
  p.on('pageerror',e=>console.log('PAGEERR',e.message));
  const rows=Array.from({length:3},(_,i)=>i+1).map(i=>`<tr id="village_${2000+i}"><td>0</td><td>${i}.0</td><td><a class="farm_icon farm_icon_a" onclick="return Accountmanager.farm.sendUnits(this, ${2000+i}, 777)">A</a></td><td><a class="farm_icon farm_icon_b" onclick="return Accountmanager.farm.sendUnits(this, ${2000+i}, 888)">B</a></td></tr>`).join('');
- await p.route('**/map/village.txt',r=>r.fulfill({contentType:'text/plain',body:[1,2,3,4,5].map(i=>`${3000+i},Barb,${255+i},${513},0,${40+i},0`).join('\n')}));
+ await p.route('**/map/village.txt',r=>r.fulfill({contentType:'text/plain',body:[1,2,3,4,5].map(i=>`${3000+i},Barb,${355+i},${613},0,${40+i},0`).join('\n')}));
  await p.route('**/game.php*',r=>r.fulfill({contentType:'text/html',body:`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body><div id="content_value"><table id="plunder_list"><tr><th><img src="/graphic/buildings/wall.webp"></th><th><img src="/graphic/rechts.webp"></th><th></th><th></th></tr>${rows}</table></div></body></html>`}));
  await p.goto('https://pt119.tribalwars.com.pt/game.php?village=50001&screen=am_farm');
  await p.evaluate((src)=>{const S=Math.floor(Date.now()/1000);const store={tbp_farm:{r:50,wall:1,loss:1}};

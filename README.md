@@ -87,3 +87,7 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 
 ## 6.0.5
 - Telemóvel: corrige o painel deslocado para cima na 6.0.4 (a versão móvel do jogo não tem doctype e a altura do ecrã vinha errada).
+
+## 6.0.6
+- Envio rápido: nunca mais de 5 envios por segundo e nada depois de largar (o painel redesenhava-se durante a repetição e ficavam dois temporizadores a enviar). A repetição continua enquanto se segura.
+- Recrutar: a fila também é lida em blocos só com duração (versão móvel), para o plano contar as unidades em recrutamento.

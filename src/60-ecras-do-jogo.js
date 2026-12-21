@@ -2,7 +2,19 @@
   // Botão de construir do próprio jogo para um edifício (só se estiver visível e ativo)
   // Só o botão normal de construir: nunca o "mais barato" (pontos Premium) nem conclusões pagas
   const buildBtn = b => { const row = document.getElementById('main_buildrow_' + b); if (!row) return null; const ok = a => !isPremiumEl(a) && !/disabled/.test(a.className) && a.style.display !== 'none'; const c = [...row.querySelectorAll('a.btn-build')].filter(ok); return c.find(a => a.offsetParent !== null) || c[0] || null; };
+  // Envio rápido: um só limitador e uma só repetição para todo o script. O painel volta a desenhar-se enquanto se
+  // segura o botão; com estado por desenho ficavam dois temporizadores a enviar (até 10/s) e o antigo não parava ao largar
+  const FA = { recent: [], last: 0, stop: null, key: null, keyUp: null };
+  ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => { if (FA.stop) FA.stop(); }, true));
+  addEventListener('blur', () => { if (FA.stop) FA.stop(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && FA.stop) FA.stop(); });
+  // um só ouvinte de teclas para todo o script; cada desenho do painel só troca a função
+  document.addEventListener('keydown', e => { if (FA.key) FA.key(e); }, true);
+  document.addEventListener('keyup', e => { if (FA.keyUp) FA.keyUp(e); });
   function renderCtx() {
+    // a repetição continua se o painel se redesenhar no Assistente (para no largar, em qualquer sítio); noutro ecrã para
+    if (FA.stop && screen !== 'am_farm') FA.stop();
+    FA.key = FA.keyUp = null;
     const el = $('tbp-ctx');
     if (screen === 'place' && mode === 'scavenge') {
       const cfg = getG('tbp_scav_cfg', { mode: 'max', h: 8, use: { spear: 1, sword: 1, axe: 1, archer: 1, light: 0, marcher: 0, heavy: 1, knight: 1 } });
@@ -115,8 +127,8 @@
         const saveK = () => { kc.on = $('tbp-fk').checked ? 1 : 0; kc.a = ($('tbp-ka').value || 'a').toLowerCase(); kc.b = ($('tbp-kb').value || 'b').toLowerCase(); kc.c = ($('tbp-kc').value || 'c').toLowerCase(); setG('tbp_farmkeys', kc); $('tbp-kst').textContent = kc.on ? 'teclas prontas' : ''; };
         ['tbp-fk', 'tbp-ka', 'tbp-kb', 'tbp-kc'].forEach(i2 => $(i2).addEventListener('change', saveK));
         // Limite do jogo no Assistente de Saque: 5 envios por segundo. Nunca mais de 5 em qualquer janela de 1 s.
-        const FA_PER_SEC = 5, recent = [], quickNew = new Set();
-        let last = 0, blocked = false, sent = 0, gameErr = 0, own = false;
+        const FA_PER_SEC = 5, recent = FA.recent, quickNew = new Set();
+        let blocked = false, sent = 0, gameErr = 0, own = false;
         try { const orig = W.UI.ErrorMessage; W.UI.ErrorMessage = toPage(function () { if (!own && !ownMsg) { gameErr = Date.now(); faState.res(false); } return orig.apply(this, arguments); }); const origS = W.UI.SuccessMessage; W.UI.SuccessMessage = toPage(function () { if (!own && !ownMsg) faState.res(true); return origS.apply(this, arguments); }); } catch (e) {}
         const say = (t, okk) => { own = true; toast(t, okk); own = false; };
         const sendNext = (m, tap) => {
@@ -126,7 +138,7 @@
           if (gameErr && now - gameErr < 3000) { blocked = true; say('O jogo deu erro (tropas, limite ou alvo). Parei: verifica.', false); return; }
           // margem de 20 ms: o relógio do navegador e a rede não são exatos, e o 6.º envio num segundo seria recusado
           while (recent.length && now - recent[0] >= 1020) recent.shift();
-          if (recent.length >= FA_PER_SEC || now - last < 1020 / FA_PER_SEC) return;
+          if (recent.length >= FA_PER_SEC || now - FA.last < 1020 / FA_PER_SEC) return;
           let pick = null;
           for (const g of faGroups()) {
             if (g.head.style.display === 'none' || g.head.dataset.tbpSent) continue;
@@ -136,37 +148,36 @@
           if (!pick) {
             // Lista do assistente acabou: continua pelas "Bárbaras por atacar" (uma vez cada), com o mesmo modelo
             const nb = $('tbp-fn') ? [...$('tbp-fn').querySelectorAll(`button[data-fa="${m}"]`)].find(b => !b.disabled && !quickNew.has(+b.dataset.id) && b.offsetParent !== null) : null;
-            if (nb && tpl[m]) { last = now; recent.push(now); quickNew.add(+nb.dataset.id); faSend(nb, +nb.dataset.id, m); sent++; const st3 = $('tbp-kst'); if (st3) st3.textContent = sent + ' enviados'; return; }
+            if (nb && tpl[m]) { FA.last = now; recent.push(now); quickNew.add(+nb.dataset.id); faSend(nb, +nb.dataset.id, m); sent++; const st3 = $('tbp-kst'); if (st3) st3.textContent = sent + ' enviados'; return; }
             blocked = true; say('Sem mais alvos para o modelo ' + m.toUpperCase() + ' (assistente e bárbaras por atacar).', false); return;
           }
-          last = now; recent.push(now); pick.g.head.dataset.tbpSent = '1'; if (!gameClick(pick.a)) { blocked = true; return; } sent++;
+          FA.last = now; recent.push(now); pick.g.head.dataset.tbpSent = '1'; if (!gameClick(pick.a)) { blocked = true; return; } sent++;
           const st2 = $('tbp-kst'); if (st2) st2.textContent = sent + ' enviados';
         };
-        document.addEventListener('keydown', e => {
+        FA.key = e => {
           if (!kc.on || e.ctrlKey || e.altKey || e.metaKey) return;
           const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
           const m = { [kc.a]: 'a', [kc.b]: 'b', [kc.c]: 'c' }[e.key.toLowerCase()]; if (!m) return;
           e.preventDefault(); sendNext(m, false);
-        }, true);
+        };
         // Tocar envia um ataque. Manter o dedo (ou o rato) no botão vai enviando, ao mesmo ritmo das teclas,
         // e para ao largar, ao sair do botão, se o jogo der erro ou se a lista acabar.
         el.querySelectorAll('[data-tap]').forEach(b2 => {
           const m = b2.dataset.tap; let hold = null, wait = null, byPointer = 0;
-          const stop = () => { clearTimeout(wait); clearInterval(hold); wait = hold = null; b2.classList.remove('holding'); };
+          const stop = () => { clearTimeout(wait); clearInterval(hold); wait = hold = null; b2.classList.remove('holding'); if (FA.stop === stop) FA.stop = null; };
           b2.addEventListener('pointerdown', e => {
             if (e.button) return;
-            byPointer = Date.now(); stop(); sendNext(m, true);
+            byPointer = Date.now(); if (FA.stop) FA.stop(); stop(); FA.stop = stop; sendNext(m, true);
             try { b2.setPointerCapture(e.pointerId); } catch (x) {}
-            wait = setTimeout(() => { b2.classList.add('holding'); hold = setInterval(() => { if (blocked || document.hidden) { stop(); return; } sendNext(m, false); if (blocked) stop(); }, 10); }, 450);
+            wait = setTimeout(() => { b2.classList.add('holding'); hold = setInterval(() => { if (blocked || document.hidden || FA.stop !== stop) { stop(); return; } sendNext(m, false); if (blocked) stop(); }, 10); }, 450);
           });
           ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => b2.addEventListener(ev, () => { byPointer = Date.now(); stop(); })); // o clique que se segue ao largar não conta como novo envio
           b2.addEventListener('pointermove', e => { if (!wait && !hold) return; const r = b2.getBoundingClientRect(); if (e.clientX < r.left - 12 || e.clientX > r.right + 12 || e.clientY < r.top - 12 || e.clientY > r.bottom + 12) stop(); });
           b2.addEventListener('contextmenu', e => e.preventDefault());
           // teclado (Enter ou Espaço no botão): um envio por ativação
           b2.addEventListener('click', () => { if (Date.now() - byPointer < 1000 || hold || wait) return; sendNext(m, true); });
-          addEventListener('blur', stop); document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
         });
-        document.addEventListener('keyup', () => { blocked = false; gameErr = 0; });
+        FA.keyUp = () => { blocked = false; gameErr = 0; };
       }
       const tbl = document.querySelector('#plunder_list'), head = tbl ? [...tbl.querySelectorAll('tr')[0].cells] : [];
       const colOf = re => head.findIndex(c => [...c.querySelectorAll('img')].some(i => re.test(i.getAttribute('src') || '')));

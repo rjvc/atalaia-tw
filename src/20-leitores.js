@@ -31,13 +31,30 @@
         const m = el.textContent.match(/(\d+)\s*\/\s*(\d+)/); if (m) { tot[i.name] = +m[2]; break; }
       }
     });
-    const rows = [...doc.querySelectorAll('[id^="trainqueue_wrap"] tr, .trainqueue_wrap tr')].filter(r => /Cancelar/.test(r.textContent) && parseWhen(r.textContent));
-    const qEnd = rows.length ? parseWhen(rows[rows.length - 1].textContent) : 0;
+    const items = queueItems(doc);
     // Unidades em recrutamento ("19 Lanceiros"): somam por unidade para o plano não pedir o que já está na fila
     const q = {};
-    rows.forEach(r => { const u = queueUnit(r), m = r.textContent.match(/(\d[\d.]*)/); if (u && m) q[u] = (q[u] || 0) + parseInt(m[1].replace(/\./g, ''), 10); });
-    return { t: Date.now(), tot, qEnd, q };
+    items.forEach(it => { if (it.u && it.n) q[it.u] = (q[it.u] || 0) + it.n; });
+    return { t: Date.now(), tot, qEnd: queueEnd(items), q };
   }
+  // Fila de recrutamento. No computador: linhas com "hoje às 14:33" e "Cancelar". Na versão móvel pode ser em blocos,
+  // só com a duração ("3:35:53") e um X. Cada item é o elemento mais interior com unidade e quantidade
+  const QSEL = '[id^="trainqueue_wrap"], .trainqueue_wrap, [id*="trainqueue"], [class*="trainqueue"]';
+  function queueItems(root) {
+    const boxes = root.matches && root.matches(QSEL) ? [root] : [...root.querySelectorAll(QSEL)].filter((b, i, a) => !a.some(o => o !== b && o.contains(b)));
+    const out = [];
+    boxes.forEach(bx => {
+      const cand = [...bx.querySelectorAll('tr, li, div')].filter(e => !e.querySelector('th') && queueUnit(e) && /\d/.test(e.textContent));
+      cand.filter(e => !cand.some(o => o !== e && e.contains(o) && queueUnit(o))).forEach(e => {
+        const t = e.textContent.replace(/\s+/g, ' '), u = queueUnit(e), m = t.match(/(?:^|\s)(\d[\d.]*)\s*[A-Za-zÀ-ÿ]/);
+        const d = t.match(/(\d+):(\d{2}):(\d{2})/), at = parseWhen(t);
+        out.push({ u, n: m ? parseInt(m[1].replace(/\./g, ''), 10) : 0, at: at || 0, dur: d ? (+d[1] * 3600 + +d[2] * 60 + +d[3]) * 1000 : 0 });
+      });
+    });
+    return out;
+  }
+  // Fim da fila: a hora do último item se o jogo a mostrar; senão, a soma das durações (o 1.º é a contagem em curso)
+  const queueEnd = items => { if (!items.length) return 0; const at = items.map(x => x.at).filter(Boolean); if (at.length) return Math.max(...at); const s = items.reduce((a, x) => a + x.dur, 0); return s ? Date.now() + s : 0; };
   // Unidade de uma linha da fila: pelo ícone (classe ou imagem com o id da unidade) ou pelo nome em português
   const QN = [['marcher', /arqueiros? a cavalo/], ['heavy', /cavalaria pesada/], ['light', /cavalaria leve/], ['spear', /lanceiro/], ['sword', /espadach/],
     ['axe', /viking|b[áa]rbaro/], ['archer', /arqueiro/], ['spy', /batedor/], ['ram', /ar[íi]ete/], ['catapult', /catapulta/], ['knight', /paladino/], ['snob', /nobre/]];
@@ -52,7 +69,8 @@
   // Ecrã Recrutar (screen=train): quartel e estábulo na mesma página
   function parseTrainSplit(doc) {
     const all = parseTrain(doc); if (!all) return null;
-    const qOf = k => { const w = doc.querySelector('#trainqueue_wrap_' + k) || doc.querySelector('[id*="trainqueue"][id*="' + k + '"]'); if (!w) return 0; const rows = [...w.querySelectorAll('tr')].filter(r => /Cancelar/.test(r.textContent) && parseWhen(r.textContent)); return rows.length ? parseWhen(rows[rows.length - 1].textContent) : 0; };
+    // fim da fila de cada edifício: pelo contentor próprio ou, se não houver, pelas unidades desse edifício
+    const qOf = k => { const w = doc.querySelector('#trainqueue_wrap_' + k) || doc.querySelector('[id*="trainqueue"][id*="' + k + '"]'); return queueEnd(w ? queueItems(w) : queueItems(doc).filter(x => U[x.u] && U[x.u][4] === k)); };
     const only = (o, k) => { const t = {}; Object.keys(o).forEach(u => { if (U[u] && U[u][4] === k) t[u] = o[u]; }); return t; };
     const pick = k => ({ t: Date.now(), tot: only(all.tot, k), qEnd: qOf(k), q: only(all.q, k) });
     return { barracks: pick('barracks'), stable: pick('stable') };

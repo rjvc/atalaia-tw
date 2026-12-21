@@ -20,10 +20,10 @@ const src=fs.readFileSync(require('path').resolve(__dirname, '../..') + '/' + 'a
  await p.mouse.move(cx,cy);await p.mouse.down();await p.mouse.up();await p.waitForTimeout(800);
  console.log('toque simples:',JSON.stringify(await n()));
  await p.mouse.down();await p.waitForTimeout(1500);await p.mouse.up();const a1=await n();await p.waitForTimeout(800);
- console.log('segurar 1,5 s:',a1.length-1,'envios; depois de largar:',(await n()).length-a1.length,'a mais');
+ var afterRelease=(await n()).length-a1.length;console.log('segurar 1,5 s:',a1.length-1,'envios; depois de largar:',afterRelease,'a mais');
  await p.mouse.down();await p.waitForTimeout(6000);await p.mouse.up();
  console.log('segurar até acabar a lista:',(await n()).length);
  const ts=await p.evaluate(()=>window.ts);let mx=0;for(let i=0;i<ts.length;i++){let c=0;for(let j=i;j<ts.length&&ts[j]-ts[i]<1000;j++)c++;mx=Math.max(mx,c);}
- const gaps=ts.slice(1).map((x,i)=>x-ts[i]).filter(g=>g<600);console.log('máximo em 1 s:',mx,'| intervalo mínimo:',Math.round(Math.min(...gaps)),'ms | médio:',Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length),'ms');
- await p.screenshot({path:'hold.png'});
- await b.close();})();
+ const gaps=ts.slice(1).map((x,i)=>x-ts[i]).filter(g=>g<600);const bad=mx>5||Math.min(...gaps)<195||(typeof afterRelease!=='undefined'&&afterRelease>0);console.log(bad?'FALHA':'OK','máximo em 1 s:',mx,'| intervalo mínimo:',Math.round(Math.min(...gaps)),'ms | médio:',Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length),'ms');
+ await p.screenshot({path:require('path').join(process.argv[2]||'.','hold.png')});
+ await b.close();process.exit(bad?1:0);})();

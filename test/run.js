@@ -56,6 +56,12 @@ console.log('Leitores (fragmentos reais do jogo)');
   const o = load({ store: { map_50001: Object.assign({ players, nPlayers: 7 }, base) } });
   ok(/vizinhos: mediana 120 · mais fortes J7/.test(o.api.renderEvol().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')), 'evolução: mapa antigo usa os 15 mais próximos');
 }
+{ // Recrutar no telemóvel (sintético): fila em blocos, só com duração e um X, sem "Cancelar" nem "hoje às"
+  const { api, d } = load({ screen: 'train', body: fx('train-fila-movel.html'), device: 'mobile' });
+  const sp = api.parseTrainSplit(d), t0 = Date.now();
+  eq([sp.barracks.tot, sp.barracks.q], [{ spear: 135, sword: 57 }, { spear: 19, sword: 26 }], 'fila móvel: totais e unidades em recrutamento');
+  ok(Math.abs(sp.barracks.qEnd - (t0 + (1 * 3600 + 45 * 60 + 52 + 3 * 3600 + 35 * 60 + 53) * 1000)) < 5000, 'fila móvel: fim pela soma das durações');
+}
 { // Plano: unidades em recrutamento contam (57 espadachins + 26 na fila chegam para "ter 60")
   const plan = { steps: [{ t: 'unit', u: 'sword', n: 60 }, { t: 'unit', u: 'spear', n: 200 }] };
   const { api, errs } = load({ store: { plan_50001: plan, d_barracks_50001: { t: NOW, tot: { spear: 135, sword: 57 }, qEnd: NOW + 3600000, q: { spear: 19, sword: 26 } } } });

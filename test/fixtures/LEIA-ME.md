@@ -11,6 +11,7 @@ nada que permita encontrar a conta ou a aldeia no mapa.
 - `get_unit_info.xml`, `get_building_info.xml`, `get_config.xml`: respostas do jogo (config reduzida aos campos usados).
 - `incomings.html`: SINTÉTICO. Substituir por um fragmento real assim que houver ataques a chegar.
 - `train-fila.html`: SINTÉTICO (fila de recrutamento).
+- `train-fila-movel.html`: SINTÉTICO, fila em blocos só com a duração e um X (como a fila de obras no telemóvel). Substituir por uma cópia real.
 - `main-movel.html`: SINTÉTICO, edifícios em blocos em vez de linhas de tabela (como pode ser na versão móvel).
 - `am_farm-movel.html`: SINTÉTICO, a imitar a versão móvel do jogo (linha da aldeia + linha dos botões).
 
