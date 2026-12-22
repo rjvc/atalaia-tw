@@ -1,3 +1,10 @@
+  Object.assign(EN, {
+    'Madeira': 'Wood', 'Argila': 'Clay', 'Ferro': 'Iron',
+    'Batedor': 'Scout', 'Cav. leve ou paladino': 'Light cav. or paladin', 'Cav. pesada': 'Heavy cav.', 'Lança, machado ou arqueiro': 'Spear, axe or archer',
+    'Espadachim': 'Swordsman', 'Aríete ou catapulta': 'Ram or catapult', 'Nobre': 'Nobleman',
+    'Lanceiros': 'Spear fighters', 'Espadachins': 'Swordsmen', 'Bárbaros': 'Axemen', 'Arqueiros': 'Archers', 'Batedores': 'Scouts', 'Cavalaria leve': 'Light cavalry',
+    'Arqueiros a cavalo': 'Mounted archers', 'Cavalaria pesada': 'Heavy cavalry', 'Aríetes': 'Rams', 'Catapultas': 'Catapults', 'Paladino': 'Paladin', 'Nobres': 'Noblemen'
+  });
   // ================= Dados do jogo =================
   // Custos base e nomes (iguais em todos os mundos). Velocidades, população, carga, defesa e fatores de custo
   // vêm depois do próprio mundo (12-config-do-mundo.js); os números abaixo só valem até essa leitura.
@@ -43,5 +50,5 @@
   // defesa geral / contra cavalaria / contra arqueiros (valores base; o mundo substitui)
   const DEF = { spear: [15, 45, 20], sword: [50, 25, 40], axe: [10, 5, 10], archer: [50, 40, 5], spy: [2, 1, 2], light: [30, 40, 30], marcher: [40, 30, 50], heavy: [200, 80, 180], knight: [250, 400, 150] };
   const LF = [0.10, 0.25, 0.50, 0.75];
-  const RN = ['Madeira', 'Argila', 'Ferro'], RC = ['wood', 'stone', 'iron'];
+  const RN = [T('Madeira'), T('Argila'), T('Ferro')], RC = ['wood', 'stone', 'iron'];
 

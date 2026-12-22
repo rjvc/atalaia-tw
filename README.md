@@ -101,3 +101,8 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 - Perfis de aldeia (Plano > Perfis de aldeia e separador Conta): início até ao 1.º nobre, ofensiva, defensiva, apoio rápido, batedores, saque, moedas e nobres. O plano gera-se para o mundo onde se está: só edifícios e unidades que existem (arqueiros, paladino, igreja, torre de vigia), níveis máximos e moedas ou pacotes do próprio mundo, requisitos antes de cada edifício e unidade, Fazenda e Armazém quando a população ou o custo o exigem, e tropas finais a encher a fazenda pela proporção do perfil. Começa nos níveis que a aldeia já tem.
 - "O que este mundo tem": resumo prático das definições do mundo (velocidade, paladino, igreja, torre, nobres, lealdade, busca, saque limitado, bónus noturno, moral, ferreiro, apoio).
 - Plano: mostra os 15 passos seguintes e o resto recolhido.
+
+## 6.2.0
+- Multilingue: painel em português e em inglês (Opções > Língua; por omissão a língua do servidor). Nomes de edifícios e unidades, perfis, notas do mundo, datas e números na língua escolhida.
+- Servidores ingleses (tribalwars.net, .co.uk, .us): o script passa a correr lá, com os textos do jogo em inglês (datas "today at", filas, mercado, recompensas, Visualizações). Leitores por confirmar em páginas reais: enviar cópias de diagnóstico.
+- Testes: 305, incluindo todos os separadores de todos os ecrãs em inglês sem nenhum texto por traduzir; verificação de interface em Chrome também em inglês (108 combinações).

@@ -56,8 +56,7 @@
   // Fim da fila: a hora do último item se o jogo a mostrar; senão, a soma das durações (o 1.º é a contagem em curso)
   const queueEnd = items => { if (!items.length) return 0; const at = items.map(x => x.at).filter(Boolean); if (at.length) return Math.max(...at); const s = items.reduce((a, x) => a + x.dur, 0); return s ? Date.now() + s : 0; };
   // Unidade de uma linha da fila: pelo ícone (classe ou imagem com o id da unidade) ou pelo nome em português
-  const QN = [['marcher', /arqueiros? a cavalo/], ['heavy', /cavalaria pesada/], ['light', /cavalaria leve/], ['spear', /lanceiro/], ['sword', /espadach/],
-    ['axe', /viking|b[áa]rbaro/], ['archer', /arqueiro/], ['spy', /batedor/], ['ram', /ar[íi]ete/], ['catapult', /catapulta/], ['knight', /paladino/], ['snob', /nobre/]];
+  const QN = GT.units;
   function queueUnit(r) {
     for (const el of r.querySelectorAll('[class], img')) {
       const c = [...el.classList].find(x => U[x.replace(/^unit_/, '')]); if (c) return c.replace(/^unit_/, '');
@@ -79,12 +78,12 @@
   // ser outra, por isso também se reconhece o edifício pelo nome. Sem contentor da fila não se devolve nada
   // (assim uma página diferente nunca apaga uma fila que já se conhecia).
   const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const BNAME = () => Object.keys(B).map(k => [k, norm(B[k][0])]).sort((a, b) => b[1].length - a[1].length);
+  const BNAME = () => Object.keys(B).map(k => [k, norm(GT.bname(k))]).sort((a, b) => b[1].length - a[1].length);
   function parseMain(doc) {
     let qBox = doc.querySelector('#buildqueue, #build_queue, [id*="buildqueue"], [id*="build_queue"], .buildqueue, [class*="build-queue"], [class*="buildqueue"]');
     if (!qBox) {
       // versão móvel: caixa com o título "Fila de construção"
-      const h = [...doc.querySelectorAll('h1, h2, h3, h4, h5, .head, [class*="header"], [class*="title"], th')].find(x => /^\s*Fila de constru/i.test(x.textContent) && x.textContent.length < 60);
+      const h = [...doc.querySelectorAll('h1, h2, h3, h4, h5, .head, [class*="header"], [class*="title"], th')].find(x => GT.buildQueue.test(x.textContent) && x.textContent.length < 60);
       if (h) { const p = h.parentElement; qBox = p && p.textContent.length < 2500 ? p : h.nextElementSibling; }
     }
     if (!qBox) return null; // sem a fila à vista não se sabe nada: manter o que já se sabia
@@ -101,9 +100,9 @@
     } else {
       // outra estrutura: ler o texto da caixa ("Poço de Argila (nível 12) 0:45:22 - amanhã às 00:15:58")
       const txt = norm(qBox.textContent.replace(/\s+/g, ' '));
-      BNAME().forEach(([k, nm]) => { for (const m of txt.matchAll(new RegExp(nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\(?\\s*nivel\\s+(\\d+)', 'g'))) { n++; q[k] = Math.max(q[k] || 0, +m[1]); } });
+      BNAME().forEach(([k, nm]) => { for (const m of txt.matchAll(new RegExp(nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\(?\\s*' + GT.level + '\\s+(\\d+)', 'g'))) { n++; q[k] = Math.max(q[k] || 0, +m[1]); } });
       const raw = qBox.textContent.replace(/\s+/g, ' ');
-      for (const m of raw.matchAll(/(hoje|amanh[ãa]|\d{1,2}\.\d{1,2}\.?)\s*(?:às|as)\s*\d{1,2}:\d{2}(?::\d{2})?/gi)) { const e = parseWhen(m[0]); if (e) qEnd = Math.max(qEnd, e); }
+      for (const m of raw.matchAll(new RegExp(GT.when, 'gi'))) { const e = parseWhen(m[0]); if (e) qEnd = Math.max(qEnd, e); }
       qBox.querySelectorAll('[data-endtime]').forEach(te => { const e = +te.getAttribute('data-endtime') * 1000; if (e > qEnd) qEnd = e; });
     }
     return { t: Date.now(), q, qEnd, n };
@@ -143,7 +142,7 @@
     const lv = {};
     for (const m of html.matchAll(/"(\w+)":\{"id":"\1","name":"[^"]*","level":"(\d+)","level_after":(\d+)/g)) lv[m[1]] = [+m[2], +m[3]];
     if (!Object.keys(lv).length) return null;
-    const rows = [...doc.querySelectorAll('tr')].filter(r => !r.querySelector('tr') && /Cancelar/.test(r.textContent) && parseWhen(r.textContent));
+    const rows = [...doc.querySelectorAll('tr')].filter(r => !r.querySelector('tr') && GT.cancel.test(r.textContent) && parseWhen(r.textContent));
     return { t: Date.now(), lv, qEnd: rows.length ? parseWhen(rows[rows.length - 1].textContent) : 0 };
   }
   // ecrã atual

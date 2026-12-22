@@ -33,7 +33,7 @@
   function parseProd(doc) {
     const t = villageTable(doc, 'production_table'); if (!t) return null;
     const H = headCols(t), col = re => { const h = H.find(x => re.test(x.txt)); return h ? h.i : -1; };
-    const iP = col(/pontos/i), iS = col(/armaz/i), iM = col(/comerc/i), iF = col(/fazenda|popula/i), iB = col(/constru/i), iR = col(/recrut/i);
+    const PC = GT.prodCols, iP = col(PC.pts), iS = col(PC.store), iM = col(PC.merch), iF = col(PC.farm), iB = col(PC.build), iR = col(PC.rec);
     const out = {};
     [...t.rows].forEach(tr => {
       const v = rowVillage(tr); if (!v) return;
@@ -63,7 +63,7 @@
     const us = [...hr.querySelectorAll('img[src*="unit_"], [class*="unit_"]')].map(e => ((e.getAttribute('src') || '') + ' ' + (e.className || '')).match(/unit_([a-z]+)/)).filter(Boolean).map(m => m[1]).filter((u, i, a) => U[u] && a.indexOf(u) === i);
     if (!us.length) return null;
     const out = {}; let cur = null, k = 0;
-    const KEYS = [['own', /tuas|suas|pr[oó]pri/i], ['inVil', /na aldeia|dentro/i], ['out', /fora/i], ['transit', /tr[aâ]nsito|caminho/i], ['total', /total/i]];
+    const KEYS = GT.unitRows;
     [...t.rows].forEach(tr => {
       if (tr === hr || tr.querySelector('th')) return;
       const v = rowVillage(tr); if (v) { cur = out[v.id] = Object.assign(v, {}); k = 0; }

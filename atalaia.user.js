@@ -1,9 +1,14 @@
 // ==UserScript==
 // @name         Atalaia (Tribos)
+// @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.1.0
+// @version      6.2.0
+// @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
+// @match        https://*.tribalwars.net/game.php*
+// @match        https://*.tribalwars.co.uk/game.php*
+// @match        https://*.tribalwars.us/game.php*
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_notification
@@ -17,7 +22,7 @@
 (function () {
   'use strict';
   // Se algo falhar ao arrancar, mostra o erro em vez de ficar invisível
-  const fail = e => { try { const bd = document.getElementById('tbp-body'); if (bd) { bd.innerHTML = '<p style="color:#b3261e;font-weight:bold">O Atalaia falhou: ' + String((e && e.message) || e).replace(/</g, '&lt;') + '</p>'; return; } if (document.getElementById('tbp')) return; const d = document.createElement('div'); d.id = 'tbp-err'; d.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:12001;max-width:calc(100% - 24px);background:#7a2a0a;color:#fff;font:bold 13px Verdana,Arial,sans-serif;padding:10px 14px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.45)'; d.textContent = 'Atalaia não arrancou: ' + ((e && e.message) || e); d.onclick = () => d.remove(); document.body.appendChild(d); } catch (x) {} };
+  const fail = e => { const en = (() => { let l = null; try { l = GM_getValue('tbp_lang', null); } catch (x) {} return l ? l === 'en' : !/\.com\.pt$/i.test(location.hostname); })(); try { const bd = document.getElementById('tbp-body'); if (bd) { bd.innerHTML = '<p style="color:#b3261e;font-weight:bold">O Atalaia falhou: ' + String((e && e.message) || e).replace(/</g, '&lt;') + '</p>'; return; } if (document.getElementById('tbp')) return; const d = document.createElement('div'); d.id = 'tbp-err'; d.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:12001;max-width:calc(100% - 24px);background:#7a2a0a;color:#fff;font:bold 13px Verdana,Arial,sans-serif;padding:10px 14px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.45)'; d.textContent = (en ? 'Atalaia did not start: ' : 'Atalaia não arrancou: ') + ((e && e.message) || e); d.onclick = () => d.remove(); document.body.appendChild(d); } catch (x) {} };
   try { main(); } catch (e) { console.error('[Atalaia]', e); fail(e); }
   function main() {
   const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
@@ -33,6 +38,60 @@
   const toPage = fn => { try { return typeof exportFunction === 'function' ? exportFunction(fn, W) : fn; } catch (e) { return fn; } };
   const MOB = () => !!(window.matchMedia && window.matchMedia('(max-width: 700px)').matches);
 
+  // ================= Língua =================
+  // Duas línguas diferentes: a do JOGO (para ler as páginas; vem do domínio do servidor) e a do PAINEL (escolhida nas
+  // Opções; por omissão a do jogo). Os textos do painel escrevem-se em português dentro de T('...'); cada módulo junta
+  // as suas traduções a EN. Valores variáveis entram como {0}, {1}... e passam como argumentos: T('faltam {0}', x).
+  const GLANG = /\.com\.pt$/i.test(location.hostname) ? 'pt' : 'en';
+  const LANG = (() => { try { const v = GM_getValue('tbp_lang', null); if (v === 'pt' || v === 'en') return v; } catch (e) {} return GLANG; })();
+  const LOC = LANG === 'en' ? 'en-GB' : 'pt-PT';
+  const EN = {};
+  const TMISS = new Set(); // textos sem tradução (os testes verificam que fica vazio)
+  const T = (s, ...a) => {
+    let r = s;
+    if (LANG !== 'pt') { if (EN[s] != null) r = EN[s]; else TMISS.add(s); }
+    return a.length ? r.replace(/\{(\d+)\}/g, (m, i) => a[+i] != null ? a[+i] : '') : r;
+  };
+  // Nomes no painel (os nomes portugueses ficam em B e U, em 10-mundo.js)
+  const BN_EN = { main: 'Headquarters', barracks: 'Barracks', stable: 'Stable', garage: 'Workshop', watchtower: 'Watchtower', snob: 'Academy', smith: 'Smithy', statue: 'Statue', market: 'Market', wood: 'Timber camp', stone: 'Clay pit', iron: 'Iron mine', farm: 'Farm', storage: 'Warehouse', hide: 'Hiding place', church: 'Church', church_f: 'First church', place: 'Rally point', wall: 'Wall' };
+  const UN_EN = { spear: 'Spear fighters', sword: 'Swordsmen', axe: 'Axemen', archer: 'Archers', spy: 'Scouts', light: 'Light cavalry', marcher: 'Mounted archers', heavy: 'Heavy cavalry', ram: 'Rams', catapult: 'Catapults', knight: 'Paladin', snob: 'Noblemen', militia: 'Militia' };
+  const bName = b => LANG === 'en' ? BN_EN[b] || b : (B[b] ? B[b][0] : b);
+  const uName = u => LANG === 'en' ? UN_EN[u] || u : (U[u] ? U[u][0] : u);
+  // Textos das páginas do jogo, por língua do jogo. Os ingleses vêm do tribalwars.net/.co.uk/.us e estão por confirmar
+  // em páginas reais (usar "Copiar esta página para diagnóstico").
+  const GT = {
+    pt: {
+      when: '(hoje|amanh[ãa]|ontem|(?:em\\s+)?(\\d{1,2})\\.(\\d{1,2})\\.?)\\s*(?:às|as)\\s*(\\d{1,2}):(\\d{2})(?::(\\d{2}))?',
+      tomorrow: /amanh/i, yesterday: /ontem/i,
+      level: 'nivel', buildQueue: /^\s*Fila de constru/i, cancel: /Cancelar/,
+      offerHead: [/ofere[çc]o/i, /procuro/i], howMany: /quantas/i, recruit: /^\s*recrutar\s*$/i, duration: /Dura[çc][ãa]o/i,
+      rewards: /Recursos recolh[íi]veis:?\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)/, rewardsBox: /Recursos recolh[íi]veis/,
+      prodCols: { pts: /pontos/i, store: /armaz/i, merch: /comerc/i, farm: /fazenda|popula/i, build: /constru/i, rec: /recrut/i },
+      unitRows: [['own', /tuas|suas|pr[oó]pri/i], ['inVil', /na aldeia|dentro/i], ['out', /fora/i], ['transit', /tr[aâ]nsito|caminho/i], ['total', /total/i]],
+      units: [['marcher', /arqueiros? a cavalo/], ['heavy', /cavalaria pesada/], ['light', /cavalaria leve/], ['spear', /lanceiro/], ['sword', /espadach/],
+        ['axe', /viking|b[áa]rbaro/], ['archer', /arqueiro/], ['spy', /batedor/], ['ram', /ar[íi]ete/], ['catapult', /catapulta/], ['knight', /paladino/], ['snob', /nobre/]],
+      bname: b => B[b] ? B[b][0] : b
+    },
+    en: {
+      when: '(today|tomorrow|yesterday|(?:on\\s+)?(\\d{1,2})\\.(\\d{1,2})\\.?)\\s*at\\s*(\\d{1,2}):(\\d{2})(?::(\\d{2}))?',
+      tomorrow: /tomorrow/i, yesterday: /yesterday/i,
+      level: 'level', buildQueue: /^\s*(Construction|Building) queue/i, cancel: /Cancel/,
+      offerHead: [/\boffer/i, /\bfor\b/i], howMany: /number of offers|how many/i, recruit: /^\s*recruit\s*$/i, duration: /Duration/i,
+      rewards: /(?:Collectable|Collectible) resources:?\s*([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)/i, rewardsBox: /(?:Collectable|Collectible) resources/i,
+      prodCols: { pts: /points/i, store: /warehouse|storage/i, merch: /merchant/i, farm: /farm|population/i, build: /construction|build/i, rec: /recruit/i },
+      unitRows: [['own', /your own|own/i], ['inVil', /in the village|in village/i], ['out', /outside/i], ['transit', /in transit|on the way/i], ['total', /total/i]],
+      units: [['marcher', /mounted archer/], ['heavy', /heavy cavalry/], ['light', /light cavalry/], ['spear', /spear/], ['sword', /swords/],
+        ['axe', /axe/], ['archer', /archer/], ['spy', /scout/], ['ram', /\brams?\b/], ['catapult', /catapult/], ['knight', /paladin/], ['snob', /noblem[ae]n/]],
+      bname: b => BN_EN[b] || b
+    }
+  }[GLANG];
+  Object.assign(EN, {
+    'Madeira': 'Wood', 'Argila': 'Clay', 'Ferro': 'Iron',
+    'Batedor': 'Scout', 'Cav. leve ou paladino': 'Light cav. or paladin', 'Cav. pesada': 'Heavy cav.', 'Lança, machado ou arqueiro': 'Spear, axe or archer',
+    'Espadachim': 'Swordsman', 'Aríete ou catapulta': 'Ram or catapult', 'Nobre': 'Nobleman',
+    'Lanceiros': 'Spear fighters', 'Espadachins': 'Swordsmen', 'Bárbaros': 'Axemen', 'Arqueiros': 'Archers', 'Batedores': 'Scouts', 'Cavalaria leve': 'Light cavalry',
+    'Arqueiros a cavalo': 'Mounted archers', 'Cavalaria pesada': 'Heavy cavalry', 'Aríetes': 'Rams', 'Catapultas': 'Catapults', 'Paladino': 'Paladin', 'Nobres': 'Noblemen'
+  });
   // ================= Dados do jogo =================
   // Custos base e nomes (iguais em todos os mundos). Velocidades, população, carga, defesa e fatores de custo
   // vêm depois do próprio mundo (12-config-do-mundo.js); os números abaixo só valem até essa leitura.
@@ -78,7 +137,7 @@
   // defesa geral / contra cavalaria / contra arqueiros (valores base; o mundo substitui)
   const DEF = { spear: [15, 45, 20], sword: [50, 25, 40], axe: [10, 5, 10], archer: [50, 40, 5], spy: [2, 1, 2], light: [30, 40, 30], marcher: [40, 30, 50], heavy: [200, 80, 180], knight: [250, 400, 150] };
   const LF = [0.10, 0.25, 0.50, 0.75];
-  const RN = ['Madeira', 'Argila', 'Ferro'], RC = ['wood', 'stone', 'iron'];
+  const RN = [T('Madeira'), T('Argila'), T('Ferro')], RC = ['wood', 'stone', 'iron'];
 
   // ================= Utilitários =================
   // Tudo o que é lido do armazenamento passa por uma verificação de forma: um valor estragado (versão antiga,
@@ -101,7 +160,7 @@
     tbp_villages: d => isObj(d) && Object.values(d).every(x => isObj(x) && isNum(x.x) && isNum(x.y)),
     tbp_pos: d => isObj(d) && isNum(d.x) && isNum(d.y), tbp_size: d => isObj(d) && isNum(d.w) && isNum(d.h) && d.w > 100 && d.h > 60,
     tbp_rec: d => isObj(d) && isNum(d.spy) && isNum(d.light) && /^\d+:\d+$/.test(d.mix),
-    tbp_scav_cfg: d => isObj(d) && isObj(d.use) && /^(max|alvo)$/.test(d.mode), tbp_every: isNum,
+    tbp_scav_cfg: d => isObj(d) && isObj(d.use) && /^(max|alvo)$/.test(d.mode), tbp_every: isNum, tbp_lang: x => x === 'pt' || x === 'en',
     tbp_auto: x => typeof x === 'boolean', tbp_min: x => typeof x === 'boolean', tbp_tab: x => typeof x === 'string',
     acc: d => isObj(d) && isNum(d.t) && isObj(d.v) && Object.values(d.v).every(x => isObj(x) && isNum(x.x) && isNum(x.y)),
     tbp_roles: isObj, d_offers: d => isObj(d) && isNum(d.t) && arrOf(x => isObj(x) && [x.from, x.to, x.n, x.q].every(isNum) && x.from >= 0 && x.from < 3 && x.to >= 0 && x.to < 3)(d.list), tbp_mkoffer: d => d === null || (isObj(d) && isNum(d.n) && isNum(d.t)), tbp_ops: d => Array.isArray(d) && d.every(o => isObj(o) && isNum(o.x) && isNum(o.y) && isNum(o.arr)), acc_tr: arrOf(t => isObj(t) && isNum(t.from) && isNum(t.to) && isNum(t.tx) && isNum(t.ty) && Array.isArray(t.a) && t.a.length === 3 && t.a.every(isNum)),
@@ -111,7 +170,7 @@
   // Cada mundo tem o seu armazenamento (os ids das aldeias repetem-se entre mundos). Preferências do painel são comuns.
   // O PT119 era o único mundo antes da 6.0: as chaves antigas sem prefixo continuam a ser lidas lá.
   const WID = location.host.split('.')[0].toLowerCase(), MISS = '\u0000';
-  const nk = key => /^tbp_(pos|size|min|tab|every|auto|world_)/.test(key) ? key : WID + ':' + key;
+  const nk = key => /^tbp_(pos|size|min|tab|every|auto|world_|lang$)/.test(key) ? key : WID + ':' + key;
   const read = (key, k, d) => { try { let v = GM_getValue(nk(key), MISS); if (v === MISS && WID === 'pt119') v = GM_getValue(key, MISS); if (v === MISS) return d; return v == null || !shapeOk(k, v) ? d : v; } catch (e) { return d; } };
   const get = (k, d) => read(k + '_' + vid, k, d);
   const set = (k, v) => { try { GM_setValue(nk(k + '_' + vid), v); } catch (e) {} };
@@ -120,18 +179,19 @@
   const setG = (k, v) => { try { GM_setValue(nk(k), v); } catch (e) {} };
   const setOf = (id, k, v) => { try { GM_setValue(nk(k + '_' + id), v); } catch (e) {} };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = x => isFinite(+x) ? Math.round(+x).toLocaleString('pt-PT') : '?';
+  const fmt = x => isFinite(+x) ? Math.round(+x).toLocaleString(LOC) : '?';
   const hm = s => { if (!isFinite(+s)) return '?'; s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; return h + ':' + String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0'); };
   const hms = (ms, withMs) => { const neg = ms < 0; ms = Math.abs(ms); return (neg ? '-' : '') + hm(Math.floor(ms / 1000)) + (withMs ? '.' + String(Math.floor(ms % 1000)).padStart(3, '0') : ''); };
-  const clock = ts => new Date(ts).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
-  const fullClock = ts => { const d = new Date(ts); return d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' + String(d.getMilliseconds()).padStart(3, '0'); };
+  const clock = ts => new Date(ts).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
+  const fullClock = ts => { const d = new Date(ts); return d.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' + String(d.getMilliseconds()).padStart(3, '0'); };
   const parseHMS = t => { const m = String(t || '').match(/(\d+):(\d{2}):(\d{2})/); return m ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : null; };
   const parseWhen = t => {
     const s = String(t || '').replace(/\s+/g, ' ');
-    const m = s.match(/(hoje|amanh[ãa]|(\d{1,2})\.(\d{1,2})\.?)\s*(?:às|as)\s*(\d{1,2}):(\d{2})(?::(\d{2}))?/i);
+    const m = s.match(new RegExp(GT.when, 'i'));
     if (!m) return null;
     const d = new Date(); d.setHours(+m[4], +m[5], +(m[6] || 0), 0);
-    if (/amanh/i.test(m[1])) d.setDate(d.getDate() + 1);
+    if (GT.tomorrow.test(m[1])) d.setDate(d.getDate() + 1);
+    else if (GT.yesterday.test(m[1])) d.setDate(d.getDate() - 1);
     else if (m[2]) { d.setMonth(+m[3] - 1, +m[2]); if (d.getTime() < Date.now() - 86400000) d.setFullYear(d.getFullYear() + 1); }
     return d.getTime();
   };
@@ -276,8 +336,7 @@
   // Fim da fila: a hora do último item se o jogo a mostrar; senão, a soma das durações (o 1.º é a contagem em curso)
   const queueEnd = items => { if (!items.length) return 0; const at = items.map(x => x.at).filter(Boolean); if (at.length) return Math.max(...at); const s = items.reduce((a, x) => a + x.dur, 0); return s ? Date.now() + s : 0; };
   // Unidade de uma linha da fila: pelo ícone (classe ou imagem com o id da unidade) ou pelo nome em português
-  const QN = [['marcher', /arqueiros? a cavalo/], ['heavy', /cavalaria pesada/], ['light', /cavalaria leve/], ['spear', /lanceiro/], ['sword', /espadach/],
-    ['axe', /viking|b[áa]rbaro/], ['archer', /arqueiro/], ['spy', /batedor/], ['ram', /ar[íi]ete/], ['catapult', /catapulta/], ['knight', /paladino/], ['snob', /nobre/]];
+  const QN = GT.units;
   function queueUnit(r) {
     for (const el of r.querySelectorAll('[class], img')) {
       const c = [...el.classList].find(x => U[x.replace(/^unit_/, '')]); if (c) return c.replace(/^unit_/, '');
@@ -299,12 +358,12 @@
   // ser outra, por isso também se reconhece o edifício pelo nome. Sem contentor da fila não se devolve nada
   // (assim uma página diferente nunca apaga uma fila que já se conhecia).
   const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const BNAME = () => Object.keys(B).map(k => [k, norm(B[k][0])]).sort((a, b) => b[1].length - a[1].length);
+  const BNAME = () => Object.keys(B).map(k => [k, norm(GT.bname(k))]).sort((a, b) => b[1].length - a[1].length);
   function parseMain(doc) {
     let qBox = doc.querySelector('#buildqueue, #build_queue, [id*="buildqueue"], [id*="build_queue"], .buildqueue, [class*="build-queue"], [class*="buildqueue"]');
     if (!qBox) {
       // versão móvel: caixa com o título "Fila de construção"
-      const h = [...doc.querySelectorAll('h1, h2, h3, h4, h5, .head, [class*="header"], [class*="title"], th')].find(x => /^\s*Fila de constru/i.test(x.textContent) && x.textContent.length < 60);
+      const h = [...doc.querySelectorAll('h1, h2, h3, h4, h5, .head, [class*="header"], [class*="title"], th')].find(x => GT.buildQueue.test(x.textContent) && x.textContent.length < 60);
       if (h) { const p = h.parentElement; qBox = p && p.textContent.length < 2500 ? p : h.nextElementSibling; }
     }
     if (!qBox) return null; // sem a fila à vista não se sabe nada: manter o que já se sabia
@@ -321,9 +380,9 @@
     } else {
       // outra estrutura: ler o texto da caixa ("Poço de Argila (nível 12) 0:45:22 - amanhã às 00:15:58")
       const txt = norm(qBox.textContent.replace(/\s+/g, ' '));
-      BNAME().forEach(([k, nm]) => { for (const m of txt.matchAll(new RegExp(nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\(?\\s*nivel\\s+(\\d+)', 'g'))) { n++; q[k] = Math.max(q[k] || 0, +m[1]); } });
+      BNAME().forEach(([k, nm]) => { for (const m of txt.matchAll(new RegExp(nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\(?\\s*' + GT.level + '\\s+(\\d+)', 'g'))) { n++; q[k] = Math.max(q[k] || 0, +m[1]); } });
       const raw = qBox.textContent.replace(/\s+/g, ' ');
-      for (const m of raw.matchAll(/(hoje|amanh[ãa]|\d{1,2}\.\d{1,2}\.?)\s*(?:às|as)\s*\d{1,2}:\d{2}(?::\d{2})?/gi)) { const e = parseWhen(m[0]); if (e) qEnd = Math.max(qEnd, e); }
+      for (const m of raw.matchAll(new RegExp(GT.when, 'gi'))) { const e = parseWhen(m[0]); if (e) qEnd = Math.max(qEnd, e); }
       qBox.querySelectorAll('[data-endtime]').forEach(te => { const e = +te.getAttribute('data-endtime') * 1000; if (e > qEnd) qEnd = e; });
     }
     return { t: Date.now(), q, qEnd, n };
@@ -363,7 +422,7 @@
     const lv = {};
     for (const m of html.matchAll(/"(\w+)":\{"id":"\1","name":"[^"]*","level":"(\d+)","level_after":(\d+)/g)) lv[m[1]] = [+m[2], +m[3]];
     if (!Object.keys(lv).length) return null;
-    const rows = [...doc.querySelectorAll('tr')].filter(r => !r.querySelector('tr') && /Cancelar/.test(r.textContent) && parseWhen(r.textContent));
+    const rows = [...doc.querySelectorAll('tr')].filter(r => !r.querySelector('tr') && GT.cancel.test(r.textContent) && parseWhen(r.textContent));
     return { t: Date.now(), lv, qEnd: rows.length ? parseWhen(rows[rows.length - 1].textContent) : 0 };
   }
   // ecrã atual
@@ -373,6 +432,12 @@
   if (screen === 'main') { const s = parseMain(document); if (s) { set('d_main', s); set('queue', s.q); } }
   if (screen === 'overview') set('d_cmds', parseCmds(document));
 
+  Object.assign(EN, {
+    "Atualizar": "Refresh",
+    "A atualizar...": "Refreshing...",
+    "Não consegui ler {0} de {1} páginas. Se a sessão terminou, volta a entrar no jogo.": "Could not read {0} of {1} pages. If your session has expired, log in to the game again.",
+    "Atualizado em {0} s.": "Refreshed in {0} s."
+  });
   const SRC = [['inc', 'overview_villages&mode=incomings&subtype=attacks'], ['scav', 'place&mode=scavenge'], ['barracks', 'barracks'], ['stable', 'stable'], ['smith', 'smith'], ['main', 'main'], ['cmds', 'overview']];
   let busy = false;
   const parseAny = (k, html) => { const doc = new DOMParser().parseFromString(html, 'text/html'); return k === 'scav' ? parseScav(html) : k === 'main' ? parseMain(doc) : k === 'cmds' ? parseCmds(doc) : k === 'inc' ? parseInc(doc) : k === 'smith' ? parseSmith(html, doc) : parseTrain(doc); };
@@ -383,7 +448,7 @@
     if (!force && isNum(lock) && Date.now() - lock < 45000) return;
     busy = true; setG(lk, Date.now());
     try { await refreshInner(force); } catch (e) { console.error('[Atalaia]', e); }
-    finally { busy = false; setG(lk, 0); const b2 = $('tbp-ref'); if (b2) { b2.disabled = false; b2.textContent = 'Atualizar'; } }
+    finally { busy = false; setG(lk, 0); const b2 = $('tbp-ref'); if (b2) { b2.disabled = false; b2.textContent = T('Atualizar'); } }
   }
   async function refreshInner(force) {
     const maxAge = force ? 0 : getG('tbp_every', 15) * 60000, t0 = Date.now(), now = Date.now();
@@ -401,7 +466,7 @@
       return passed(d, d.qEnd);
     };
     const todo = SRC.filter(([k]) => due(k) && !(k === 'scav' && !WORLD.scav) && !(k === 'stable' && !(+V.buildings.stable > 0)) && !(k === 'smith' && !(+V.buildings.smith > 0)));
-    const btn = $('tbp-ref'); if (btn) { btn.disabled = true; btn.textContent = 'A atualizar...'; }
+    const btn = $('tbp-ref'); if (btn) { btn.disabled = true; btn.textContent = T('A atualizar...'); }
     // Um pedido de cada vez, com pausa, como alguém a abrir páginas
     const res2 = [];
     for (let i = 0; i < todo.length; i++) {
@@ -412,7 +477,7 @@
     let accOk = false; try { accOk = await refreshAcc(force); } catch (e) { console.error('[Atalaia]', e); }
     const fail = res2.filter(x => x.status === 'rejected').length;
     if (todo.length) setG('tbp_last_' + vid, Date.now());
-    if (fail && force) toast('Não consegui ler ' + fail + ' de ' + todo.length + ' páginas. Se a sessão terminou, volta a entrar no jogo.', false); else if (force) toast('Atualizado em ' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s.');
+    if (fail && force) toast(T('Não consegui ler {0} de {1} páginas. Se a sessão terminou, volta a entrar no jogo.', fail, todo.length), false); else if (force) toast(T('Atualizado em {0} s.', ((Date.now() - t0) / 1000).toFixed(1).replace('.', LANG === 'pt' ? ',' : '.')));
     if (force) render(); else if (['agora', 'evol', 'tropas'].includes(tab) || (accOk && tab === 'conta')) safeRender();
   }
   let liveFn = null;
@@ -506,7 +571,7 @@
   function parseProd(doc) {
     const t = villageTable(doc, 'production_table'); if (!t) return null;
     const H = headCols(t), col = re => { const h = H.find(x => re.test(x.txt)); return h ? h.i : -1; };
-    const iP = col(/pontos/i), iS = col(/armaz/i), iM = col(/comerc/i), iF = col(/fazenda|popula/i), iB = col(/constru/i), iR = col(/recrut/i);
+    const PC = GT.prodCols, iP = col(PC.pts), iS = col(PC.store), iM = col(PC.merch), iF = col(PC.farm), iB = col(PC.build), iR = col(PC.rec);
     const out = {};
     [...t.rows].forEach(tr => {
       const v = rowVillage(tr); if (!v) return;
@@ -536,7 +601,7 @@
     const us = [...hr.querySelectorAll('img[src*="unit_"], [class*="unit_"]')].map(e => ((e.getAttribute('src') || '') + ' ' + (e.className || '')).match(/unit_([a-z]+)/)).filter(Boolean).map(m => m[1]).filter((u, i, a) => U[u] && a.indexOf(u) === i);
     if (!us.length) return null;
     const out = {}; let cur = null, k = 0;
-    const KEYS = [['own', /tuas|suas|pr[oó]pri/i], ['inVil', /na aldeia|dentro/i], ['out', /fora/i], ['transit', /tr[aâ]nsito|caminho/i], ['total', /total/i]];
+    const KEYS = GT.unitRows;
     [...t.rows].forEach(tr => {
       if (tr === hr || tr.querySelector('th')) return;
       const v = rowVillage(tr); if (v) { cur = out[v.id] = Object.assign(v, {}); k = 0; }
@@ -581,6 +646,16 @@
     return true;
   }
   // ================= Plano =================
+  Object.assign(EN, {
+    '{0}: ter {1}': '{0}: have {1}',
+    'Nota': 'Note',
+    'Não encontrei o formulário Criar ofertas. Abre esse separador do mercado.': 'Could not find the Create offers form. Open that Market tab.',
+    'Não encontrei as quantidades da oferta.': 'Could not find the offer amount fields.',
+    'Oferta preenchida. Carrega em Criar.': 'Offer filled in. Press Create.',
+    'Abre o ecrã Recrutar.': 'Open the Recruit screen.',
+    'Nada para recrutar aqui.': 'Nothing to recruit here.',
+    'Campos preenchidos, mas não encontrei o botão Recrutar do jogo.': 'Fields filled in, but I could not find the game\'s Recruit button.'
+  });
   let plan = get('plan', { steps: [] }), manual = get('manual', {});
   if (!plan || !Array.isArray(plan.steps)) plan = { steps: [] };
   plan.steps = plan.steps.filter(x => x && (x.t === 'build' ? B[x.b] : x.t === 'unit' ? U[x.u] : x.t === 'note'));
@@ -600,7 +675,7 @@
     if (st.t === 'unit') { const t = unitTot(st.u); return t == null ? (manual[i] ? 'feito' : 'falta') : t >= st.n ? 'feito' : t + unitQ(st.u) >= st.n ? 'fila' : 'falta'; }
     return manual[i] ? 'feito' : 'falta';
   }
-  const label = st => st.t === 'build' ? (B[st.b] ? B[st.b][0] : st.b) + ' ' + st.lvl : st.t === 'unit' ? (U[st.u] ? U[st.u][0] : st.u) + ': ter ' + fmt(st.n) : (st.txt || 'Nota');
+  const label = st => st.t === 'build' ? bName(st.b) + ' ' + st.lvl : st.t === 'unit' ? T('{0}: ter {1}', uName(st.u), fmt(st.n)) : (st.txt || T('Nota'));
   function nextStep() { const s = plan.steps || []; const i = s.findIndex((x, k) => status(x, k) === 'falta'); return i < 0 ? null : { i, s: s[i] }; }
   function nextBuildStep() { const s = plan.steps || []; const i = s.findIndex((x, k) => x.t === 'build' && status(x, k) === 'falta'); return i < 0 ? null : { i, s: s[i] }; }
   function nextBuildCost() { const n = nextBuildStep(); if (!n) return null; const cur = +(V.buildings[n.s.b] || 0), q = get('queue', {})[n.s.b] || 0; const L = Math.max(cur, q) + 1; return { b: n.s.b, L, c: cost(n.s.b, L) }; }
@@ -628,7 +703,7 @@
   // Mercado: o que sobra pelo que falta para a próxima obra do plano (só quando acelera a obra)
   // "As suas ofertas" (separador Criar ofertas): recurso oferecido, pedido, quantidade por oferta e número de ofertas
   function parseOffers(doc) {
-    const t = [...doc.querySelectorAll('table')].find(x => { const h = x.querySelector('tr'); return h && /ofere[çc]o/i.test(h.textContent) && /procuro/i.test(h.textContent); });
+    const t = [...doc.querySelectorAll('table')].find(x => { const h = x.querySelector('tr'); return h && GT.offerHead.every(re => re.test(h.textContent)); });
     if (!t) return null;
     const resOf = c => { const s = [...c.querySelectorAll('span, img')].map(e => (e.className || '') + ' ' + (e.getAttribute('src') || '')).join(' '); const k = RC.findIndex(x => new RegExp('\\b' + x + '\\b|/' + x + '\\.').test(s)); return k; };
     const list = [];
@@ -664,18 +739,18 @@
     const groups = []; root.querySelectorAll('input[type="radio"]').forEach(r => { let g = groups.find(x => x.name === r.name); if (!g) groups.push(g = { name: r.name, rs: [] }); g.rs.push(r); });
     const res3 = groups.filter(g => g.rs.length === 3);
     const gS = res3.find(g => /sell/i.test(g.name)) || res3[0], gB = res3.find(g => /buy/i.test(g.name)) || res3.find(g => g !== gS);
-    if (!gS || !gB) { toast('Não encontrei o formulário Criar ofertas. Abre esse separador do mercado.', false); return false; }
+    if (!gS || !gB) { toast(T('Não encontrei o formulário Criar ofertas. Abre esse separador do mercado.'), false); return false; }
     const all = [...root.querySelectorAll('input')], before = r => { const k = all.indexOf(r); for (let i = k - 1; i >= 0; i--) if (txt(all[i])) return all[i]; return null; };
     const a1 = root.querySelector('input[name="sell"]') || before(gS.rs[0]), a2 = root.querySelector('input[name="buy"]') || before(gB.rs[0]);
-    if (!a1 || !a2 || a1 === a2) { toast('Não encontrei as quantidades da oferta.', false); return false; }
+    if (!a1 || !a2 || a1 === a2) { toast(T('Não encontrei as quantidades da oferta.'), false); return false; }
     const fire = i => ['input', 'keyup', 'change'].forEach(ev => i.dispatchEvent(new Event(ev, { bubbles: true })));
     const pick = (g, k) => { const r = g.rs.find(x => x.value === RC[k]) || g.rs[k]; r.checked = true; r.click(); fire(r); };
     a1.value = String(o.n); fire(a1); a2.value = String(o.n); fire(a2); pick(gS, o.from); pick(gB, o.to);
     const after = all.slice(all.indexOf(gB.rs[gB.rs.length - 1]) + 1).filter(txt);
-    const mul = root.querySelector('input[name="multi"]') || after.find(i => /quantas/i.test((i.closest('tr, div, label') || {}).textContent || '')) || after[0];
+    const mul = root.querySelector('input[name="multi"]') || after.find(i => GT.howMany.test((i.closest('tr, div, label') || {}).textContent || '')) || after[0];
     if (mul) { mul.value = '1'; fire(mul); }
     const form = a1.form || gS.rs[0].form, sb = (form || root).querySelector('input[type="submit"], button[type="submit"]');
-    if (!sb) { toast('Oferta preenchida. Carrega em Criar.'); return true; }
+    if (!sb) { toast(T('Oferta preenchida. Carrega em Criar.')); return true; }
     return gameClick(sb);
   }
 
@@ -703,18 +778,18 @@
   }
   // Recrutar: um toque = uma ordem no jogo. Limpa os outros campos, põe as quantidades e carrega no botão do próprio jogo.
   function fillTrain(map) {
-    const form = document.querySelector('#train_form'); if (!form) { toast('Abre o ecrã Recrutar.', false); return; }
+    const form = document.querySelector('#train_form'); if (!form) { toast(T('Abre o ecrã Recrutar.'), false); return; }
     const fire = i => ['input', 'keyup', 'change'].forEach(ev => i.dispatchEvent(new Event(ev, { bubbles: true })));
     form.querySelectorAll('input[name]').forEach(i => { if (U[i.name] && !(i.name in map) && i.value) { i.value = ''; fire(i); } });
     let any = false;
     Object.entries(map).forEach(([u, n]) => { const i = form.querySelector('input[name="' + u + '"]'); if (i && n > 0) { i.value = String(n); any = true; fire(i); } });
-    if (!any) { toast('Nada para recrutar aqui.', false); return; }
+    if (!any) { toast(T('Nada para recrutar aqui.'), false); return; }
     // PC: botão de submeter no formulário. Telemóvel: botão fixo no fundo do ecrã, que pode estar fora do formulário e não ser "submit".
-    const isRec = e => !box.contains(e) && /^\s*recrutar\s*$/i.test(e.tagName === 'INPUT' ? e.value : e.textContent);
+    const isRec = e => !box.contains(e) && GT.recruit.test(e.tagName === 'INPUT' ? e.value : e.textContent);
     const sb = form.querySelector('input.btn-recruit, input[type="submit"], button[type="submit"]')
       || [...form.querySelectorAll('button, input[type="button"], a, .btn, [role="button"]')].find(isRec)
       || [...document.querySelectorAll('.btn-recruit, button, input[type="button"], input[type="submit"], a.btn, a[class*="btn"], [role="button"], .btn')].find(isRec);
-    if (!sb) { toast('Campos preenchidos, mas não encontrei o botão Recrutar do jogo.', false); return; }
+    if (!sb) { toast(T('Campos preenchidos, mas não encontrei o botão Recrutar do jogo.'), false); return; }
     gameClick(sb);
   }
 
@@ -807,6 +882,54 @@
   }
 
   // ================= Perfis de aldeia =================
+  Object.assign(EN, {
+    'Início até ao 1.º nobre': 'Start to the 1st nobleman',
+    'Ofensiva (full)': 'Offensive (full)',
+    'Defensiva': 'Defensive',
+    'Apoio rápido (pesada)': 'Quick support (heavy)',
+    'Batedores': 'Scouts',
+    'Saque (farm)': 'Farming',
+    'Moedas (cunhagem)': 'Coins (minting)',
+    'Nobres (conquista)': 'Noblemen (conquest)',
+    'Primeira aldeia: minas, defesa que também faz busca, leves para farmar, Academia e o primeiro nobre.': 'First village: mines, defence that also scavenges, light cavalry for farming, Academy and the first nobleman.',
+    'Machados, leves e aríetes a encher a fazenda: limpa aldeias e abre caminho aos nobres. Fica longe da fronteira.': 'Axemen, light cavalry and rams filling the farm: clears villages and opens the way for noblemen. Stays away from the border.',
+    'Lanças e espadas (e arqueiros, se o mundo os tiver) com alguma pesada: aguenta e apoia a fronteira.': 'Spear fighters and swordsmen (and archers, if the world has them) with some heavy cavalry: holds and supports the border.',
+    'Cavalaria pesada com lanças e espadas: defesa que chega depressa a quem é atacado.': 'Heavy cavalry with spear fighters and swordsmen: defence that reaches those under attack quickly.',
+    'Muitos batedores: espia o inimigo, mata os batedores dele e vigia a fronteira. Leva defesa para se aguentar.': 'Many scouts: spies on the enemy, kills their scouts and watches the border. Carries defence to hold out.',
+    'Leves para o Assistente de Saque e lanças e espadas para a busca: recursos para as outras aldeias.': 'Light cavalry for the Farm Assistant and spear fighters and swordsmen for scavenging: resources for the other villages.',
+    'Minas e Armazém no máximo, Mercado alto para receber recursos e Academia para cunhar. Pouca tropa, só defesa.': 'Mines and Warehouse maxed, high Market to receive resources and Academy to mint. Few troops, defence only.',
+    'Academia e um trem de 4 nobres com escolta de machados e leves. Os nobres saem daqui depois da limpeza.': 'Academy and a train of 4 noblemen escorted by axemen and light cavalry. The noblemen leave from here after the clearing.',
+    'Academia: cunhar as moedas para ter {0} {1}': 'Academy: mint the coins to have {0} {1}',
+    'Academia: juntar os pacotes para ter {0} {1}': 'Academy: collect the packages to have {0} {1}',
+    'nobres': 'noblemen',
+    'nobre': 'nobleman',
+    'Velocidade {0}, unidades {1}{2}.': 'Speed {0}, units {1}{2}.',
+    'Arqueiros ativos: entram na defesa (fortes contra infantaria) e os arqueiros a cavalo no ataque.': 'Archers active: they join the defence (strong against infantry) and the mounted archers join the attack.',
+    'Sem arqueiros: a defesa é lanças, espadas e pesada.': 'No archers: defence is spear fighters, swordsmen and heavy cavalry.',
+    'Paladino: um por conta. Estátua e paladino na aldeia inicial; as armas e as habilidades valem mais na defesa da aldeia principal.': 'Paladin: one per account. Statue and paladin in the starting village; weapons and skills are worth more defending the main village.',
+    'Paladino: um por conta. Estátua e paladino na aldeia inicial.': 'Paladin: one per account. Statue and paladin in the starting village.',
+    'Igreja ativa: fora do raio de uma igreja as tropas lutam a 50%. A primeira igreja só existe na aldeia inicial; cada nível de Igreja aumenta o raio e custa muita população (nível 1: 5000).': 'Church active: outside a church\'s radius troops fight at 50%. The first church only exists in the starting village; each Church level increases the radius and costs a lot of population (level 1: 5000).',
+    'Sem igreja: nenhuma aldeia perde força pela fé.': 'No church: no village loses strength through faith.',
+    'Torre de vigia ativa: nas aldeias de fronteira mostra o que vem a caminho antes de chegar. Custa 500 de população no nível 1; os perfis Defensiva e Batedores incluem-na.': 'Watchtower active: in border villages it shows what is coming before it arrives. It costs 500 population at level 1; the Defensive and Scouts profiles include it.',
+    'Sem torre de vigia.': 'No watchtower.',
+    'Nobres com moedas (cada moeda {0}); a Academia só tem nível {1}{2}. Cada nobre a mais pede mais moedas.': 'Noblemen with coins (each coin {0}); the Academy only has level {1}{2}. Each extra nobleman needs more coins.',
+    ' e há cunhagem automática': ' and there is automatic minting',
+    'Nobres com pacotes: a Academia sobe de nível e cada nobre pede pacotes.': 'Noblemen with packages: the Academy goes up in level and each nobleman needs packages.',
+    'Cada nobre tira {0} a {1} de lealdade: conta com {2} nobres seguidos (até {3} no pior caso).': 'Each nobleman takes {0} to {1} loyalty: plan for {2} noblemen in a row (up to {3} in the worst case).',
+    'Nobre só até {0} campos.': 'Nobleman only up to {0} fields.',
+    'Busca ativa: lanças e espadas defendem e trazem recursos; tropas em busca não defendem.': 'Scavenging active: spear fighters and swordsmen defend and bring resources; troops out scavenging do not defend.',
+    'Saque limitado por dia (base {0}): leves a mais ficam parados. A conta está no separador Tropas.': 'Looting limited per day (base {0}): extra light cavalry sit idle. The calculation is in the Troops tab.',
+    'Bárbaras crescem até {0} pontos{1}.': 'Barbarian villages grow up to {0} points{1}.',
+    ': são pequenas, rendem pouco por ataque e servem de primeiros alvos de nobre': ': they are small, yield little per attack and make good first nobleman targets',
+    'Bónus noturno das {0}h às {1}h (defesa x{2}): não faças chegar ataques nessa janela.': 'Night bonus from {0}:00 to {1}:00 (defence x{2}): do not land attacks in that window.',
+    'Moral ativa: atacar jogadores muito mais pequenos rende menos, e os grandes atacam-te com penalização.': 'Morale active: attacking much smaller players yields less, and bigger ones attack you with a penalty.',
+    'Ferreiro simples: cada unidade pesquisa-se uma vez (os requisitos de Ferreiro continuam).': 'Simple Smithy: each unit is researched once (Smithy requirements still apply).',
+    'Ferreiro com 3 níveis por unidade.': 'Smithy with 3 levels per unit.',
+    'Ferreiro com 10 níveis por unidade: o Ferreiro 20 é obrigatório nas aldeias militares.': 'Smithy with 10 levels per unit: Smithy 20 is mandatory in military villages.',
+    'Conclusão instantânea grátis nas obras curtas: usa sempre (não gasta pontos Premium).': 'Free instant completion on short constructions: always use it (it does not spend Premium points).',
+    'Apoio limitado: só se apoia dentro da tribo (e aliados, conforme o mundo). Entra cedo numa tribo próxima.': 'Limited support: you can only support within the tribe (and allies, depending on the world). Join a nearby tribe early.',
+    'Proteção de principiante: {0} dias. A muralha e os batedores têm de estar prontos antes do fim.': 'Beginner protection: {0} days. The wall and scouts must be ready before it ends.'
+  });
   // Cada perfil é uma sequência de fases (edifícios-alvo e tropas). O plano gera-se para o mundo onde se está:
   // só entram edifícios e unidades que o mundo tem, os níveis param no máximo do mundo, os requisitos entram antes,
   // a Fazenda sobe quando a população não chega, o Armazém sobe quando uma obra ou o nobre não cabem, e nos perfis
@@ -863,10 +986,10 @@
   // o: { from: níveis atuais, units: tropas atuais, tower, church, first (aldeia inicial: Estátua, paladino, primeira igreja) }
   function genPlan(key, o) {
     const P = PROF[key]; if (!P) return null; o = o || {};
-    const T = Math.max(0, Math.min(o.tower == null ? towerDef(key) : +o.tower || 0, bMax('watchtower')));
+    const TW = Math.max(0, Math.min(o.tower == null ? towerDef(key) : +o.tower || 0, bMax('watchtower')));
     const C = WORLD.church ? Math.max(0, Math.min(+o.church || 0, bMax('church'))) : 0;
     const first = o.first == null ? key === 'inicio' : !!o.first;
-    const targets = i => { const t = P.ph[i].b.map(([b, L]) => [b, L === 'T' ? T : L]);
+    const targets = i => { const t = P.ph[i].b.map(([b, L]) => [b, L === 'T' ? TW : L]);
       if (i === 0 && first) { t.push(['statue', 1]); t.push(['church_f', 1]); }
       if (i === Math.min(1, P.ph.length - 1) && C) t.push(['church', C]);
       return t.filter(([b, L]) => L > 0 && bOk(b)).map(([b, L]) => [b, Math.min(L, bMax(b))]); };
@@ -899,7 +1022,7 @@
         farmFor((n - (army[u] || 0)) * U[u][2]);
         const n2 = Math.min(n, (army[u] || 0) + Math.max(0, Math.floor(room() / U[u][2])));
         if (n2 <= (army[u] || 0)) return;
-        if (u === 'snob') push({ t: 'note', txt: `Academia: ${WORLD.gold ? 'cunhar as moedas' : 'juntar os pacotes'} para ter ${n2} ${n2 > 1 ? 'nobres' : 'nobre'}` });
+        if (u === 'snob') push({ t: 'note', txt: WORLD.gold ? T('Academia: cunhar as moedas para ter {0} {1}', n2, n2 > 1 ? T('nobres') : T('nobre')) : T('Academia: juntar os pacotes para ter {0} {1}', n2, n2 > 1 ? T('nobres') : T('nobre')) });
         army[u] = n2; push({ t: 'unit', u, n: n2 });
       }
       P.ph.forEach((ph, i) => {
@@ -919,30 +1042,62 @@
       fin = {}; ws.forEach(([u, x]) => { const n = Math.floor(free * x / tw / U[u][2] / 10) * 10; if (n > 0) fin[u] = n; });
     }
     const r = run(fin);
-    return { profile: key, steps: r.steps, sum: { lv: r.lv, army: r.army, pop: r.pop, cap: r.cap, tower: T, church: C, first } };
+    return { profile: key, steps: r.steps, sum: { lv: r.lv, army: r.army, pop: r.pop, cap: r.cap, tower: TW, church: C, first } };
   }
   // O que o mundo tem e o que isso muda no jogo. Só frases com efeito prático.
   function worldNotes() {
     const W = WORLD, out = [], yes = (k, d) => W[k] == null ? d : !!W[k];
-    out.push(`Velocidade ${W.speed}, unidades ${W.unitSpeed}${W.src ? ' · ' + esc(W.src) : ''}.`);
-    out.push(HAS('archer') ? 'Arqueiros ativos: entram na defesa (fortes contra infantaria) e os arqueiros a cavalo no ataque.' : 'Sem arqueiros: a defesa é lanças, espadas e pesada.');
-    if (HAS('knight')) out.push('Paladino: um por conta. Estátua e paladino na aldeia inicial' + (W.knight >= 2 ? '; as armas e as habilidades valem mais na defesa da aldeia principal.' : '.'));
-    out.push(W.church ? 'Igreja ativa: fora do raio de uma igreja as tropas lutam a 50%. A primeira igreja só existe na aldeia inicial; cada nível de Igreja aumenta o raio e custa muita população (nível 1: 5000).' : 'Sem igreja: nenhuma aldeia perde força pela fé.');
-    out.push(W.watchtower ? 'Torre de vigia ativa: nas aldeias de fronteira mostra o que vem a caminho antes de chegar. Custa 500 de população no nível 1; os perfis Defensiva e Batedores incluem-na.' : 'Sem torre de vigia.');
-    out.push(W.gold ? `Nobres com moedas (cada moeda ${W.coin.map(fmt).join(' / ')}); a Academia só tem nível ${bMax('snob')}${W.autoMint ? ' e há cunhagem automática' : ''}. Cada nobre a mais pede mais moedas.` : 'Nobres com pacotes: a Academia sobe de nível e cada nobre pede pacotes.');
-    if (W.moodMin && W.moodMax) out.push(`Cada nobre tira ${W.moodMin} a ${W.moodMax} de lealdade: conta com ${Math.ceil(100 / ((W.moodMin + W.moodMax) / 2))} nobres seguidos (até ${Math.ceil(100 / W.moodMin)} no pior caso).`);
-    out.push(`Nobre só até ${W.snobDist} campos.`);
-    if (yes('scav', true)) out.push('Busca ativa: lanças e espadas defendem e trazem recursos; tropas em busca não defendem.');
-    if (yes('hauls', false)) out.push(`Saque limitado por dia (base ${fmt(W.haulsBase)}): leves a mais ficam parados. A conta está no separador Tropas.`);
-    if (W.barbMax) out.push(`Bárbaras crescem até ${fmt(W.barbMax)} pontos${W.barbMax <= 2000 ? ': são pequenas, rendem pouco por ataque e servem de primeiros alvos de nobre' : ''}.`);
-    if (W.nightOn) out.push(`Bónus noturno das ${W.nightStart}h às ${W.nightEnd}h (defesa x${W.nightDef || 2}): não faças chegar ataques nessa janela.`);
-    if (W.moral) out.push('Moral ativa: atacar jogadores muito mais pequenos rende menos, e os grandes atacam-te com penalização.');
-    if (W.tech != null) out.push(W.tech === 2 ? 'Ferreiro simples: cada unidade pesquisa-se uma vez (os requisitos de Ferreiro continuam).' : W.tech === 1 ? 'Ferreiro com 3 níveis por unidade.' : 'Ferreiro com 10 níveis por unidade: o Ferreiro 20 é obrigatório nas aldeias militares.');
-    if (W.freeInstant) out.push('Conclusão instantânea grátis nas obras curtas: usa sempre (não gasta pontos Premium).');
-    if (W.noOtherSupport) out.push('Apoio limitado: só se apoia dentro da tribo (e aliados, conforme o mundo). Entra cedo numa tribo próxima.');
-    if (W.newbieDays) out.push(`Proteção de principiante: ${W.newbieDays} dias. A muralha e os batedores têm de estar prontos antes do fim.`);
+    out.push(T('Velocidade {0}, unidades {1}{2}.', W.speed, W.unitSpeed, W.src ? ' · ' + esc(W.src) : ''));
+    out.push(HAS('archer') ? T('Arqueiros ativos: entram na defesa (fortes contra infantaria) e os arqueiros a cavalo no ataque.') : T('Sem arqueiros: a defesa é lanças, espadas e pesada.'));
+    if (HAS('knight')) out.push(W.knight >= 2 ? T('Paladino: um por conta. Estátua e paladino na aldeia inicial; as armas e as habilidades valem mais na defesa da aldeia principal.') : T('Paladino: um por conta. Estátua e paladino na aldeia inicial.'));
+    out.push(W.church ? T('Igreja ativa: fora do raio de uma igreja as tropas lutam a 50%. A primeira igreja só existe na aldeia inicial; cada nível de Igreja aumenta o raio e custa muita população (nível 1: 5000).') : T('Sem igreja: nenhuma aldeia perde força pela fé.'));
+    out.push(W.watchtower ? T('Torre de vigia ativa: nas aldeias de fronteira mostra o que vem a caminho antes de chegar. Custa 500 de população no nível 1; os perfis Defensiva e Batedores incluem-na.') : T('Sem torre de vigia.'));
+    out.push(W.gold ? T('Nobres com moedas (cada moeda {0}); a Academia só tem nível {1}{2}. Cada nobre a mais pede mais moedas.', W.coin.map(fmt).join(' / '), bMax('snob'), W.autoMint ? T(' e há cunhagem automática') : '') : T('Nobres com pacotes: a Academia sobe de nível e cada nobre pede pacotes.'));
+    if (W.moodMin && W.moodMax) out.push(T('Cada nobre tira {0} a {1} de lealdade: conta com {2} nobres seguidos (até {3} no pior caso).', W.moodMin, W.moodMax, Math.ceil(100 / ((W.moodMin + W.moodMax) / 2)), Math.ceil(100 / W.moodMin)));
+    out.push(T('Nobre só até {0} campos.', W.snobDist));
+    if (yes('scav', true)) out.push(T('Busca ativa: lanças e espadas defendem e trazem recursos; tropas em busca não defendem.'));
+    if (yes('hauls', false)) out.push(T('Saque limitado por dia (base {0}): leves a mais ficam parados. A conta está no separador Tropas.', fmt(W.haulsBase)));
+    if (W.barbMax) out.push(T('Bárbaras crescem até {0} pontos{1}.', fmt(W.barbMax), W.barbMax <= 2000 ? T(': são pequenas, rendem pouco por ataque e servem de primeiros alvos de nobre') : ''));
+    if (W.nightOn) out.push(T('Bónus noturno das {0}h às {1}h (defesa x{2}): não faças chegar ataques nessa janela.', W.nightStart, W.nightEnd, W.nightDef || 2));
+    if (W.moral) out.push(T('Moral ativa: atacar jogadores muito mais pequenos rende menos, e os grandes atacam-te com penalização.'));
+    if (W.tech != null) out.push(W.tech === 2 ? T('Ferreiro simples: cada unidade pesquisa-se uma vez (os requisitos de Ferreiro continuam).') : W.tech === 1 ? T('Ferreiro com 3 níveis por unidade.') : T('Ferreiro com 10 níveis por unidade: o Ferreiro 20 é obrigatório nas aldeias militares.'));
+    if (W.freeInstant) out.push(T('Conclusão instantânea grátis nas obras curtas: usa sempre (não gasta pontos Premium).'));
+    if (W.noOtherSupport) out.push(T('Apoio limitado: só se apoia dentro da tribo (e aliados, conforme o mundo). Entra cedo numa tribo próxima.'));
+    if (W.newbieDays) out.push(T('Proteção de principiante: {0} dias. A muralha e os batedores têm de estar prontos antes do fim.', W.newbieDays));
     return out;
   }
+  Object.assign(EN, {
+    "Arrasta para mover. Duplo clique repõe a posição.": "Drag to move. Double-click resets the position.",
+    "Minimizar (Esc)": "Minimise (Esc)",
+    "Minimizar ou abrir": "Minimise or open",
+    "Resumo": "Home",
+    "Tropas": "Troops",
+    "Vizinhos": "Map",
+    "Evolução": "Progress",
+    "Plano": "Plan",
+    "Envio": "Send",
+    "O jogo pediu pontos Premium: cancelei. O Atalaia nunca os usa.": "The game asked for Premium points: I cancelled it. Atalaia never uses them.",
+    "Bloqueado: esta ação usaria pontos Premium.": "Blocked: this action would use Premium points.",
+    "Confirmar?": "Confirm?",
+    "Aldeia": "Village",
+    "Edifício principal": "Headquarters",
+    "Recrutar": "Recruit",
+    "Assistente de Saque": "Farm Assistant",
+    "Busca": "Scavenge",
+    "Praça de reuniões": "Rally point",
+    "Mercado": "Market",
+    "Ferreiro": "Smithy",
+    "Ataques a chegar": "Incoming attacks",
+    "Mapa": "Map",
+    "Relatórios": "Reports",
+    "Com ferramentas do Atalaia": "Has Atalaia tools",
+    "Saque": "Farming",
+    "Quartel": "Barracks",
+    "Estábulo": "Stable",
+    "Principal": "HQ",
+    "Praça": "Rally point",
+    "Este ecrã": "This screen"
+  });
   // ================= Interface =================
   const css = `
 #tbp{position:fixed;right:8px;bottom:8px;z-index:12000;width:min(440px,calc(100vw - 16px));height:min(560px,calc(100vh - 16px));min-width:280px;min-height:140px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);display:flex;flex-direction:column;margin:0;background:#f4e4bc;border:1px solid #7d510f;box-shadow:0 6px 22px rgba(0,0,0,.45);font:12px Verdana,Arial,sans-serif;resize:both;overflow:hidden}
@@ -1080,7 +1235,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
   const box = document.createElement('div'); box.id = 'tbp'; box.className = 'vis widget';
   if (getG('tbp_min', false)) box.classList.add('min');
   const chev = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>';
-  box.innerHTML = `<h4 class="head" title="Arrasta para mover. Duplo clique repõe a posição."><span class="tbp-grip"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><circle cx="8" cy="6" r="1.6"/><circle cx="16" cy="6" r="1.6"/><circle cx="8" cy="12" r="1.6"/><circle cx="16" cy="12" r="1.6"/><circle cx="8" cy="18" r="1.6"/><circle cx="16" cy="18" r="1.6"/></svg></span><span class="sp">Atalaia</span><span id="tbp-cdh"></span><span id="tbp-badge"></span><span class="tbp-btn" id="tbp-min" title="Minimizar (Esc)" tabindex="0" role="button" aria-label="Minimizar ou abrir">${chev}</span></h4><nav class="tbp-nav" id="tbp-tabs" role="tablist"></nav><div class="widget_content"><div id="tbp-ctx"></div><div id="tbp-body"></div></div>`;
+  box.innerHTML = `<h4 class="head" title="${T('Arrasta para mover. Duplo clique repõe a posição.')}"><span class="tbp-grip"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><circle cx="8" cy="6" r="1.6"/><circle cx="16" cy="6" r="1.6"/><circle cx="8" cy="12" r="1.6"/><circle cx="16" cy="12" r="1.6"/><circle cx="8" cy="18" r="1.6"/><circle cx="16" cy="18" r="1.6"/></svg></span><span class="sp">Atalaia</span><span id="tbp-cdh"></span><span id="tbp-badge"></span><span class="tbp-btn" id="tbp-min" title="${T('Minimizar (Esc)')}" tabindex="0" role="button" aria-label="${T('Minimizar ou abrir')}">${chev}</span></h4><nav class="tbp-nav" id="tbp-tabs" role="tablist"></nav><div class="widget_content"><div id="tbp-ctx"></div><div id="tbp-body"></div></div>`;
   // position:fixed só fica preso ao ecrã se nenhum antepassado criar um bloco de contenção (transform, filter, contain...).
   // Se o body do jogo o fizer, o painel vai para o <html>
   const trapsFixed = el => { try { const s = getComputedStyle(el); return s.transform !== 'none' || s.filter !== 'none' || s.perspective !== 'none' || /paint|layout|strict|content/.test(s.contain || '') || /transform|filter|perspective/.test(s.willChange || ''); } catch (e) { return false; } };
@@ -1195,7 +1350,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
       clearTimeout(rt); rt = setTimeout(() => { const r = box.getBoundingClientRect(); autoSz = null; setG('tbp_size', { w: Math.round(r.width), h: Math.round(r.height) }); box.style.width = Math.round(r.width) + 'px'; fitH(Math.round(r.height)); }, 600);
     }).observe(box);
   }
-  const TABS = [['agora', 'Resumo'], ['tropas', 'Tropas'], ['mapa', 'Vizinhos'], ['evol', 'Evolução'], ['plano', 'Plano'], ['envio', 'Envio']];
+  const TABS = [['agora', T('Resumo')], ['tropas', T('Tropas')], ['mapa', T('Vizinhos')], ['evol', T('Evolução')], ['plano', T('Plano')], ['envio', T('Envio')]];
   const ICO = {
     agora: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
     aqui: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/>',
@@ -1211,7 +1366,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
   // Qualquer clique do Atalaia num elemento do jogo passa por aqui. Recusa tudo o que cheire a Premium
   // (construção mais barata, conclusão paga, troca premium, PP). Se mesmo assim o jogo abrir uma pergunta
   // sobre pontos Premium nos 4 s seguintes, o Atalaia carrega em Cancelar.
-  const PP_RE = /premium|\bpp\b|btn-bcr|\bbcr\b|cheap|mais barat|instant|conclus[aã]o|finish|buy_|premium_exchange/i;
+  const PP_RE = /premium|\bpp\b|btn-bcr|\bbcr\b|cheap|mais barat|instant|conclus[aã]o|finish|complete now|immediately|buy_|premium_exchange/i;
   const isPremiumEl = el => { if (!el) return false; const s = [el.className, el.getAttribute && el.getAttribute('href'), el.getAttribute && el.getAttribute('onclick'), el.value, el.title, el.id, el.dataset && JSON.stringify(el.dataset), (el.textContent || '').slice(0, 80)].map(x => String(x || '')).join(' '); return PP_RE.test(s); };
   let ppWatch = null;
   const cancelPremiumAsk = () => {
@@ -1222,8 +1377,8 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
       const box2 = [...document.querySelectorAll('.popup_box, [id^="popup_box"], .confirmation-box, .ui-dialog')].filter(b => !box.contains(b) && b.textContent.length < 600 && /pontos premium|premium points/i.test(b.textContent) && b.querySelector('button, .btn')).sort((x, y) => x.textContent.length - y.textContent.length)[0];
       if (!box2) return false;
       const keep = box2.querySelector('input[type="checkbox"]'); if (keep && keep.checked) { keep.checked = false; keep.dispatchEvent(new Event('change', { bubbles: true })); }
-      const cancel = [...box2.querySelectorAll('button, .btn, a')].find(b => /cancelar|cancel|n[aã]o\b/i.test(b.textContent));
-      if (cancel) { cancel.click(); toast('O jogo pediu pontos Premium: cancelei. O Atalaia nunca os usa.', false); return true; }
+      const cancel = [...box2.querySelectorAll('button, .btn, a')].find(b => /cancelar|cancel|n[aã]o\b|^\s*no\b/i.test(b.textContent));
+      if (cancel) { cancel.click(); toast(T('O jogo pediu pontos Premium: cancelei. O Atalaia nunca os usa.'), false); return true; }
       return false;
     };
     const o = new MutationObserver(() => { if (check()) { o.disconnect(); } });
@@ -1233,16 +1388,16 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
   };
   const gameClick = el => {
     if (!el) return false;
-    if (isPremiumEl(el) || (el.form && isPremiumEl(el.form))) { toast('Bloqueado: esta ação usaria pontos Premium.', false); return false; }
+    if (isPremiumEl(el) || (el.form && isPremiumEl(el.form))) { toast(T('Bloqueado: esta ação usaria pontos Premium.'), false); return false; }
     cancelPremiumAsk(); el.click(); return true;
   };
   // Ações que apagam algo: o 1.º toque pede confirmação, o 2.º (até 4 s depois) faz
-  const confirmTwice = b => { if (b.dataset.armed && Date.now() - +b.dataset.armed < 4000) return true; b.dataset.armed = Date.now(); b.dataset.txt = b.dataset.txt || b.textContent; b.textContent = 'Confirmar?'; setTimeout(() => { if (b.isConnected) { b.textContent = b.dataset.txt; delete b.dataset.armed; } }, 4000); return false; };
+  const confirmTwice = b => { if (b.dataset.armed && Date.now() - +b.dataset.armed < 4000) return true; b.dataset.armed = Date.now(); b.dataset.txt = b.dataset.txt || b.textContent; b.textContent = T('Confirmar?'); setTimeout(() => { if (b.isConnected) { b.textContent = b.dataset.txt; delete b.dataset.armed; } }, 4000); return false; };
   const CARET = '<svg viewBox="0 0 24 24" class="tbp-caret" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   // Menu do 1.º botão: ecrãs do jogo, abertos diretamente (o ponto marca os que têm ferramentas do Atalaia)
-  const GO = () => [['overview', 'Aldeia', 'overview', 0], ['main', 'Edifício principal', 'main', 1], ['train', 'Recrutar', 'train', 1], ['am_farm', 'Assistente de Saque', 'am_farm', 1],
-    WORLD.scav ? ['scav', 'Busca', 'place&mode=scavenge', 1] : null, ['place', 'Praça de reuniões', 'place', 0], +V.buildings.market > 0 ? ['market', 'Mercado', 'market&mode=send', 1] : null,
-    +V.buildings.smith > 0 ? ['smith', 'Ferreiro', 'smith', 0] : null, ['inc', 'Ataques a chegar', 'overview_villages&mode=incomings&subtype=attacks', 0], ['map', 'Mapa', 'map', 0], ['report', 'Relatórios', 'report', 0]].filter(Boolean);
+  const GO = () => [['overview', T('Aldeia'), 'overview', 0], ['main', T('Edifício principal'), 'main', 1], ['train', T('Recrutar'), 'train', 1], ['am_farm', T('Assistente de Saque'), 'am_farm', 1],
+    WORLD.scav ? ['scav', T('Busca'), 'place&mode=scavenge', 1] : null, ['place', T('Praça de reuniões'), 'place', 0], +V.buildings.market > 0 ? ['market', T('Mercado'), 'market&mode=send', 1] : null,
+    +V.buildings.smith > 0 ? ['smith', T('Ferreiro'), 'smith', 0] : null, ['inc', T('Ataques a chegar'), 'overview_villages&mode=incomings&subtype=attacks', 0], ['map', T('Mapa'), 'map', 0], ['report', T('Relatórios'), 'report', 0]].filter(Boolean);
   const hereKey = () => screen === 'place' && mode === 'scavenge' ? 'scav' : screen === 'overview_villages' && mode === 'incomings' ? 'inc' : screen;
   const goEl = () => document.getElementById('tbp-go');
   function goMenu(force) {
@@ -1251,7 +1406,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     if (!open) { if (m) m.hidden = true; return; }
     if (!m) { m = document.createElement('div'); m.id = 'tbp-go'; m.className = 'tbp-go'; m.setAttribute('role', 'menu'); }
     if (m.parentElement !== box.parentElement) box.parentElement.appendChild(m); // mesmo sítio do painel (fixo a sério)
-    m.innerHTML = GO().map(([k, n, sc, tools]) => `<a role="menuitem" href="${link(sc)}"${k === hereKey() ? ' class="cur" aria-current="page"' : ''}>${esc(n)}${tools ? '<i class="tbp-dotm" title="Com ferramentas do Atalaia"></i>' : ''}</a>`).join('');
+    m.innerHTML = GO().map(([k, n, sc, tools]) => `<a role="menuitem" href="${link(sc)}"${k === hereKey() ? ' class="cur" aria-current="page"' : ''}>${esc(n)}${tools ? '<i class="tbp-dotm" title="' + T('Com ferramentas do Atalaia') + '"></i>' : ''}</a>`).join('');
     // fora do painel e por cima de tudo: alinhado ao 1.º botão, abre para onde houver espaço
     // Contas na parte visível (com zoom no telemóvel, o menu anula o zoom como o painel); nunca sai do ecrã
     const btn = box.querySelector('[data-tab="aqui"]') || $('tbp-tabs'), r = btn.getBoundingClientRect(), f = fixedArea() || { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
@@ -1272,8 +1427,54 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
   const navIco = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO.aqui}</svg>`;
   let tab = getG('tbp_tab', 'agora'), view = null;
   // Ferramentas do ecrã atual ficam num separador próprio; os outros separadores estão sempre à mão
-  const ctxName = () => ({ am_farm: 'Saque', train: 'Recrutar', barracks: 'Quartel', stable: 'Estábulo', main: 'Principal', smith: 'Ferreiro', overview: 'Aldeia', market: 'Mercado' })[screen] || (screen === 'place' ? (mode === 'scavenge' ? 'Busca' : 'Praça') : 'Este ecrã');
+  const ctxName = () => ({ am_farm: T('Saque'), train: T('Recrutar'), barracks: T('Quartel'), stable: T('Estábulo'), main: T('Principal'), smith: T('Ferreiro'), overview: T('Aldeia'), market: T('Mercado') })[screen] || (screen === 'place' ? (mode === 'scavenge' ? T('Busca') : T('Praça')) : T('Este ecrã'));
 
+  Object.assign(EN, {
+    '{0} ataques reais às {1}': '{0} real attacks at {1}', '{0} ataque real às {1}': '{0} real attack at {1}', 'defesa em busca até às {0}': 'defence out scavenging until {0}',
+    '{0} por analisar': '{0} to analyse', '{0} ataques a outras aldeias': '{0} attacks on other villages', '{0} ataque a outras aldeias': '{0} attack on other villages',
+    'cavalaria a chegar': 'cavalry incoming', '{0} conquistou a {1} campos': '{0} conquered a village {1} fields away', '{0} ({1} pts) a {2} campos': '{0} ({1} pts) {2} fields away', 'sem tribo': 'no tribe',
+    '<b>{0} ataques reais</b>: o primeiro chega às {1}': '<b>{0} real attacks</b>: the first arrives at {1}', '<b>{0} ataque real</b>: o primeiro chega às {1}': '<b>{0} real attack</b>: arrives at {1}',
+    '<b>{0} ataque(s) a chegar</b>: abre para o Atalaia os analisar': '<b>{0} incoming attack(s)</b>: open the list so Atalaia can analyse them',
+    'Gasta recursos: {0} enche em {1}': 'Spend resources: {0} fills in {1}', 'Armazém quase cheio': 'Warehouse almost full', '{0} enche dentro de 10 minutos em {1}.': '{0} fills within 10 minutes in {1}.',
+    'Obras': 'Construction', 'Fila de obras vazia': 'Build queue empty', 'A fila de obras de {0} terminou.': 'The build queue in {0} has finished.',
+    'Construir <b>{0} {1}</b>': 'Build <b>{0} {1}</b>', 'Construir <b>{0} {1}</b> (recolhe recompensas)': 'Build <b>{0} {1}</b> (collect rewards)',
+    '{0} {1}: recursos': '{0} {1}: resources', 'Recursos prontos': 'Resources ready', '{0} {1} já se pode construir.': '{0} {1} can be built now.',
+    'Subir a <b>Fazenda</b> (população {0}/{1})': 'Upgrade <b>Farm</b> (population {0}/{1})',
+    'Subir a <b>Muralha</b> para {0} <span class="mut">está no {1}</span>': 'Upgrade <b>Wall</b> to {0} <span class="mut">now at {1}</span>',
+    'Proteção': 'Protection', 'Subir a <b>Muralha</b> para 10 antes do fim da proteção': 'Upgrade <b>Wall</b> to 10 before protection ends',
+    '{0} parado': '{0} idle', 'O recrutamento no {0} terminou.': 'Recruitment in the {0} has finished.', 'Recrutar: {0}': 'Recruit: {0}',
+    'Pesquisa': 'Research', 'Pesquisa concluída': 'Research complete', 'Pesquisa pronta em {0}.': 'Research ready in {0}.', 'Pesquisar <b>Cavalaria leve</b>': 'Research <b>Light cavalry</b>',
+    'Busca até às {0}h: {1}': 'Scavenging until {0}:00: {1}', 'Lançar busca: {0} parados': 'Start scavenging: {0} idle', 'Só busca curta: tem de voltar antes das {0} ({1} parados)': 'Short scavenging only: must return before {0} ({1} idle)',
+    'Busca': 'Scavenge', 'Busca de volta': 'Scavenging back', 'Tropas da busca voltaram a {0}.': 'Scavenging troops are back in {0}.',
+    'Tira os leves antes das {0}: {1} em casa (manda-os farmar)': 'Move the light cavalry out before {0}: {1} at home (send them farming)',
+    'Noite: {0} leve parado: manda-o na busca longa até às {1}h': 'Night: {0} light cavalry idle: send it on long scavenging until {1}:00',
+    'Noite: {0} leves parados: manda-os na busca longa até às {1}h': 'Night: {0} light cavalry idle: send them on long scavenging until {1}:00',
+    'Farmar: {0} leve parado': 'Farm: {0} light cavalry idle', 'Farmar: {0} leves parados': 'Farm: {0} light cavalry idle',
+    'Desbloqueio da busca': 'Scavenging unlock', 'Desbloquear a opção {0} da busca (paga-se em {1} h)': 'Unlock scavenging option {0} (pays back in {1} h)', '{0} comando(s)': '{0} command(s)',
+    'Fila noturna: {0} <span class="mut">{1} enche às {2}</span>': 'Night queue: {0} <span class="mut">{1} fills at {2}</span>', 'não chega': 'not enough',
+    'Recompensas: deixa para depois de acordar, não cabem no armazém': 'Rewards: leave until you wake up, they do not fit in the warehouse',
+    'O armazém aguenta até às {0}h.': 'The warehouse holds until {0}:00.', 'Antes de dormir, gasta {0}': 'Before sleeping, spend {0}',
+    'Mercado: oferece {0} {1} por {2} {3} <span class="mut">{4} {5} {6} mais cedo</span>': 'Market: offer {0} {1} for {2} {3} <span class="mut">{4} {5} {6} sooner</span>',
+    'Batedores em casa: {0} de {1} <span class="mut">os outros estão fora</span>': 'Scouts at home: {0} of {1} <span class="mut">the rest are away</span>',
+    'obras paradas': 'construction idle', 'busca livre': 'scavenging free',
+    'Segura': 'Safe', 'Atenção': 'Caution', 'Em risco': 'At risk', 'sem ataques nem vizinhos perigosos à vista': 'no attacks or dangerous neighbours in sight',
+    '{0} pts': '{0} pts', 'Fake': 'Fake', 'Cavalaria': 'Cavalry', 'Provável real': 'Likely real', 'Real': 'Real', '{0} campos': '{0} fields', 'comboio de {0}': 'train of {0}', 'snipe': 'snipe',
+    'Toca para corrigir: Real, Fake ou automático': 'Tap to correct: Real, Fake or automatic',
+    '{0} ataques a outras aldeias tuas': '{0} attacks on your other villages', '{0} ataque a outras aldeias tuas': '{0} attack on your other villages',
+    '{0} ataque(s) ainda por ler: abre a lista': '{0} attack(s) not yet read: open the list',
+    'Em busca até às {0}, depois do ataque das {1}: {2} não defendem.': 'Out scavenging until {0}, after the attack at {1}: {2} will not defend.',
+    '{0} <span class="mut">{1} pts</span> conquistou {2} a {3} campos, há {4} h': '{0} <span class="mut">{1} pts</span> conquered {2}, {3} fields away, {4} h ago',
+    '(+{0} num dia)': '(+{0} in a day)', 'a {0} campos': '{0} fields away',
+    'Sem tribo: procura uma tribo ativa perto': 'No tribe: look for an active tribe nearby', 'Ameaças': 'Threats', 'Outras aldeias': 'Other villages', 'em ordem': 'in order', 'sem dados': 'no data',
+    'Conta': 'Account', '<b>{0}</b> aldeia precisa de ti': '<b>{0}</b> village needs you', '<b>{0}</b> aldeias precisam de ti': '<b>{0}</b> villages need you', 'seguinte:': 'next:', 'ver': 'view',
+    'Todas as aldeias em ordem.': 'All villages in order.', 'Vizinhança ainda não analisada.': 'Neighbourhood not yet analysed.', 'Analisar': 'Scan',
+    'Antes de dormir': 'Before sleeping', '{0}h às {1}h': '{0}:00 to {1}:00', 'Fazer agora': 'Do now',
+    'Sem dados ainda: carrega em Atualizar.': 'No data yet: tap Refresh.', 'Nada por fazer.': 'Nothing to do.', 'A decorrer': 'In progress',
+    'Atualizado': 'Updated', 'nunca': 'never', 'Atualizar': 'Refresh', 'Opções': 'Options', 'ler as páginas sozinho; no máximo a cada': 'read pages automatically; at most every',
+    '{0} min': '{0} min', 'Copiar esta página para diagnóstico': 'Copy this page for diagnostics', 'sem dados de sessão': 'no session data', 'Língua': 'Language',
+    'bloqueada': 'locked', 'bloqueada (desbloqueia antes a anterior)': 'locked (unlock the previous one first)', '{0} · demora {1}': '{0} · takes {1}',
+    'bloqueada · ganho +{0}/h, paga-se em {1}': 'locked · gain +{0}/h, pays back in {1}', '{0} dias': '{0} days', 'bloqueada · ainda não compensa': 'locked · not worth it yet'
+  });
   // ---------- Situação: ataques a chegar, vizinhança e nível de risco ----------
   const INC_URL = () => link('overview_villages') + '&mode=incomings&subtype=attacks';
   function situation() {
@@ -1299,14 +1500,14 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     const m = get('map', null), myP = +gd.player.points || 0, threats = (m && m.threats ? m.threats : []).filter(t => t.pts >= Math.max(3 * myP, 3000)), conq = m && m.conq ? m.conq.filter(c => now - c.t < 72 * 3600000 && c.d <= 12) : [];
     const near = threats.filter(t => t.d <= 10), noTribe = !gd.player.ally || gd.player.ally === '0';
     const reasons = []; let level = 0;
-    if (real.length) { level = 2; reasons.push(real.length + (real.length > 1 ? ' ataques reais' : ' ataque real') + ' às ' + clock(first.end)); }
-    if (late.length) reasons.push('defesa em busca até às ' + clock(Math.max(...late.map(o => o.ret))));
-    if (unread) { level = Math.max(level, 1); reasons.push(unread + ' por analisar'); }
-    if (away) { level = Math.max(level, 1); reasons.push(away + (away > 1 ? ' ataques' : ' ataque') + ' a outras aldeias'); }
-    if (list.some(x => x.lvl === 1)) { level = Math.max(level, 1); reasons.push('cavalaria a chegar'); }
-    if (conq.length) { level = Math.max(level, 1); reasons.push(conq[0].by + ' conquistou a ' + conq[0].d.toFixed(0) + ' campos'); }
-    if (near.length) { level = Math.max(level, 1); reasons.push(near[0].name + ' (' + fmt(near[0].pts) + ' pts) a ' + near[0].d.toFixed(0) + ' campos'); }
-    if (noTribe && (near.length || conq.length)) reasons.push('sem tribo');
+    if (real.length) { level = 2; reasons.push(real.length > 1 ? T('{0} ataques reais às {1}', real.length, clock(first.end)) : T('{0} ataque real às {1}', real.length, clock(first.end))); }
+    if (late.length) reasons.push(T('defesa em busca até às {0}', clock(Math.max(...late.map(o => o.ret)))));
+    if (unread) { level = Math.max(level, 1); reasons.push(T('{0} por analisar', unread)); }
+    if (away) { level = Math.max(level, 1); reasons.push(away > 1 ? T('{0} ataques a outras aldeias', away) : T('{0} ataque a outras aldeias', away)); }
+    if (list.some(x => x.lvl === 1)) { level = Math.max(level, 1); reasons.push(T('cavalaria a chegar')); }
+    if (conq.length) { level = Math.max(level, 1); reasons.push(T('{0} conquistou a {1} campos', conq[0].by, conq[0].d.toFixed(0))); }
+    if (near.length) { level = Math.max(level, 1); reasons.push(T('{0} ({1} pts) a {2} campos', near[0].name, fmt(near[0].pts), near[0].d.toFixed(0))); }
+    if (noTribe && (near.length || conq.length)) reasons.push(T('sem tribo'));
     const wallTarget = level === 2 ? 20 : (near.length || conq.length) ? 15 : 0;
     return { all, level, reasons, list, real, first, unread, away, late, lateU, threats, conq, wallTarget, noTribe, map: m };
   }
@@ -1322,43 +1523,43 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     const night = (html, href, attrs) => rows.push({ sev: 2, html: href ? `<a href="${href}"${attrs || ''}>${html}</a>` : html });
     const q = get('queue', {}), lvl = b => Math.max(+(V.buildings[b] || 0), q[b] || 0);
     const sit = situation(), first = sit.first;
-    if (sit.real.length) act(0, `${dot('r')}<b>${sit.real.length} ${sit.real.length > 1 ? 'ataques reais' : 'ataque real'}</b>: o primeiro chega às ${clock(first.end)}`, INC_URL());
-    else if (sit.unread) act(0, `${dot('r')}<b>${sit.unread} ataque(s) a chegar</b>: abre para o Atalaia os analisar`, INC_URL());
+    if (sit.real.length) act(0, dot('r') + (sit.real.length > 1 ? T('<b>{0} ataques reais</b>: o primeiro chega às {1}', sit.real.length, clock(first.end)) : T('<b>{0} ataque real</b>: o primeiro chega às {1}', sit.real.length, clock(first.end))), INC_URL());
+    else if (sit.unread) act(0, dot('r') + T('<b>{0} ataque(s) a chegar</b>: abre para o Atalaia os analisar', sit.unread), INC_URL());
     const full = r.map((x, k) => p[k] ? Math.max(0, (cap - x) / p[k]) : Infinity), fm = Math.min(...full), fk = full.indexOf(fm);
-    if (fm < 1800) act(0, `${dot('r')}Gasta recursos: ${RN[fk].toLowerCase()} enche em ${cd(now + fm * 1000)}`, link('main'));
-    if (fm < 7200) schedule('storage', now + Math.max(0, fm - 600) * 1000, 'Armazém quase cheio', RN[fk] + ' enche dentro de 10 minutos em ' + V.name + '.');
+    if (fm < 1800) act(0, dot('r') + T('Gasta recursos: {0} enche em {1}', RN[fk].toLowerCase(), cd(now + fm * 1000)), link('main'));
+    if (fm < 7200) schedule('storage', now + Math.max(0, fm - 600) * 1000, T('Armazém quase cheio'), T('{0} enche dentro de 10 minutos em {1}.', RN[fk], V.name));
     // Obras
     const m = get('d_main', null), nb = nextBuildCost(), busyB = m && m.qEnd > now;
-    if (busyB) { run('Obras', m.qEnd, link('main')); schedule('build', m.qEnd, 'Fila de obras vazia', 'A fila de obras de ' + V.name + ' terminou.'); }
+    if (busyB) { run(T('Obras'), m.qEnd, link('main')); schedule('build', m.qEnd, T('Fila de obras vazia'), T('A fila de obras de {0} terminou.', V.name)); }
     if (nb && (!m || !busyB || m.qEnd - now < 600000)) {
       const e = etaFor(nb.c), rw = get('rewards', null), rr = rw ? rw.r : [0, 0, 0], e2 = Math.max(0, ...nb.c.map((x, k) => (x - r[k] - rr[k]) / (p[k] || 1e-9)));
-      if (e <= 0) act(1, `${dot('y')}Construir <b>${esc(B[nb.b][0])} ${nb.L}</b>`, link('main'));
-      else if (e2 <= 0) act(1, `${dot('y')}Construir <b>${esc(B[nb.b][0])} ${nb.L}</b> (recolhe recompensas)`, link('main'));
-      else { run(`${B[nb.b][0]} ${nb.L}: recursos`, now + e * 1000, link('main')); schedule('plan_' + nb.b + nb.L, now + e * 1000, 'Recursos prontos', B[nb.b][0] + ' ' + nb.L + ' já se pode construir.'); }
-    } else if (!nb && m && !busyB) act(1, `${dot('y')}Fila de obras vazia`, link('main'));
-    if (+V.pop_max > 0 && +V.pop / +V.pop_max > 0.95 && lvl('farm') <= +(V.buildings.farm || 0) && !(nb && nb.b === 'farm')) act(1, `${dot('y')}Subir a <b>Fazenda</b> (população ${fmt(V.pop)}/${fmt(V.pop_max)})`, link('main'));
-    if (sit.wallTarget && lvl('wall') < sit.wallTarget && !(nb && nb.b === 'wall')) act(sit.level === 2 ? 0 : 1, `${dot(sit.level === 2 ? 'r' : 'y')}Subir a <b>Muralha</b> para ${sit.wallTarget} <span class="mut">está no ${lvl('wall')}</span>`, link('main'));
+      if (e <= 0) act(1, dot('y') + T('Construir <b>{0} {1}</b>', esc(bName(nb.b)), nb.L), link('main'));
+      else if (e2 <= 0) act(1, dot('y') + T('Construir <b>{0} {1}</b> (recolhe recompensas)', esc(bName(nb.b)), nb.L), link('main'));
+      else { run(T('{0} {1}: recursos', bName(nb.b), nb.L), now + e * 1000, link('main')); schedule('plan_' + nb.b + nb.L, now + e * 1000, T('Recursos prontos'), T('{0} {1} já se pode construir.', bName(nb.b), nb.L)); }
+    } else if (!nb && m && !busyB) act(1, dot('y') + T('Fila de obras vazia'), link('main'));
+    if (+V.pop_max > 0 && +V.pop / +V.pop_max > 0.95 && lvl('farm') <= +(V.buildings.farm || 0) && !(nb && nb.b === 'farm')) act(1, dot('y') + T('Subir a <b>Fazenda</b> (população {0}/{1})', fmt(V.pop), fmt(V.pop_max)), link('main'));
+    if (sit.wallTarget && lvl('wall') < sit.wallTarget && !(nb && nb.b === 'wall')) act(sit.level === 2 ? 0 : 1, dot(sit.level === 2 ? 'r' : 'y') + T('Subir a <b>Muralha</b> para {0} <span class="mut">está no {1}</span>', sit.wallTarget, lvl('wall')), link('main'));
     // Fim da proteção
     const start = +(gd.player.date_started || 0) * 1000, protEnd = start + WORLD.newbieDays * 86400000;
     if (start && protEnd > now) {
-      run('Proteção', protEnd);
-      if (protEnd - now < 6 * 3600000 && lvl('wall') < 10 && !(nb && nb.b === 'wall')) act(1, `${dot('y')}Subir a <b>Muralha</b> para 10 antes do fim da proteção`, link('main'));
+      run(T('Proteção'), protEnd);
+      if (protEnd - now < 6 * 3600000 && lvl('wall') < 10 && !(nb && nb.b === 'wall')) act(1, dot('y') + T('Subir a <b>Muralha</b> para 10 antes do fim da proteção'), link('main'));
     }
     // Recrutamento
     const rc = recommend();
     const recr = [];
-    [['barracks', 'Quartel'], ['stable', 'Estábulo']].forEach(([k, n]) => {
+    [['barracks', bName('barracks')], ['stable', bName('stable')]].forEach(([k, n]) => {
       if (k === 'stable' && !(+V.buildings.stable > 0)) return;
       const d = get('d_' + k, null);
-      if (d && d.qEnd > now) { run(n, d.qEnd, link('train')); schedule(k, d.qEnd, n + ' parado', 'O recrutamento no ' + n + ' terminou.'); return; }
+      if (d && d.qEnd > now) { run(n, d.qEnd, link('train')); schedule(k, d.qEnd, T('{0} parado', n), T('O recrutamento no {0} terminou.', n)); return; }
       recr.push(...rc.out.filter(([u]) => U[u][4] === k));
     });
-    if (recr.length) act(1, `${dot('y')}Recrutar: ${recr.map(([u, x]) => uImg(u) + ' ' + fmt(x)).join(' ')}`, link('train'));
+    if (recr.length) act(1, dot('y') + T('Recrutar: {0}', recr.map(([u, x]) => uImg(u) + ' ' + fmt(x)).join(' ')), link('train'));
     // Pesquisa
     const sm = get('d_smith', null);
     if (sm) {
-      if (sm.qEnd > now) { run('Pesquisa', sm.qEnd, link('smith')); schedule('smith', sm.qEnd, 'Pesquisa concluída', 'Pesquisa pronta em ' + V.name + '.'); }
-      else if (+V.buildings.stable >= 3 && sm.lv.light && sm.lv.light[1] < 1) act(1, `${dot('y')}Pesquisar <b>Cavalaria leve</b>`, link('smith'));
+      if (sm.qEnd > now) { run(T('Pesquisa'), sm.qEnd, link('smith')); schedule('smith', sm.qEnd, T('Pesquisa concluída'), T('Pesquisa pronta em {0}.', V.name)); }
+      else if (+V.buildings.stable >= 3 && sm.lv.light && sm.lv.light[1] < 1) act(1, dot('y') + T('Pesquisar <b>Cavalaria leve</b>'), link('smith'));
     }
     // Busca e leves
     const s0 = get('d_scav', null), s = s0 ? Object.assign({}, s0, { home: Object.assign({}, s0.home) }) : null;
@@ -1370,35 +1571,35 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
       const lcH = s.home.light || 0, popH = scavPop(s.home), popNoLc = popH - lcH * U.light[2];
       if (preSleep && free.length && popH >= SCAV_MIN_POP && (homeCap >= 100 || lcH)) {
         const hh = Math.max(1, Math.round(W8.sec / 1800) / 2);
-        night(`Busca até às ${W8.e}h: ${parados}${lcH ? ' ' + uImg('light') + ' ' + lcH : ''}`, link('place') + '&mode=scavenge', ` data-scavh="${hh}"`);
+        night(T('Busca até às {0}h: {1}', W8.e, parados + (lcH ? ' ' + uImg('light') + ' ' + lcH : '')), link('place') + '&mode=scavenge', ` data-scavh="${hh}"`);
       } else if (free.length && homeCap >= 250 && popNoLc >= SCAV_MIN_POP) {
-        if (!first) act(1, `${dot('y')}Lançar busca: ${parados} parados`, link('place') + '&mode=scavenge');
-        else if (first.end - now > 45 * 60000) act(1, `${dot('y')}Só busca curta: tem de voltar antes das ${clock(first.end - 10 * 60000)} (${parados} parados)`, link('place') + '&mode=scavenge');
+        if (!first) act(1, dot('y') + T('Lançar busca: {0} parados', parados), link('place') + '&mode=scavenge');
+        else if (first.end - now > 45 * 60000) act(1, dot('y') + T('Só busca curta: tem de voltar antes das {0} ({1} parados)', clock(first.end - 10 * 60000), parados), link('place') + '&mode=scavenge');
       }
-      if (running.length) { run('Busca', Math.min(...running.map(o => o.ret)), link('place') + '&mode=scavenge'); running.forEach(o => schedule('scav', o.ret, 'Busca de volta', 'Tropas da busca voltaram a ' + V.name + '.')); }
+      if (running.length) { run(T('Busca'), Math.min(...running.map(o => o.ret)), link('place') + '&mode=scavenge'); running.forEach(o => schedule('scav', o.ret, T('Busca de volta'), T('Tropas da busca voltaram a {0}.', V.name))); }
       const lcMin = Math.max(1, +((get('fa_lc', null) || {}).a || 1)), wn = wakeWindow();
-      if (s.home.light && first) act(0, `${dot('r')}Tira os leves antes das ${clock(first.end)}: ${uImg('light')} ${s.home.light} em casa (manda-os farmar)`, link('am_farm'));
+      if (s.home.light && first) act(0, dot('r') + T('Tira os leves antes das {0}: {1} em casa (manda-os farmar)', clock(first.end), uImg('light') + ' ' + s.home.light), link('am_farm'));
       else if (preSleep) { /* leves vão na busca da noite */ }
-      else if (s.home.light >= lcMin && wn.inside && free.length && popH >= SCAV_MIN_POP) act(1, `${dot('b')}Noite: ${uImg('light')} ${s.home.light} ${s.home.light === 1 ? 'leve parado: manda-o' : 'leves parados: manda-os'} na busca longa até às ${wn.e}h`, link('place') + '&mode=scavenge');
-      else if (s.home.light >= lcMin) act(1, `${dot('y')}Farmar: ${uImg('light')} ${s.home.light} ${s.home.light === 1 ? 'leve parado' : 'leves parados'}`, link('am_farm'));
+      else if (s.home.light >= lcMin && wn.inside && free.length && popH >= SCAV_MIN_POP) act(1, dot('b') + (s.home.light === 1 ? T('Noite: {0} leve parado: manda-o na busca longa até às {1}h', uImg('light') + ' ' + s.home.light, wn.e) : T('Noite: {0} leves parados: manda-os na busca longa até às {1}h', uImg('light') + ' ' + s.home.light, wn.e)), link('place') + '&mode=scavenge');
+      else if (s.home.light >= lcMin) act(1, dot('y') + (s.home.light === 1 ? T('Farmar: {0} leve parado', uImg('light') + ' ' + s.home.light) : T('Farmar: {0} leves parados', uImg('light') + ' ' + s.home.light)), link('am_farm'));
       const li = s.opts.findIndex(o => o.locked);
-      if (li >= 0 && s.opts[li].unlockT > now) run('Desbloqueio da busca', s.opts[li].unlockT, link('place') + '&mode=scavenge');
-      else if (li >= 0 && s.opts[li].unlock && Array.isArray(s.opts[li].unlock.c) && s.opts[li].unlock.c.every((x, k) => r[k] >= x)) { const txt = unlockInfo(s, li), m2 = txt.match(/paga-se em (\d+):/); if (m2 && +m2[1] < 48) act(1, `${dot('b')}Desbloquear a opção ${li + 1} da busca (paga-se em ${m2[1]} h)`, link('place') + '&mode=scavenge'); }
+      if (li >= 0 && s.opts[li].unlockT > now) run(T('Desbloqueio da busca'), s.opts[li].unlockT, link('place') + '&mode=scavenge');
+      else if (li >= 0 && s.opts[li].unlock && Array.isArray(s.opts[li].unlock.c) && s.opts[li].unlock.c.every((x, k) => r[k] >= x)) { const uc = unlockCalc(s, li), ph = uc && uc.gain > 0 && uc.pay < 48 ? Math.floor(Math.round(uc.pay * 3600) / 3600) : null; if (ph != null && ph < 48) act(1, dot('b') + T('Desbloquear a opção {0} da busca (paga-se em {1} h)', li + 1, ph), link('place') + '&mode=scavenge'); }
     }
     const c = get('d_cmds', null);
-    if (c) { const out = c.out.filter(x => x.end > now); if (out.length) run(out.length + ' comando(s)', Math.min(...out.map(x => x.end)), link('overview')); }
+    if (c) { const out = c.out.filter(x => x.end > now); if (out.length) run(T('{0} comando(s)', out.length), Math.min(...out.map(x => x.end)), link('overview')); }
     // Noite
     const w = W8, nq = nightQueue();
     if (preSleep) {
-      if (nq.need) night(`Fila noturna: ${uImg('spear')} ${2 * nq.n} ${uImg('sword')} ${nq.n}${nq.n < nq.need ? ' <span class="warn">não chega</span>' : ''} <span class="mut">${RN[nq.fk].toLowerCase()} enche às ${clock(nq.fillAt)}</span>`, link('train'));
-      const rwN = get('rewards', null); if (rwN && rwN.r.some(x => x > 0) && nq.need) night('Recompensas: deixa para depois de acordar, não cabem no armazém');
-      if (!nq.need) night(`<span class="ok">O armazém aguenta até às ${w.e}h.</span>`);
-    } else if (!w.inside && w.tS - now < 3 * 3600000) { const exc = r.map((x, k) => Math.round(x + p[k] * w.sec - cap)); if (exc.some(x => x > 0)) act(1, `${dot('b')}Antes de dormir, gasta ${exc.map((x, k) => x > 0 ? rIco(k) + fmt(x) : '').join(' ')}`, link('train')); }
+      if (nq.need) night(T('Fila noturna: {0} <span class="mut">{1} enche às {2}</span>', `${uImg('spear')} ${2 * nq.n} ${uImg('sword')} ${nq.n}${nq.n < nq.need ? ' <span class="warn">' + T('não chega') + '</span>' : ''}`, RN[nq.fk].toLowerCase(), clock(nq.fillAt)), link('train'));
+      const rwN = get('rewards', null); if (rwN && rwN.r.some(x => x > 0) && nq.need) night(T('Recompensas: deixa para depois de acordar, não cabem no armazém'));
+      if (!nq.need) night(`<span class="ok">${T('O armazém aguenta até às {0}h.', w.e)}</span>`);
+    } else if (!w.inside && w.tS - now < 3 * 3600000) { const exc = r.map((x, k) => Math.round(x + p[k] * w.sec - cap)); if (exc.some(x => x > 0)) act(1, dot('b') + T('Antes de dormir, gasta {0}', exc.map((x, k) => x > 0 ? rIco(k) + fmt(x) : '').join(' ')), link('train')); }
     // Mercado
     const mk = marketAdvice();
-    if (mk) act(1, `${dot('y')}Mercado: oferece ${rIco(mk.from)} ${fmt(mk.n)} por ${rIco(mk.to)} ${fmt(mk.n)} <span class="mut">${B[mk.nb.b][0]} ${mk.nb.L} ${hm(mk.saves)} mais cedo</span>`, link('market') + '&mode=own_offer');
+    if (mk) act(1, dot('y') + T('Mercado: oferece {0} {1} por {2} {3} <span class="mut">{4} {5} {6} mais cedo</span>', rIco(mk.from), fmt(mk.n), rIco(mk.to), fmt(mk.n), bName(mk.nb.b), mk.nb.L, hm(mk.saves)), link('market') + '&mode=own_offer');
     // Batedores em casa
-    if (s && s.home) { const rcf = recommend().cfg, spH = s.home.spy || 0, spT = unitTot('spy') || 0; if (rcf.spy && spT >= rcf.spy && spH < rcf.spy) act(1, `${dot('y')}Batedores em casa: ${spH} de ${rcf.spy} <span class="mut">os outros estão fora</span>`, link('place') + '&mode=units'); }
+    if (s && s.home) { const rcf = recommend().cfg, spH = s.home.spy || 0, spT = unitTot('spy') || 0; if (rcf.spy && spT >= rcf.spy && spH < rcf.spy) act(1, dot('y') + T('Batedores em casa: {0} de {1} <span class="mut">os outros estão fora</span>', spH, rcf.spy), link('place') + '&mode=units'); }
     return rows.sort((a, b) => a.sev - b.sev);
   }
   // Outras aldeias: o que se sabe da última vez que lá estiveste (sem pedir nada ao servidor)
@@ -1406,53 +1607,68 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     const now = Date.now();
     return Object.entries(myVillages()).filter(([id]) => +id !== +vid).map(([id, v]) => {
       const m = getOf(id, 'd_main', null), s = getOf(id, 'd_scav', null), todo = [];
-      if (m && !(m.qEnd > now)) todo.push('obras paradas');
-      if (s && s.opts && s.opts.some(o => !o.locked && !(o.ret && o.ret > now))) todo.push('busca livre');
+      if (m && !(m.qEnd > now)) todo.push(T('obras paradas'));
+      if (s && s.opts && s.opts.some(o => !o.locked && !(o.ret && o.ret > now))) todo.push(T('busca livre'));
       return { id, name: v.name, x: v.x, y: v.y, todo, known: !!(m || s) };
     }).sort((a, b) => b.todo.length - a.todo.length);
   }
   function renderAgora() {
     const rows = rowsAgora(), acts = rows.filter(r => r.sev <= 1), runs = rows.filter(r => r.sev === 4).sort((a, b) => a.end - b.end), last = getG('tbp_last_' + vid, 0);
     const noData = !get('d_main', null) && !get('d_scav', null), sit = situation(), now = Date.now();
-    const ST = ['Segura', 'Atenção', 'Em risco'], SI = ['<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>', '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>', '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="M12 8v5M12 16h.01"/>'];
-    const state = `<div class="tbp-state s${sit.level}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SI[sit.level]}</svg><b>${ST[sit.level]}</b><span>${esc(sit.reasons.slice(0, 2).join(' · ') || 'sem ataques nem vizinhos perigosos à vista')}</span></div>`;
-    const LV = ['Fake', 'Cavalaria', 'Provável real', 'Real'];
+    const ST = [T('Segura'), T('Atenção'), T('Em risco')], SI = ['<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>', '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>', '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="M12 8v5M12 16h.01"/>'];
+    const state = `<div class="tbp-state s${sit.level}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SI[sit.level]}</svg><b>${ST[sit.level]}</b><span>${esc(sit.reasons.slice(0, 2).join(' · ') || T('sem ataques nem vizinhos perigosos à vista'))}</span></div>`;
+    const LV = [T('Fake'), T('Cavalaria'), T('Provável real'), T('Real')];
     let thr = '';
-    sit.list.forEach(x => { thr += `<tr><td><b>${clock(x.end)}</b> <span class="mut">${cd(x.end)}</span><div class="mut">${[x.player ? esc(x.player) : '', x.d != null ? x.d.toFixed(1) + ' campos' : '', x.g ? esc(x.g[1]) : '', x.train > 1 ? `<b class="warn">comboio de ${x.train}</b>` : ''].filter(Boolean).join(' · ')}${x.lvl >= 2 ? ` · <a data-snipe="${x.end}">snipe</a>` : ''}</div></td><td class="tbp-inc"><button type="button" class="tbp-lv l${x.lvl}${x.mk ? ' on' : ''}" data-mark="${x.id}" title="Toca para corrigir: Real, Fake ou automático">${LV[x.lvl]}</button></td></tr>`; });
-    if (sit.away) thr += `<tr><td colspan="2"><a href="${INC_URL()}">${sit.away} ${sit.away > 1 ? 'ataques' : 'ataque'} a outras aldeias tuas</a></td></tr>`;
-    if (sit.unread) thr += `<tr><td colspan="2"><a href="${INC_URL()}">${sit.unread} ataque(s) ainda por ler: abre a lista</a></td></tr>`;
-    if (sit.late.length) thr += `<tr><td colspan="2" class="warn">Em busca até às ${clock(Math.max(...sit.late.map(o => o.ret)))}, depois do ataque das ${clock(sit.first.end)}: ${Object.entries(sit.lateU).filter(([, n]) => n).map(([u, n]) => uImg(u) + ' ' + n).join(' ')} não defendem.</td></tr>`;
-    sit.conq.forEach(c => { thr += `<tr><td colspan="2"><a href="${link('info_player')}&id=${c.byId}">${esc(c.by)}</a> <span class="mut">${fmt(c.byPts)} pts</span> conquistou <a href="${link('info_village')}&id=${c.id}">${c.x}|${c.y}</a> a ${c.d.toFixed(1)} campos, há ${Math.max(1, Math.round((now - c.t) / 3600000))} h</td></tr>`; });
-    sit.threats.filter(t => !sit.conq.some(c => c.byId === t.id)).forEach(t => { thr += `<tr><td colspan="2"><a href="${link('info_player')}&id=${t.id}">${esc(t.name)}</a>${t.tag ? ' <span class="mut">[' + esc(t.tag) + ']</span>' : ''} · ${fmt(t.pts)} pts${t.grow ? ' <span class="mut">(+' + fmt(t.grow) + ' num dia)</span>' : ''} · a ${t.d.toFixed(1)} campos</td></tr>`; });
-    if ((sit.conq.length || sit.threats.length) && sit.noTribe) thr += `<tr><td colspan="2" class="warn"><a href="${link('ally')}">Sem tribo: procura uma tribo ativa perto</a></td></tr>`;
-    const threats = thr ? `<table class="vis"><tr><th colspan="2">Ameaças</th></tr>${thr}</table>` : '';
+    sit.list.forEach(x => { thr += `<tr><td><b>${clock(x.end)}</b> <span class="mut">${cd(x.end)}</span><div class="mut">${[x.player ? esc(x.player) : '', x.d != null ? T('{0} campos', x.d.toFixed(1)) : '', x.g ? esc(T(x.g[1])) : '', x.train > 1 ? `<b class="warn">${T('comboio de {0}', x.train)}</b>` : ''].filter(Boolean).join(' · ')}${x.lvl >= 2 ? ` · <a data-snipe="${x.end}">${T('snipe')}</a>` : ''}</div></td><td class="tbp-inc"><button type="button" class="tbp-lv l${x.lvl}${x.mk ? ' on' : ''}" data-mark="${x.id}" title="${T('Toca para corrigir: Real, Fake ou automático')}">${LV[x.lvl]}</button></td></tr>`; });
+    if (sit.away) thr += `<tr><td colspan="2"><a href="${INC_URL()}">${sit.away > 1 ? T('{0} ataques a outras aldeias tuas', sit.away) : T('{0} ataque a outras aldeias tuas', sit.away)}</a></td></tr>`;
+    if (sit.unread) thr += `<tr><td colspan="2"><a href="${INC_URL()}">${T('{0} ataque(s) ainda por ler: abre a lista', sit.unread)}</a></td></tr>`;
+    if (sit.late.length) thr += `<tr><td colspan="2" class="warn">${T('Em busca até às {0}, depois do ataque das {1}: {2} não defendem.', clock(Math.max(...sit.late.map(o => o.ret))), clock(sit.first.end), Object.entries(sit.lateU).filter(([, n]) => n).map(([u, n]) => uImg(u) + ' ' + n).join(' '))}</td></tr>`;
+    sit.conq.forEach(c => { thr += `<tr><td colspan="2">${T('{0} <span class="mut">{1} pts</span> conquistou {2} a {3} campos, há {4} h', `<a href="${link('info_player')}&id=${c.byId}">${esc(c.by)}</a>`, fmt(c.byPts), `<a href="${link('info_village')}&id=${c.id}">${c.x}|${c.y}</a>`, c.d.toFixed(1), Math.max(1, Math.round((now - c.t) / 3600000)))}</td></tr>`; });
+    sit.threats.filter(t => !sit.conq.some(c => c.byId === t.id)).forEach(t => { thr += `<tr><td colspan="2"><a href="${link('info_player')}&id=${t.id}">${esc(t.name)}</a>${t.tag ? ' <span class="mut">[' + esc(t.tag) + ']</span>' : ''} · ${T('{0} pts', fmt(t.pts))}${t.grow ? ' <span class="mut">' + T('(+{0} num dia)', fmt(t.grow)) + '</span>' : ''} · ${T('a {0} campos', t.d.toFixed(1))}</td></tr>`; });
+    if ((sit.conq.length || sit.threats.length) && sit.noTribe) thr += `<tr><td colspan="2" class="warn"><a href="${link('ally')}">${T('Sem tribo: procura uma tribo ativa perto')}</a></td></tr>`;
+    const threats = thr ? `<table class="vis"><tr><th colspan="2">${T('Ameaças')}</th></tr>${thr}</table>` : '';
     const tri = accData() ? triage() : null, nxt = tri ? nextVillage(tri) : null;
     const ov = tri ? [] : otherVillages();
-    const others = ov.length ? `<table class="vis"><tr><th colspan="2">Outras aldeias</th></tr>${ov.map(o => `<tr><td><a href="game.php?village=${o.id}&screen=overview">${esc(o.name)}</a> <span class="mut">${o.x}|${o.y}</span></td><td style="text-align:right" class="${o.todo.length ? 'warn' : 'mut'}">${o.todo.length ? o.todo.join(' · ') : o.known ? 'em ordem' : 'sem dados'}</td></tr>`).join('')}</table>` : '';
-    const accLine = tri ? `<table class="vis"><tr><th>Conta</th></tr><tr><td>${tri.length ? `<b>${tri.length}</b> ${tri.length === 1 ? 'aldeia precisa' : 'aldeias precisam'} de ti${nxt ? ` · seguinte: <a href="${nxt.href}">${esc(nxt.v.name)}</a> <span class="mut">${nxt.why[0].txt}</span>` : ''} <a data-nav="conta">ver</a>` : '<span class="ok">Todas as aldeias em ordem.</span>'}</td></tr></table>` : '';
-    const mapNote = sit.map ? '' : `<p class="mut">Vizinhança ainda não analisada. <a data-nav="mapa">Analisar</a></p>`;
+    const others = ov.length ? `<table class="vis"><tr><th colspan="2">${T('Outras aldeias')}</th></tr>${ov.map(o => `<tr><td><a href="game.php?village=${o.id}&screen=overview">${esc(o.name)}</a> <span class="mut">${o.x}|${o.y}</span></td><td style="text-align:right" class="${o.todo.length ? 'warn' : 'mut'}">${o.todo.length ? o.todo.join(' · ') : o.known ? T('em ordem') : T('sem dados')}</td></tr>`).join('')}</table>` : '';
+    const accLine = tri ? `<table class="vis"><tr><th>${T('Conta')}</th></tr><tr><td>${tri.length ? `${tri.length === 1 ? T('<b>{0}</b> aldeia precisa de ti', tri.length) : T('<b>{0}</b> aldeias precisam de ti', tri.length)}${nxt ? ` · ${T('seguinte:')} <a href="${nxt.href}">${esc(nxt.v.name)}</a> <span class="mut">${nxt.why[0].txt}</span>` : ''} <a data-nav="conta">${T('ver')}</a>` : '<span class="ok">' + T('Todas as aldeias em ordem.') + '</span>'}</td></tr></table>` : '';
+    const mapNote = sit.map ? '' : `<p class="mut">${T('Vizinhança ainda não analisada.')} <a data-nav="mapa">${T('Analisar')}</a></p>`;
     const nights = rows.filter(r => r.sev === 2), W9 = wakeWindow();
-    const nightT = nights.length ? `<table class="vis"><tr><th>Antes de dormir <span class="mut">${W9.s}h às ${W9.e}h</span></th></tr>${nights.map(r => `<tr><td>${dot('b')}${r.html}</td></tr>`).join('')}</table>` : '';
-    return state + threats + nightT + `<table class="vis"><tr><th>Fazer agora</th></tr>${acts.length ? acts.map(r => `<tr><td>${r.html}</td></tr>`).join('') : `<tr><td class="ok">${noData ? 'Sem dados ainda: carrega em Atualizar.' : 'Nada por fazer.'}</td></tr>`}</table>
-${runs.length ? `<table class="vis"><tr><th colspan="2">A decorrer</th></tr>${runs.map(r => `<tr><td>${r.href ? `<a href="${r.href}">${esc(r.label)}</a>` : esc(r.label)}</td><td style="text-align:right;white-space:nowrap">${cd(r.end)} <span class="mut">${clock(r.end)}</span></td></tr>`).join('')}</table>` : ''}
+    const nightT = nights.length ? `<table class="vis"><tr><th>${T('Antes de dormir')} <span class="mut">${T('{0}h às {1}h', W9.s, W9.e)}</span></th></tr>${nights.map(r => `<tr><td>${dot('b')}${r.html}</td></tr>`).join('')}</table>` : '';
+    return state + threats + nightT + `<table class="vis"><tr><th>${T('Fazer agora')}</th></tr>${acts.length ? acts.map(r => `<tr><td>${r.html}</td></tr>`).join('') : `<tr><td class="ok">${noData ? T('Sem dados ainda: carrega em Atualizar.') : T('Nada por fazer.')}</td></tr>`}</table>
+${runs.length ? `<table class="vis"><tr><th colspan="2">${T('A decorrer')}</th></tr>${runs.map(r => `<tr><td>${r.href ? `<a href="${r.href}">${esc(r.label)}</a>` : esc(r.label)}</td><td style="text-align:right;white-space:nowrap">${cd(r.end)} <span class="mut">${clock(r.end)}</span></td></tr>`).join('')}</table>` : ''}
 ${accLine}${others}
-<div class="mut" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">Atualizado ${last ? clock(last) : 'nunca'} <button class="btn" id="tbp-ref" style="padding:1px 6px">Atualizar</button>
-<details style="display:inline"><summary>Opções</summary><label><input type="checkbox" id="tbp-auto" ${getG('tbp_auto', true) ? 'checked' : ''}> ler as páginas sozinho; no máximo a cada</label> <select id="tbp-every">${[5, 10, 15, 30].map(x => `<option value="${x}" ${x === getG('tbp_every', 15) ? 'selected' : ''}>${x} min</option>`).join('')}</select><div style="margin-top:6px"><button class="btn" id="tbp-diag" type="button">Copiar esta página para diagnóstico</button> <span class="mut">sem dados de sessão</span></div></details></div>${mapNote}`;
+<div class="mut" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${T('Atualizado')} ${last ? clock(last) : T('nunca')} <button class="btn" id="tbp-ref" style="padding:1px 6px">${T('Atualizar')}</button>
+<details style="display:inline"><summary>${T('Opções')}</summary><label><input type="checkbox" id="tbp-auto" ${getG('tbp_auto', true) ? 'checked' : ''}> ${T('ler as páginas sozinho; no máximo a cada')}</label> <select id="tbp-every">${[5, 10, 15, 30].map(x => `<option value="${x}" ${x === getG('tbp_every', 15) ? 'selected' : ''}>${T('{0} min', x)}</option>`).join('')}</select><div style="margin-top:6px"><button class="btn" id="tbp-diag" type="button">${T('Copiar esta página para diagnóstico')}</button> <span class="mut">${T('sem dados de sessão')}</span></div><div style="margin-top:6px"><label>${T('Língua')} <select id="tbp-lang"><option value="pt"${LANG === 'pt' ? ' selected' : ''}>Português</option><option value="en"${LANG === 'en' ? ' selected' : ''}>English</option></select></label></div></details></div>${mapNote}`;
   }
 
   // Desbloquear opção de busca: custo, ganho e retorno
-  function unlockInfo(s, i) {
-    const o = s.opts[i]; if (!o.unlock) return '<span class="mut">bloqueada</span>';
-    if (s.opts.slice(0, i).some(x => x.locked)) return '<span class="mut">bloqueada (desbloqueia antes a anterior)</span>';
+  function unlockCalc(s, i) {
+    const o = s.opts[i]; if (!o.unlock) return null;
+    if (s.opts.slice(0, i).some(x => x.locked)) return { prev: true };
     const now = Date.now(), all = {};
     only(['spear', 'sword', 'axe', 'archer', 'heavy', 'knight']).forEach(u => { all[u] = (s.home[u] || 0) + s.opts.reduce((a, x) => a + (x.ret && x.ret > now && x.units ? (x.units[u] || 0) : 0), 0); });
     const cur = s.opts.map((x, k) => x.locked ? -1 : k).filter(k => k >= 0), c = { d1: 0.45, d2: 1800, d3: 0.8001 };
     const p1 = scavPlan(all, cur, c, 'max', 0), p2 = scavPlan(all, [...cur, i], c, 'max', 0);
     const gain = (p2 ? p2.perH : 0) - (p1 ? p1.perH : 0), tot = o.unlock.c.reduce((a, b) => a + b, 0), pay = gain > 0 ? tot / gain : Infinity;
-    const cost = o.unlock.c.map((x, k) => RN[k] + ' ' + fmt(x)).join(', ') + ' · demora ' + hm(o.unlock.dur);
-    return `<span title="${esc(cost)}">bloqueada · ${gain > 0 ? 'ganho +' + fmt(gain) + '/h, paga-se em ' + (pay < 48 ? hm(pay * 3600) : (pay / 24).toFixed(1).replace('.', ',') + ' dias') : 'ainda não compensa'}</span>`;
+    return { gain, pay, o };
   }
-
+  function unlockInfo(s, i) {
+    const o = s.opts[i]; if (!o.unlock) return `<span class="mut">${T('bloqueada')}</span>`;
+    const uc = unlockCalc(s, i);
+    if (uc.prev) return `<span class="mut">${T('bloqueada (desbloqueia antes a anterior)')}</span>`;
+    const { gain, pay } = uc;
+    const cost = T('{0} · demora {1}', o.unlock.c.map((x, k) => RN[k] + ' ' + fmt(x)).join(', '), hm(o.unlock.dur));
+    const dd = (pay / 24).toFixed(1);
+    return `<span title="${esc(cost)}">${gain > 0 ? T('bloqueada · ganho +{0}/h, paga-se em {1}', fmt(gain), pay < 48 ? hm(pay * 3600) : T('{0} dias', LANG === 'pt' ? dd.replace('.', ',') : dd)) : T('bloqueada · ainda não compensa')}</span>`;
+  }
+  Object.assign(EN, {
+    'Rendimento por hora': 'Income per hour', 'minas {0} + busca {1}': 'mines {0} + scavenging {1}',
+    'Recurso que trava': 'Limiting resource', '{0}/h; o mais forte {1}/h': '{0}/h; strongest {1}/h',
+    'População usada': 'Population used', '{0} livres': '{0} free',
+    'Defesa em casa (geral / cavalaria)': 'Defence at home (general / cavalry)', 'muralha {0} · sem as tropas em busca': 'wall {0} · without troops out scavenging',
+    'vizinhos{0}: mediana {1}{2}': 'neighbours{0}: median {1}{2}', ' ({0} no raio)': ' ({0} in radius)', ' · mais fortes {0}': ' · strongest {0}',
+    'Pontos': 'Points', ' (+{0}/dia)': ' (+{0}/day)', 'Indicador': 'Indicator', 'Valor': 'Value'
+  });
   // ---------- Separador Evolução (indicadores) ----------
   function scavPotential() {
     const s = get('d_scav', null); if (!s) return null;
@@ -1469,14 +1685,14 @@ ${accLine}${others}
     const add = (name, val, sev, tip, href) => rows.push(`<tr><td>${dot(sev)}${href ? `<a href="${href}">${name}</a>` : name}${tip ? `<br><span class="mut">${tip}</span>` : ''}</td><td style="text-align:right"><b>${val}</b></td></tr>`);
     // Economia
     const inc = mines + (sp || 0);
-    add('Rendimento por hora', fmt(inc), 'b', `minas ${fmt(mines)} + busca ${sp == null ? '?' : fmt(sp)}`, link('overview'));
+    add(T('Rendimento por hora'), fmt(inc), 'b', T('minas {0} + busca {1}', fmt(mines), sp == null ? '?' : fmt(sp)), link('overview'));
 
-    const pk = p.indexOf(Math.min(...p)); add('Recurso que trava', RN[pk], 'b', `${fmt(p[pk])}/h; o mais forte ${fmt(Math.max(...p))}/h`, link('main'));
-    const popPct = +V.pop_max > 0 ? +V.pop / +V.pop_max * 100 : 0; add('População usada', Math.round(popPct) + '%', popPct > 95 ? 'r' : popPct > 85 ? 'y' : 'g', `${fmt(+V.pop_max - +V.pop)} livres`, link('farm'));
+    const pk = p.indexOf(Math.min(...p)); add(T('Recurso que trava'), RN[pk], 'b', T('{0}/h; o mais forte {1}/h', fmt(p[pk]), fmt(Math.max(...p))), link('main'));
+    const popPct = +V.pop_max > 0 ? +V.pop / +V.pop_max * 100 : 0; add(T('População usada'), Math.round(popPct) + '%', popPct > 95 ? 'r' : popPct > 85 ? 'y' : 'g', T('{0} livres', fmt(+V.pop_max - +V.pop)), link('farm'));
     // Defesa (tropas em casa)
     if (s) {
       const h = s.home, dg = Object.keys(DEF).reduce((a, u) => a + (h[u] || 0) * DEF[u][0], 0), dc = Object.keys(DEF).reduce((a, u) => a + (h[u] || 0) * DEF[u][1], 0);
-      add('Defesa em casa (geral / cavalaria)', fmt(dg) + ' / ' + fmt(dc), dg < 2000 ? 'r' : dg < 10000 ? 'y' : 'g', `muralha ${+V.buildings.wall || 0} · sem as tropas em busca`, link('wall'));
+      add(T('Defesa em casa (geral / cavalaria)'), fmt(dg) + ' / ' + fmt(dc), dg < 2000 ? 'r' : dg < 10000 ? 'y' : 'g', T('muralha {0} · sem as tropas em busca', +V.buildings.wall || 0), link('wall'));
       
       
     }
@@ -1491,38 +1707,85 @@ ${accLine}${others}
     const near15 = mp && Array.isArray(mp.players) ? mp.players.filter(x => isObj(x) && isNum(x.pts)) : [];
     const med = ps ? ps.med : near15.length ? (s => s[Math.floor((s.length - 1) / 2)])(near15.map(x => x.pts).sort((a, b) => a - b)) : null;
     const top = (ps && Array.isArray(ps.top) ? ps.top : [...near15].sort((a, b) => b.pts - a.pts).slice(0, 3)).filter(x => isObj(x) && isNum(x.pts));
-    const vizTxt = med == null ? '' : `vizinhos${ps ? ' (' + fmt(ps.n) + ' no raio)' : ''}: mediana ${fmt(Math.round(med))}${top.length ? ' · mais fortes ' + top.map(x => esc(String(x.name || '?')) + ' ' + fmt(x.pts)).join(', ') : ''}`;
-    add('Pontos', fmt(pts) + (day != null ? ` (+${fmt(day)}/dia)` : ''), med && pts < med * 0.5 ? 'y' : top.length && top[0].pts > pts * 5 ? 'y' : 'g', vizTxt, link('ranking'));
-    return `<table class="vis tbp-ev"><tr><th>Indicador</th><th style="text-align:right">Valor</th></tr>${rows.join('')}</table>` + renderNobre();
+    const vizTxt = med == null ? '' : T('vizinhos{0}: mediana {1}{2}', ps ? T(' ({0} no raio)', fmt(ps.n)) : '', fmt(Math.round(med)), top.length ? T(' · mais fortes {0}', top.map(x => esc(String(x.name || '?')) + ' ' + fmt(x.pts)).join(', ')) : '');
+    add(T('Pontos'), fmt(pts) + (day != null ? T(' (+{0}/dia)', fmt(day)) : ''), med && pts < med * 0.5 ? 'y' : top.length && top[0].pts > pts * 5 ? 'y' : 'g', vizTxt, link('ranking'));
+    return `<table class="vis tbp-ev"><tr><th>${T('Indicador')}</th><th style="text-align:right">${T('Valor')}</th></tr>${rows.join('')}</table>` + renderNobre();
   }
 
+  Object.assign(EN, {
+    'Unidade': 'Unit', 'Em casa': 'At home', 'Busca': 'Scavenge', 'Fora': 'Away', 'Total': 'Total', 'Busca minuciosa': 'Scavenging',
+    'a desbloquear, pronta em {0}': 'unlocking, ready in {0}', 'volta em {0} <span class="mut">({1})</span>': 'back in {0} <span class="mut">({1})</span>', 'livre': 'free'
+  });
   // ---------- Separador Tropas ----------
   function renderTropas() {
     const s = get('d_scav', null), now = Date.now();
     const units = only(['spear', 'sword', 'axe', 'archer', 'spy', 'light', 'marcher', 'heavy', 'knight']);
     const inScav = u => s ? s.opts.reduce((a, o) => a + (o.ret && o.ret > now && o.units ? (o.units[u] || 0) : 0), 0) : 0;
-    let h = `<table class="vis"><tr><th><a href="${link('place')}&mode=units">Unidade</a></th><th>Em casa</th><th>Busca</th><th>Fora</th><th>Total</th></tr>`;
-    units.forEach(u => { const home = s ? s.home[u] || 0 : null, tot = unitTot(u), b = inScav(u); if (!tot && !home && !b) return; const fora = tot != null && home != null ? Math.max(0, tot - home - b) : null; h += `<tr><td><a href="${link(U[u][4])}">${uImg(u)} ${U[u][0]}</a></td><td>${home == null ? '?' : fmt(home)}</td><td>${fmt(b)}</td><td>${fora == null ? '?' : fmt(fora)}</td><td>${tot == null ? '?' : fmt(tot)}</td></tr>`; });
+    let h = `<table class="vis"><tr><th><a href="${link('place')}&mode=units">${T('Unidade')}</a></th><th>${T('Em casa')}</th><th>${T('Busca')}</th><th>${T('Fora')}</th><th>${T('Total')}</th></tr>`;
+    units.forEach(u => { const home = s ? s.home[u] || 0 : null, tot = unitTot(u), b = inScav(u); if (!tot && !home && !b) return; const fora = tot != null && home != null ? Math.max(0, tot - home - b) : null; h += `<tr><td><a href="${link(U[u][4])}">${uImg(u)} ${uName(u)}</a></td><td>${home == null ? '?' : fmt(home)}</td><td>${fmt(b)}</td><td>${fora == null ? '?' : fmt(fora)}</td><td>${tot == null ? '?' : fmt(tot)}</td></tr>`; });
     h += '</table>';
-    if (s) h += `<table class="vis"><tr><th colspan="2"><a href="${link('place')}&mode=scavenge">Busca minuciosa</a></th></tr>` + s.opts.map((o, i) => `<tr><td><b>${i + 1}</b> <span class="mut">${LF[i] * 100}%</span></td><td>${o.locked ? (o.unlockT && o.unlockT > now ? 'a desbloquear, pronta em ' + cd(o.unlockT) : unlockInfo(s, i)) : o.ret && o.ret > now ? 'volta em ' + cd(o.ret) + ' <span class="mut">(' + clock(o.ret) + ')</span>' : '<span class="warn">livre</span>'}</td></tr>`).join('') + '</table>';
+    if (s) h += `<table class="vis"><tr><th colspan="2"><a href="${link('place')}&mode=scavenge">${T('Busca minuciosa')}</a></th></tr>` + s.opts.map((o, i) => `<tr><td><b>${i + 1}</b> <span class="mut">${LF[i] * 100}%</span></td><td>${o.locked ? (o.unlockT && o.unlockT > now ? T('a desbloquear, pronta em {0}', cd(o.unlockT)) : unlockInfo(s, i)) : o.ret && o.ret > now ? T('volta em {0} <span class="mut">({1})</span>', cd(o.ret), clock(o.ret)) : '<span class="warn">' + T('livre') + '</span>'}</td></tr>`).join('') + '</table>';
     return h;
   }
 
+  Object.assign(EN, {
+    'Raio': 'Radius', 'campos': 'fields', 'Reanalisar': 'Rescan', 'Analisar': 'Scan', 'Ainda sem análise.': 'No scan yet.',
+    'Bárbaras': 'Barbarians', 'Quantas': 'How many', 'Pontos médios': 'Average points', 'até {0} campos': 'up to {0} fields',
+    'Jogador': 'Player', 'Pontos': 'Points', 'Dist.': 'Dist.', 'Estado': 'Status', 'Inativo?': 'Inactive?', 'Ameaça': 'Threat', 'Mais fraco': 'Weaker',
+    'Tribos ({0} jogadores no raio)': 'Tribes ({0} players in radius)', '{0} jogadores': '{0} players', '{0} pts': '{0} pts', 'Nenhuma tribo no raio.': 'No tribe in radius.'
+  });
   // ---------- Separador Mapa ----------
   function renderMapa() {
     const m = get('map', null);
-    let h = `<div>Raio <input type="number" id="tbp-mr" value="${m ? m.R : 15}" min="5" max="30" style="width:46px"> campos <button class="btn" id="tbp-mgo">${m ? 'Reanalisar' : 'Analisar'}</button></div>`;
-    if (!m) return h + '<p class="mut">Ainda sem análise.</p>';
-    if (m.ring.length) h += `<table class="vis"><tr><th><a href="${link('map')}">Bárbaras</a></th><th>Quantas</th><th>Pontos médios</th></tr>${m.ring.map(r => `<tr><td>até ${r[0]} campos</td><td>${r[1]}</td><td>${fmt(r[2])}</td></tr>`).join('')}</table>`;
-    if (m.players.length) h += `<table class="vis"><tr><th>Jogador</th><th>Pontos</th><th>Dist.</th><th>Estado</th></tr>${m.players.map(p => {
-      const st = p.grow === 0 ? '<span class="ok">Inativo?</span>' : p.pts >= Math.max(3 * m.myPts, 3000) && p.d <= 15 ? '<span class="warn">Ameaça</span>' : p.pts < m.myPts / 2 ? '<span class="mut">Mais fraco</span>' : '';
+    let h = `<div>${T('Raio')} <input type="number" id="tbp-mr" value="${m ? m.R : 15}" min="5" max="30" style="width:46px"> ${T('campos')} <button class="btn" id="tbp-mgo">${m ? T('Reanalisar') : T('Analisar')}</button></div>`;
+    if (!m) return h + '<p class="mut">' + T('Ainda sem análise.') + '</p>';
+    if (m.ring.length) h += `<table class="vis"><tr><th><a href="${link('map')}">${T('Bárbaras')}</a></th><th>${T('Quantas')}</th><th>${T('Pontos médios')}</th></tr>${m.ring.map(r => `<tr><td>${T('até {0} campos', r[0])}</td><td>${r[1]}</td><td>${fmt(r[2])}</td></tr>`).join('')}</table>`;
+    if (m.players.length) h += `<table class="vis"><tr><th>${T('Jogador')}</th><th>${T('Pontos')}</th><th>${T('Dist.')}</th><th>${T('Estado')}</th></tr>${m.players.map(p => {
+      const st = p.grow === 0 ? '<span class="ok">' + T('Inativo?') + '</span>' : p.pts >= Math.max(3 * m.myPts, 3000) && p.d <= 15 ? '<span class="warn">' + T('Ameaça') + '</span>' : p.pts < m.myPts / 2 ? '<span class="mut">' + T('Mais fraco') + '</span>' : '';
       return `<tr><td><a href="${link('info_player')}&id=${p.id}">${esc(p.name)}</a>${p.tag ? ' <span class="mut">[' + esc(p.tag) + ']</span>' : ''}</td><td>${fmt(p.pts)}${p.grow ? ' <span class="mut">+' + fmt(p.grow) + '</span>' : ''}</td><td><a href="${link('map')}&x=${p.x}&y=${p.y}">${p.d.toFixed(1)}</a></td><td>${st}</td></tr>`;
     }).join('')}</table>`;
-    if (m.tribes.length) h += `<table class="vis"><tr><th colspan="3">Tribos (${m.nPlayers} jogadores no raio)</th></tr>${m.tribes.length ? m.tribes.map(t => `<tr><td><a href="${link('info_ally')}&id=${esc(t.id)}">[${esc(t.tag)}]</a></td><td>${t.n} jogadores</td><td>${fmt(t.pts)} pts</td></tr>`).join('') : '<tr><td class="mut">Nenhuma tribo no raio.</td></tr>'}</table>`;
+    if (m.tribes.length) h += `<table class="vis"><tr><th colspan="3">${T('Tribos ({0} jogadores no raio)', m.nPlayers)}</th></tr>${m.tribes.length ? m.tribes.map(t => `<tr><td><a href="${link('info_ally')}&id=${esc(t.id)}">[${esc(t.tag)}]</a></td><td>${T('{0} jogadores', t.n)}</td><td>${T('{0} pts', fmt(t.pts))}</td></tr>`).join('') : '<tr><td class="mut">' + T('Nenhuma tribo no raio.') + '</td></tr>'}</table>`;
     return h;
   }
 
   // ---------- Separador Plano ----------
+  Object.assign(EN, {
+    'recursos prontos': 'resources ready',
+    'dá já com recompensas': 'possible now with rewards',
+    'faltam {0}': '{0} to go',
+    'Agora o nível {0}: ': 'Now level {0}: ',
+    '(maior do que o armazém)': '(larger than the warehouse)',
+    'Principal': 'HQ',
+    'tens {0}': 'you have {0}',
+    ' + {0} em recrutamento': ' + {0} in recruitment',
+    'Recrutar': 'Recruit',
+    'Marcar como feito': 'Mark as done',
+    'na fila': 'queued',
+    'Plano · {0} de {1} feitos': 'Plan · {0} of {1} done',
+    'Plano cumprido. Pede o próximo.': 'Plan complete. Ask for the next one.',
+    'Sem plano. Cola o JSON abaixo.': 'No plan. Paste the JSON below.',
+    'Seguintes ({0})': 'Next ({0})',
+    'Feitos ({0})': 'Done ({0})',
+    'Plano em JSON': 'Plan as JSON',
+    'Guardar plano': 'Save plan',
+    'Limpar marcas': 'Clear marks',
+    'Perfis de aldeia': 'Village profiles',
+    '(o teu plano atual)': '(your current plan)',
+    'Torre de vigia': 'Watchtower',
+    'nível {0}': 'level {0}',
+    'não': 'no',
+    'Igreja': 'Church',
+    'Aldeia inicial ({0})': 'Starting village ({0})',
+    'Estátua e paladino': 'Statue and paladin',
+    'primeira igreja': 'first church',
+    '<b>{0} passos</b> a partir do que a aldeia já tem.': '<b>{0} steps</b> from what the village already has.',
+    'No fim: {0}.': 'At the end: {0}.',
+    'nenhuma': 'none',
+    'Tropas: {0} · população {1} de {2}.': 'Troops: {0} · population {1} of {2}.',
+    'Substituir o plano por este': 'Replace the plan with this one',
+    'Usar este plano': 'Use this plan',
+    'O que este mundo tem': 'What this world has'
+  });
   // Uma só lista: o passo seguinte aparece destacado com o que falta e o botão para o fazer
   function renderPlano() {
     const steps = plan.steps || [], stats = steps.map(status), ni = stats.findIndex(x => x === 'falta');
@@ -1534,20 +1797,20 @@ ${accLine}${others}
         if (nb) {
           const r = res(), e = etaFor(nb.c), rw = get('rewards', null), rr = rw ? rw.r : [0, 0, 0];
           const e2 = Math.max(0, ...nb.c.map((x, k) => (x - r[k] - rr[k]) / (prod()[k] || 1e-9)));
-          const st = e <= 0 ? '<span class="ok">recursos prontos</span>' : e2 <= 0 ? '<span class="ok">dá já com recompensas</span>' : 'faltam ' + cd(Date.now() + e * 1000);
-          detail = `<div class="tbp-next">${nb.L < s0.lvl ? 'Agora o nível ' + nb.L + ': ' : ''}${nb.c.map((x, k) => rIco(k) + fmt(x)).join(' ')} · ${st}${nb.c.some(x => x > +V.storage_max) ? ' <span class="warn">(maior do que o armazém)</span>' : ''} <a class="btn" href="${link('main')}">Principal</a></div>`;
+          const st = e <= 0 ? `<span class="ok">${T('recursos prontos')}</span>` : e2 <= 0 ? `<span class="ok">${T('dá já com recompensas')}</span>` : T('faltam {0}', cd(Date.now() + e * 1000));
+          detail = `<div class="tbp-next">${nb.L < s0.lvl ? T('Agora o nível {0}: ', nb.L) : ''}${nb.c.map((x, k) => rIco(k) + fmt(x)).join(' ')} · ${st}${nb.c.some(x => x > +V.storage_max) ? ` <span class="warn">${T('(maior do que o armazém)')}</span>` : ''} <a class="btn" href="${link('main')}">${T('Principal')}</a></div>`;
           if (screen === 'main') { const row = document.getElementById('main_buildrow_' + s0.b); if (row) row.classList.add('tbp-buildhl'); }
         }
-      } else if (s0.t === 'unit') detail = `<div class="tbp-next">tens ${fmt(unitTot(s0.u) || 0)}${unitQ(s0.u) ? ' + ' + fmt(unitQ(s0.u)) + ' em recrutamento' : ''} <a class="btn" href="${link('train')}">Recrutar</a></div>`;
-      else detail = '<div class="tbp-next"><button class="btn" id="tbp-done">Marcar como feito</button></div>';
+      } else if (s0.t === 'unit') detail = `<div class="tbp-next">${T('tens {0}', fmt(unitTot(s0.u) || 0))}${unitQ(s0.u) ? T(' + {0} em recrutamento', fmt(unitQ(s0.u))) : ''} <a class="btn" href="${link('train')}">${T('Recrutar')}</a></div>`;
+      else detail = `<div class="tbp-next"><button class="btn" id="tbp-done">${T('Marcar como feito')}</button></div>`;
     }
-    const stepRow = (s, i) => `<tr data-i="${i}"${i === ni ? ' class="tbp-cur"' : ''}><td>${dot(stats[i] === 'feito' ? 'g' : stats[i] === 'fila' ? 'y' : 'b')}<span style="${stats[i] === 'feito' ? 'text-decoration:line-through;color:#8a7a5c' : ''}">${esc(label(s))}</span>${stats[i] === 'fila' ? ' <span class="mut">na fila</span>' : ''}${i === ni ? detail : ''}</td></tr>`;
+    const stepRow = (s, i) => `<tr data-i="${i}"${i === ni ? ' class="tbp-cur"' : ''}><td>${dot(stats[i] === 'feito' ? 'g' : stats[i] === 'fila' ? 'y' : 'b')}<span style="${stats[i] === 'feito' ? 'text-decoration:line-through;color:#8a7a5c' : ''}">${esc(label(s))}</span>${stats[i] === 'fila' ? ` <span class="mut">${T('na fila')}</span>` : ''}${i === ni ? detail : ''}</td></tr>`;
     const doneI = steps.map((s, i) => i).filter(i => stats[i] === 'feito'), todoI = steps.map((s, i) => i).filter(i => stats[i] !== 'feito');
-    let h = `<table class="vis"><tr><th>Plano · ${doneI.length} de ${steps.length} feitos</th></tr>${todoI.slice(0, 15).map(i => stepRow(steps[i], i)).join('') || `<tr><td class="${steps.length ? 'ok' : 'mut'}">${steps.length ? 'Plano cumprido. Pede o próximo.' : 'Sem plano. Cola o JSON abaixo.'}</td></tr>`}</table>`;
-    if (todoI.length > 15) h += `<details><summary class="mut">Seguintes (${todoI.length - 15})</summary><table class="vis">${todoI.slice(15).map(i => stepRow(steps[i], i)).join('')}</table></details>`;
-    if (doneI.length) h += `<details><summary class="mut">Feitos (${doneI.length})</summary><table class="vis">${doneI.map(i => stepRow(steps[i], i)).join('')}</table></details>`;
+    let h = `<table class="vis"><tr><th>${T('Plano · {0} de {1} feitos', doneI.length, steps.length)}</th></tr>${todoI.slice(0, 15).map(i => stepRow(steps[i], i)).join('') || `<tr><td class="${steps.length ? 'ok' : 'mut'}">${steps.length ? T('Plano cumprido. Pede o próximo.') : T('Sem plano. Cola o JSON abaixo.')}</td></tr>`}</table>`;
+    if (todoI.length > 15) h += `<details><summary class="mut">${T('Seguintes ({0})', todoI.length - 15)}</summary><table class="vis">${todoI.slice(15).map(i => stepRow(steps[i], i)).join('')}</table></details>`;
+    if (doneI.length) h += `<details><summary class="mut">${T('Feitos ({0})', doneI.length)}</summary><table class="vis">${doneI.map(i => stepRow(steps[i], i)).join('')}</table></details>`;
     h += renderPerfis();
-    h += `<details><summary class="mut">Plano em JSON</summary><textarea id="tbp-json">${esc(JSON.stringify(plan, null, 1))}</textarea><button class="btn" id="tbp-save">Guardar plano</button><button class="btn" id="tbp-reset">Limpar marcas</button></details>`;
+    h += `<details><summary class="mut">${T('Plano em JSON')}</summary><textarea id="tbp-json">${esc(JSON.stringify(plan, null, 1))}</textarea><button class="btn" id="tbp-save">${T('Guardar plano')}</button><button class="btn" id="tbp-reset">${T('Limpar marcas')}</button></details>`;
     return h;
   }
 
@@ -1562,45 +1825,86 @@ ${accLine}${others}
   function renderPerfis() {
     const o = profOpts(), k = profUI.k, P = PROF[k], g = genPlan(k, o), S = g.sum;
     const sel = (id, opts, v) => `<select id="${id}">${opts.map(([x, n]) => `<option value="${x}"${String(x) === String(v) ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
-    const bl = ['main', 'barracks', 'stable', 'garage', 'smith', 'market', 'wall', 'watchtower', 'church', 'snob', 'wood', 'stone', 'iron', 'farm', 'storage'].filter(b => S.lv[b] > 0 && bOk(b)).map(b => B[b][0] + ' ' + S.lv[b]).join(', ');
-    const ar = Object.entries(S.army).filter(([u, n]) => n > 0 && U[u]).map(([u, n]) => fmt(n) + ' ' + U[u][0].toLowerCase()).join(', ');
-    let h = `<details><summary><b>Perfis de aldeia</b></summary><table class="vis"><tr><td>`;
-    h += `<div>${sel('tbp-pk', Object.entries(PROF).map(([x, p]) => [x, p.n]), k)}${plan.profile === k ? ' <span class="mut">(o teu plano atual)</span>' : ''}</div><p class="mut">${esc(P.d)}</p>`;
-    if (bOk('watchtower')) h += `<div>Torre de vigia ${sel('tbp-pt', [0, 1, 3, 5, 10, 15, 20].filter(x => x <= bMax('watchtower')).map(x => [x, x ? 'nível ' + x : 'não']), S.tower)}</div>`;
-    if (WORLD.church) h += `<div>Igreja ${sel('tbp-pc', [0, 1, 2, 3].filter(x => x <= bMax('church')).map(x => [x, x ? 'nível ' + x : 'não']), S.church)}</div>`;
-    if (HAS('knight') || WORLD.church) h += `<div><label><input type="checkbox" id="tbp-pf"${S.first ? ' checked' : ''}> Aldeia inicial (${[HAS('knight') ? 'Estátua e paladino' : '', WORLD.church ? 'primeira igreja' : ''].filter(Boolean).join(', ')})</label></div>`;
-    h += `<div style="margin-top:4px"><b>${g.steps.length} passos</b> a partir do que a aldeia já tem.</div>`;
-    h += `<div class="mut">No fim: ${esc(bl)}.</div><div class="mut">Tropas: ${esc(ar || 'nenhuma')} · população ${fmt(S.pop)} de ${fmt(S.cap)}.</div>`;
-    h += `<button class="btn" id="tbp-puse" type="button">${(plan.steps || []).length ? 'Substituir o plano por este' : 'Usar este plano'}</button></td></tr></table>`;
-    h += `<details><summary class="mut">O que este mundo tem</summary><ul style="margin:4px 0;padding-left:16px">${worldNotes().map(x => `<li>${x}</li>`).join('')}</ul></details></details>`;
+    const bl = ['main', 'barracks', 'stable', 'garage', 'smith', 'market', 'wall', 'watchtower', 'church', 'snob', 'wood', 'stone', 'iron', 'farm', 'storage'].filter(b => S.lv[b] > 0 && bOk(b)).map(b => bName(b) + ' ' + S.lv[b]).join(', ');
+    const ar = Object.entries(S.army).filter(([u, n]) => n > 0 && U[u]).map(([u, n]) => fmt(n) + ' ' + uName(u).toLowerCase()).join(', ');
+    let h = `<details><summary><b>${T('Perfis de aldeia')}</b></summary><table class="vis"><tr><td>`;
+    h += `<div>${sel('tbp-pk', Object.entries(PROF).map(([x, p]) => [x, T(p.n)]), k)}${plan.profile === k ? ` <span class="mut">${T('(o teu plano atual)')}</span>` : ''}</div><p class="mut">${esc(T(P.d))}</p>`;
+    if (bOk('watchtower')) h += `<div>${T('Torre de vigia')} ${sel('tbp-pt', [0, 1, 3, 5, 10, 15, 20].filter(x => x <= bMax('watchtower')).map(x => [x, x ? T('nível {0}', x) : T('não')]), S.tower)}</div>`;
+    if (WORLD.church) h += `<div>${T('Igreja')} ${sel('tbp-pc', [0, 1, 2, 3].filter(x => x <= bMax('church')).map(x => [x, x ? T('nível {0}', x) : T('não')]), S.church)}</div>`;
+    if (HAS('knight') || WORLD.church) h += `<div><label><input type="checkbox" id="tbp-pf"${S.first ? ' checked' : ''}> ${T('Aldeia inicial ({0})', [HAS('knight') ? T('Estátua e paladino') : '', WORLD.church ? T('primeira igreja') : ''].filter(Boolean).join(', '))}</label></div>`;
+    h += `<div style="margin-top:4px">${T('<b>{0} passos</b> a partir do que a aldeia já tem.', g.steps.length)}</div>`;
+    h += `<div class="mut">${T('No fim: {0}.', esc(bl))}</div><div class="mut">${T('Tropas: {0} · população {1} de {2}.', esc(ar || T('nenhuma')), fmt(S.pop), fmt(S.cap))}</div>`;
+    h += `<button class="btn" id="tbp-puse" type="button">${(plan.steps || []).length ? T('Substituir o plano por este') : T('Usar este plano')}</button></td></tr></table>`;
+    h += `<details><summary class="mut">${T('O que este mundo tem')}</summary><ul style="margin:4px 0;padding-left:16px">${worldNotes().map(x => `<li>${x}</li>`).join('')}</ul></details></details>`;
     return h;
   }
+  Object.assign(EN, {
+    'Hora de envio': 'Send time', 'Origem': 'Origin', 'Destino': 'Target', 'Unidade mais lenta': 'Slowest unit', 'Chegada': 'Arrival', 'Ajuste (ms)': 'Offset (ms)',
+    'o teu atraso': 'your latency', 'Calcular e contar': 'Calculate and count down', 'Parar': 'Stop', 'Destino no mapa': 'Target on map', 'Praça de reuniões': 'Rally point',
+    'Snipe por cancelamento': 'Snipe by cancelling', 'Voltar a casa às': 'Back home at', 'ex.: logo antes do nobre': 'e.g. just before the nobleman',
+    'Saída do teu comando': 'Your command departure', 'da página do comando': 'from the command page', 'Calcular e contar até cancelar': 'Calculate and count down to cancel',
+    'Lealdade': 'Loyalty', 'Lealdade atual': 'Current loyalty', 'daqui a': 'in'
+  });
   // ---------- Separador Envio ----------
   function renderEnvio() {
     const sv = Object.assign({ from: own.join('|'), to: '', unit: 'light', lat: 0 }, getG('tbp_sendcfg', {})); if (!sv.from) sv.from = own.join('|'); if (!sv.to) sv.to = '';
     const t = new Date(), dstr = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
-    return `<table class="vis"><tr><th colspan="2">Hora de envio</th></tr>
-<tr><td>Origem</td><td><input type="text" id="tbp-sf" value="${esc(sv.from)}" style="width:80px"></td></tr>
-<tr><td>Destino</td><td><input type="text" id="tbp-st" value="${esc(sv.to)}" placeholder="123|456" style="width:80px"></td></tr>
-<tr><td>Unidade mais lenta</td><td><select id="tbp-su">${Object.entries(SPD).map(([k, v]) => `<option value="${k}" ${k === sv.unit ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></td></tr>
-<tr><td>Chegada</td><td><input type="date" id="tbp-sd" value="${dstr}"> <input type="text" id="tbp-sh" placeholder="hh:mm:ss.mmm" autocomplete="off" value="${esc(sv.time || '')}" style="width:110px"></td></tr>
-<tr><td>Ajuste (ms)</td><td><input type="number" id="tbp-sl" value="${+sv.lat || 0}" style="width:60px"> <span class="mut">o teu atraso</span></td></tr>
-<tr><td colspan="2"><button class="btn" id="tbp-sgo">Calcular e contar</button><button class="btn" id="tbp-sx">Parar</button>${coordsIn(sv.to)[0] ? ` <a href="${link('map')}&x=${coordsIn(sv.to)[0][0]}&y=${coordsIn(sv.to)[0][1]}">Destino no mapa</a>` : ''} · <a href="${link('place')}">Praça de reuniões</a></td></tr></table>
-<details><summary><b>Snipe por cancelamento</b></summary><table class="vis">
-<tr><td>Voltar a casa às</td><td><input type="text" id="tbp-cr" placeholder="hh:mm:ss.mmm" autocomplete="off" value="${esc(sv.cr || '')}" style="width:110px"> <span class="mut">ex.: logo antes do nobre</span></td></tr>
-<tr><td>Saída do teu comando</td><td><input type="text" id="tbp-c0" placeholder="hh:mm:ss.mmm" autocomplete="off" value="${esc(sv.c0 || '')}" style="width:110px"> <span class="mut">da página do comando</span></td></tr>
+    return `<table class="vis"><tr><th colspan="2">${T('Hora de envio')}</th></tr>
+<tr><td>${T('Origem')}</td><td><input type="text" id="tbp-sf" value="${esc(sv.from)}" style="width:80px"></td></tr>
+<tr><td>${T('Destino')}</td><td><input type="text" id="tbp-st" value="${esc(sv.to)}" placeholder="123|456" style="width:80px"></td></tr>
+<tr><td>${T('Unidade mais lenta')}</td><td><select id="tbp-su">${Object.entries(SPD).map(([k, v]) => `<option value="${k}" ${k === sv.unit ? 'selected' : ''}>${T(v[0])}</option>`).join('')}</select></td></tr>
+<tr><td>${T('Chegada')}</td><td><input type="date" id="tbp-sd" value="${dstr}"> <input type="text" id="tbp-sh" placeholder="hh:mm:ss.mmm" autocomplete="off" value="${esc(sv.time || '')}" style="width:110px"></td></tr>
+<tr><td>${T('Ajuste (ms)')}</td><td><input type="number" id="tbp-sl" value="${+sv.lat || 0}" style="width:60px"> <span class="mut">${T('o teu atraso')}</span></td></tr>
+<tr><td colspan="2"><button class="btn" id="tbp-sgo">${T('Calcular e contar')}</button><button class="btn" id="tbp-sx">${T('Parar')}</button>${coordsIn(sv.to)[0] ? ` <a href="${link('map')}&x=${coordsIn(sv.to)[0][0]}&y=${coordsIn(sv.to)[0][1]}">${T('Destino no mapa')}</a>` : ''} · <a href="${link('place')}">${T('Praça de reuniões')}</a></td></tr></table>
+<details><summary><b>${T('Snipe por cancelamento')}</b></summary><table class="vis">
+<tr><td>${T('Voltar a casa às')}</td><td><input type="text" id="tbp-cr" placeholder="hh:mm:ss.mmm" autocomplete="off" value="${esc(sv.cr || '')}" style="width:110px"> <span class="mut">${T('ex.: logo antes do nobre')}</span></td></tr>
+<tr><td>${T('Saída do teu comando')}</td><td><input type="text" id="tbp-c0" placeholder="hh:mm:ss.mmm" autocomplete="off" value="${esc(sv.c0 || '')}" style="width:110px"> <span class="mut">${T('da página do comando')}</span></td></tr>
 <tr><td colspan="2" id="tbp-cout" class="mut"></td></tr>
-<tr><td colspan="2"><button class="btn" id="tbp-cgo">Calcular e contar até cancelar</button></td></tr></table></details>
-<details><summary><b>Lealdade</b></summary><table class="vis">
-<tr><td>Lealdade atual</td><td><input type="number" id="tbp-ll" min="0" max="100" value="${+sv.ll || 100}" style="width:50px"> daqui a <input type="number" id="tbp-lh" min="0" step="0.5" value="${+sv.lh || 0}" style="width:50px"> h</td></tr>
+<tr><td colspan="2"><button class="btn" id="tbp-cgo">${T('Calcular e contar até cancelar')}</button></td></tr></table></details>
+<details><summary><b>${T('Lealdade')}</b></summary><table class="vis">
+<tr><td>${T('Lealdade atual')}</td><td><input type="number" id="tbp-ll" min="0" max="100" value="${+sv.ll || 100}" style="width:50px"> ${T('daqui a')} <input type="number" id="tbp-lh" min="0" step="0.5" value="${+sv.lh || 0}" style="width:50px"> h</td></tr>
 <tr><td colspan="2" id="tbp-lout"></td></tr></table></details>
 `;
   }
 
   // ---------- Nobre: caminho até ao primeiro nobre e alvos ----------
+  Object.assign(EN, {
+    'madeira +100%': 'wood +100%',
+    'argila +100%': 'clay +100%',
+    'ferro +100%': 'iron +100%',
+    'população +10%': 'population +10%',
+    'quartel rápido': 'fast barracks',
+    'estábulo rápido': 'fast stable',
+    'oficina rápida': 'fast workshop',
+    'recursos +30%': 'resources +30%',
+    'armazém e mercadores': 'warehouse and merchants',
+    'feito': 'done',
+    'Academia': 'Academy',
+    'o nobre paga {0} de uma vez': 'the nobleman costs {0} at once',
+    'Pacote de recursos': 'Resource package',
+    'confirma o custo no jogo': 'check the cost in the game',
+    'Moeda de ouro': 'Gold coin',
+    'Nobre': 'Nobleman',
+    '{0} de população': '{0} population',
+    'Caminho até ao 1.º nobre': 'Path to the 1st nobleman',
+    '{0} dias': '{0} days',
+    '<b>{0}</b> só com as minas · falta {1} · trava: <b>{2}</b>': '<b>{0}</b> with mines only · missing {1} · bottleneck: <b>{2}</b>',
+    '(requisitos clássicos; confirma no jogo)': '(classic requirements; check in the game)',
+    'Alvos de conquista: analisa a vizinhança em <a data-nav="mapa">Vizinhos</a>.': 'Conquest targets: scan the neighbourhood in <a data-nav="mapa">Neighbours</a>.',
+    'Sem alvos bons no raio de {0} campos.': 'No good targets within {0} fields.',
+    'Alvos de conquista': 'Conquest targets',
+    'pts': 'pts',
+    'bárbara': 'barbarian',
+    'inativo: {0}': 'inactive: {0}',
+    'bónus': 'bonus',
+    '{0} campos': '{0} fields',
+    'nobre {0}': 'nobleman {0}',
+    'Inativos: espia antes, podem ter tropas.': 'Inactive: scout first, they may have troops.',
+    'Bárbaras: limpa com leves antes do comboio.': 'Barbarians: clear with light cavalry before the train.'
+  });
   // Antes da Academia: o que falta construir, o armazém que aguenta o nobre e o recurso que trava.
   // Com Academia: moeda e nobre. Em ambos: as melhores aldeias a conquistar perto.
-  const BN = { 1: 'madeira +100%', 2: 'argila +100%', 3: 'ferro +100%', 4: 'população +10%', 5: 'quartel rápido', 6: 'estábulo rápido', 7: 'oficina rápida', 8: 'recursos +30%', 9: 'armazém e mercadores' };
+  const BN = { 1: T('madeira +100%'), 2: T('argila +100%'), 3: T('ferro +100%'), 4: T('população +10%'), 5: T('quartel rápido'), 6: T('estábulo rápido'), 7: T('oficina rápida'), 8: T('recursos +30%'), 9: T('armazém e mercadores') };
   const NOBLE_COST = U.snob[1];
   const storageCap = L => Math.round(1000 * 1.2294934 ** (L - 1));
   function renderNobre() {
@@ -1613,30 +1917,79 @@ ${accLine}${others}
     let Ls = 1; while (storageCap(Ls) < maxCost && Ls < 30) Ls++;
     if (!hasAcad) {
       [['main', 20], ['smith', 20], ['market', 10]].forEach(([b, to]) => {
-        const cur = lv(b); if (cur >= to) { rows.push([`${B[b][0]} ${to}`, '<span class="ok">feito</span>']); return; }
+        const cur = lv(b); if (cur >= to) { rows.push([`${bName(b)} ${to}`, `<span class="ok">${T('feito')}</span>`]); return; }
         const c = [0, 0, 0]; for (let L = cur + 1; L <= to; L++) cost(b, L).forEach((x, k) => { c[k] += x; }); addCost(c);
-        rows.push([`${B[b][0]} ${cur} → ${to}`, c.map((x, k) => rIco(k) + fmt(x)).join(' ')]);
+        rows.push([`${bName(b)} ${cur} → ${to}`, c.map((x, k) => rIco(k) + fmt(x)).join(' ')]);
       });
       addCost(B.snob ? cost('snob', 1) : [15000, 25000, 10000]);
-      rows.push([`${B.snob ? B.snob[0] : 'Academia'} 1`, (B.snob ? cost('snob', 1) : [15000, 25000, 10000]).map((x, k) => rIco(k) + fmt(x)).join(' ')]);
+      rows.push([`${B.snob ? bName('snob') : T('Academia')} 1`, (B.snob ? cost('snob', 1) : [15000, 25000, 10000]).map((x, k) => rIco(k) + fmt(x)).join(' ')]);
     }
-    if (lv('storage') < Ls) { const c = [0, 0, 0]; for (let L = lv('storage') + 1; L <= Ls; L++) cost('storage', L).forEach((x, k) => { c[k] += x; }); addCost(c); rows.push([`${B.storage[0]} ${lv('storage')} → ${Ls} <span class="mut">o nobre paga ${fmt(maxCost)} de uma vez</span>`, c.map((x, k) => rIco(k) + fmt(x)).join(' ')]); }
-    addCost(WORLD.coin); rows.push([WORLD.gold === 0 ? 'Pacote de recursos <span class="mut">confirma o custo no jogo</span>' : 'Moeda de ouro', WORLD.coin.map((x, k) => rIco(k) + fmt(x)).join(' ')]);
-    addCost(NOBLE_COST); rows.push([`Nobre <span class="mut">${fmt(100)} de população</span>`, NOBLE_COST.map((x, k) => rIco(k) + fmt(x)).join(' ')]);
+    if (lv('storage') < Ls) { const c = [0, 0, 0]; for (let L = lv('storage') + 1; L <= Ls; L++) cost('storage', L).forEach((x, k) => { c[k] += x; }); addCost(c); rows.push([`${bName('storage')} ${lv('storage')} → ${Ls} <span class="mut">${T('o nobre paga {0} de uma vez', fmt(maxCost))}</span>`, c.map((x, k) => rIco(k) + fmt(x)).join(' ')]); }
+    addCost(WORLD.coin); rows.push([WORLD.gold === 0 ? `${T('Pacote de recursos')} <span class="mut">${T('confirma o custo no jogo')}</span>` : T('Moeda de ouro'), WORLD.coin.map((x, k) => rIco(k) + fmt(x)).join(' ')]);
+    addCost(NOBLE_COST); rows.push([`${T('Nobre')} <span class="mut">${T('{0} de população', fmt(100))}</span>`, NOBLE_COST.map((x, k) => rIco(k) + fmt(x)).join(' ')]);
     const rem = need.map((x, k) => Math.max(0, x - have[k])), etaK = rem.map((x, k) => p[k] ? x / p[k] : Infinity), slow = etaK.indexOf(Math.max(...etaK)), eta = Math.max(...etaK);
-    let h = `<table class="vis"><tr><th colspan="2">${hasAcad ? 'Nobre' : 'Caminho até ao 1.º nobre'}</th></tr>${rows.map(([a, b]) => `<tr><td>${a}</td><td style="text-align:right;white-space:nowrap">${b}</td></tr>`).join('')}`;
-    h += `<tr><td colspan="2"><b>${isFinite(eta) ? (eta / 24).toFixed(1).replace('.', ',') + ' dias' : '?'}</b> só com as minas · falta ${rem.map((x, k) => rIco(k) + fmt(x)).join(' ')} · trava: <b>${RN[slow]}</b>${!hasAcad ? ' <span class="mut">(requisitos clássicos; confirma no jogo)</span>' : ''}</td></tr></table>`;
+    let h = `<table class="vis"><tr><th colspan="2">${hasAcad ? T('Nobre') : T('Caminho até ao 1.º nobre')}</th></tr>${rows.map(([a, b]) => `<tr><td>${a}</td><td style="text-align:right;white-space:nowrap">${b}</td></tr>`).join('')}`;
+    h += `<tr><td colspan="2">${T('<b>{0}</b> só com as minas · falta {1} · trava: <b>{2}</b>', isFinite(eta) ? T('{0} dias', LANG === 'en' ? (eta / 24).toFixed(1) : (eta / 24).toFixed(1).replace('.', ',')) : '?', rem.map((x, k) => rIco(k) + fmt(x)).join(' '), RN[slow])}${!hasAcad ? ` <span class="mut">${T('(requisitos clássicos; confirma no jogo)')}</span>` : ''}</td></tr></table>`;
     // Alvos
     const m = get('map', null), t = m && Array.isArray(m.targets) ? m.targets : null;
-    if (!t) h += `<p class="mut">Alvos de conquista: analisa a vizinhança em <a data-nav="mapa">Vizinhos</a>.</p>`;
-    else if (!t.length) h += `<p class="mut">Sem alvos bons no raio de ${m.R} campos.</p>`;
-    else h += `<table class="vis"><tr><th colspan="2">Alvos de conquista</th></tr>${t.slice(0, 6).map(v => `<tr><td><a href="${link('info_village')}&id=${v.id}">${v.x}|${v.y}</a> <b>${fmt(v.p)}</b> pts<div class="mut">${v.kind === 'barb' ? 'bárbara' : 'inativo: ' + esc(v.owner)}${v.b ? ' · ' + (BN[v.b] || 'bónus') : ''}</div></td><td style="text-align:right;white-space:nowrap">${v.d.toFixed(1)} campos<div class="mut">nobre ${hm(v.h * 3600)}</div></td></tr>`).join('')}<tr><td colspan="2" class="mut">${t.some(v => v.kind === 'inativo') ? 'Inativos: espia antes, podem ter tropas. ' : ''}Bárbaras: limpa com leves antes do comboio.</td></tr></table>`;
+    if (!t) h += `<p class="mut">${T('Alvos de conquista: analisa a vizinhança em <a data-nav="mapa">Vizinhos</a>.')}</p>`;
+    else if (!t.length) h += `<p class="mut">${T('Sem alvos bons no raio de {0} campos.', m.R)}</p>`;
+    else h += `<table class="vis"><tr><th colspan="2">${T('Alvos de conquista')}</th></tr>${t.slice(0, 6).map(v => `<tr><td><a href="${link('info_village')}&id=${v.id}">${v.x}|${v.y}</a> <b>${fmt(v.p)}</b> ${T('pts')}<div class="mut">${v.kind === 'barb' ? T('bárbara') : T('inativo: {0}', esc(v.owner))}${v.b ? ' · ' + (BN[v.b] || T('bónus')) : ''}</div></td><td style="text-align:right;white-space:nowrap">${T('{0} campos', v.d.toFixed(1))}<div class="mut">${T('nobre {0}', hm(v.h * 3600))}</div></td></tr>`).join('')}<tr><td colspan="2" class="mut">${t.some(v => v.kind === 'inativo') ? T('Inativos: espia antes, podem ter tropas.') + ' ' : ''}${T('Bárbaras: limpa com leves antes do comboio.')}</td></tr></table>`;
     return h;
   }
 
   // ================= Separador Conta (várias aldeias) =================
+  Object.assign(EN, {
+    'ataques': 'attacks',
+    '1.º às {0}': '1st at {0}',
+    'comboio': 'train',
+    'População cheia': 'Farm full',
+    'Armazém cheio': 'Warehouse full',
+    'Armazém enche às {0}': 'Warehouse fills at {0}',
+    'Enche de noite, às {0}': 'Fills overnight, at {0}',
+    'Obras paradas': 'Construction stopped',
+    'Recrutamento parado': 'Recruitment stopped',
+    'Ataque com aríetes': 'Attack with rams',
+    'Nobres': 'Noblemen',
+    'Cavalaria': 'Cavalry',
+    'Apoio': 'Support',
+    'A vista da conta usa as Visualizações da Conta Premium, que não está ativa.': 'The account view uses the Premium Account overviews, which are not active.',
+    'Com uma só aldeia, tudo o que interessa está no Resumo. Esta vista enche-se quando tiveres a segunda.': 'With a single village, everything that matters is in the Summary. This view fills up once you have a second one.',
+    'Ainda não li as Visualizações. Carrega em Atualizar.': 'I have not read the overviews yet. Press Refresh.',
+    '{0} aldeias · lido há {1}': '{0} villages · read {1} ago',
+    '{0} não lidos': '{0} not read',
+    'edifícios': 'buildings',
+    'tropas': 'troops',
+    ' e ': ' and ',
+    'Precisam de ti': 'Need you',
+    'Seguinte': 'Next',
+    'Nenhuma aldeia precisa de ti agora.': 'No village needs you right now.',
+    'Apoio a enviar': 'Support to send',
+    '{0} ataque(s), 1.º às {1}': '{0} attack(s), 1st at {1}',
+    'sai até {0}': 'leave by {0}',
+    'Nenhuma aldeia tua chega a tempo com defesa.': 'None of your villages can arrive in time with defence.',
+    'Recursos entre aldeias': 'Resources between villages',
+    '{0} campos': '{0} fields',
+    'No mercado da aldeia de origem, o Atalaia preenche as quantidades.': 'In the source village\'s market, Atalaia fills in the amounts.',
+    'Nada a enviar: nenhuma aldeia tem excedente para as que precisam.': 'Nothing to send: no village has a surplus for those that need it.',
+    'Operação': 'Operation',
+    'Alvo': 'Target',
+    'chega': 'arrives',
+    'Calcular': 'Calculate',
+    'Limpar': 'Clear',
+    'sai às <b>{0}</b>': 'leaves at <b>{0}</b>',
+    'faltam ': 'in ',
+    'já passou': 'already passed',
+    'Nenhuma aldeia tem estas tropas em casa.': 'No village has these troops at home.',
+    'Funções das aldeias': 'Village roles',
+    'pts': 'pts',
+    '(sugerida)': '(suggested)',
+    'Substituir plano': 'Replace plan',
+    'Criar plano': 'Create plan',
+    'Sugestão: a de mais pontos cunha, as mais afastadas do centro defendem, as outras atacam.': 'Suggestion: the one with most points mints, those furthest from the centre defend, the rest attack.'
+  });
   // Funções das aldeias = perfis (33-perfis.js). As chaves antigas (off, def, coin, apoio) continuam válidas.
-  const ROLES = Object.fromEntries(Object.entries(PROF).map(([k, p]) => [k, p.n]));
+  const ROLES = Object.fromEntries(Object.entries(PROF).map(([k, p]) => [k, T(p.n)]));
   function roleTemplate(role, v) {
     const p = genPlan(role, v ? { from: isObj(v.L) ? v.L : {}, units: isObj(v.total) ? v.total : isObj(v.own) ? v.own : {} } : {});
     return p ? { profile: role, steps: p.steps } : null;
@@ -1667,16 +2020,16 @@ ${accLine}${others}
       const { p, r } = accNow(v, a.t), why = [];
       const add = (sev, txt, sc, end) => why.push({ sev, txt, sc, end: end || Infinity });
       const iv = inc.filter(x => x.to && sameXY(x.to, [v.x, v.y]));
-      if (iv.length) { const real = iv.filter(x => x.lvl >= 2), tr = Math.max(0, ...iv.map(x => iv.filter(y => x.from && y.from && sameXY(x.from, y.from) && Math.abs(y.end - x.end) <= 1000).length)); add(real.length ? 0 : 1, `${iv.length} <img src="${IMG}unit/att.png" alt="ataques" class="tbp-att"> 1.º às ${clock(iv[0].end)}${tr > 1 ? ' · <b class="warn">comboio</b>' : ''}`, 'overview_villages&mode=incomings&subtype=attacks', iv[0].end); }
-      if (v.pop && v.pop[1] && v.pop[0] >= v.pop[1] * 0.97 && (!v.L || (v.L.farm || 0) < (B.farm[3] || 30))) add(1, 'População cheia', 'main');
+      if (iv.length) { const real = iv.filter(x => x.lvl >= 2), tr = Math.max(0, ...iv.map(x => iv.filter(y => x.from && y.from && sameXY(x.from, y.from) && Math.abs(y.end - x.end) <= 1000).length)); add(real.length ? 0 : 1, `${iv.length} <img src="${IMG}unit/att.png" alt="${T('ataques')}" class="tbp-att"> ${T('1.º às {0}', clock(iv[0].end))}${tr > 1 ? ` · <b class="warn">${T('comboio')}</b>` : ''}`, 'overview_villages&mode=incomings&subtype=attacks', iv[0].end); }
+      if (v.pop && v.pop[1] && v.pop[0] >= v.pop[1] * 0.97 && (!v.L || (v.L.farm || 0) < (B.farm[3] || 30))) add(1, T('População cheia'), 'main');
       if (r && v.cap && p) {
         const fill = Math.min(...r.map((x, k) => (v.cap - x) / (p[k] || 1e-9)));
-        if (fill <= 60) add(1, 'Armazém cheio', 'main');
-        else if (fill < 7200) add(1, 'Armazém enche às ' + clock(now + fill * 1000), 'main', now + fill * 1000);
-        else if (!w.inside && w.tS - now < 90 * 60000 && fill < w.sec) add(2, 'Enche de noite, às ' + clock(now + fill * 1000), 'main', now + fill * 1000);
+        if (fill <= 60) add(1, T('Armazém cheio'), 'main');
+        else if (fill < 7200) add(1, T('Armazém enche às {0}', clock(now + fill * 1000)), 'main', now + fill * 1000);
+        else if (!w.inside && w.tS - now < 90 * 60000 && fill < w.sec) add(2, T('Enche de noite, às {0}', clock(now + fill * 1000)), 'main', now + fill * 1000);
       }
-      if (v.qB === false) add(1, 'Obras paradas', 'main');
-      if (v.qR === false && /^(off|def)$/.test(roleOf(v.id))) add(2, 'Recrutamento parado', 'train');
+      if (v.qB === false) add(1, T('Obras paradas'), 'main');
+      if (v.qR === false && /^(off|def)$/.test(roleOf(v.id))) add(2, T('Recrutamento parado'), 'train');
       if (!why.length) return;
       why.sort((x, y) => x.sev - y.sev || x.end - y.end);
       out.push({ v, sev: why[0].sev, end: why[0].end, why, href: 'game.php?village=' + v.id + '&screen=' + why[0].sc });
@@ -1722,7 +2075,7 @@ ${accLine}${others}
       return { to, tv, n: xs.length, first, helpers };
     }).sort((x, y) => x.first - y.first);
   }
-  const OPK = { ataque: ['Ataque com aríetes', 'ram', u => (u.ram || 0) > 0 || (u.axe || 0) >= 500], nobre: ['Nobres', 'snob', u => (u.snob || 0) > 0], rapido: ['Cavalaria', 'light', u => (u.light || 0) >= 100], apoio: ['Apoio', 'sword', u => defU().some(x => (u[x] || 0) >= 100)] };
+  const OPK = { ataque: [T('Ataque com aríetes'), 'ram', u => (u.ram || 0) > 0 || (u.axe || 0) >= 500], nobre: [T('Nobres'), 'snob', u => (u.snob || 0) > 0], rapido: [T('Cavalaria'), 'light', u => (u.light || 0) >= 100], apoio: [T('Apoio'), 'sword', u => defU().some(x => (u[x] || 0) >= 100)] };
   // Operação: hora de saída de cada aldeia para chegar ao alvo à hora marcada, pela unidade mais lenta do tipo
   function opPlan(op) {
     const a = accData(), list = a ? Object.values(a.v) : [];
@@ -1734,27 +2087,71 @@ ${accLine}${others}
     const a = accData();
     if (!a) {
       const n = +(gd.player.villages || 1);
-      return `<p class="mut">${!premium() ? 'A vista da conta usa as Visualizações da Conta Premium, que não está ativa.' : n < 2 ? 'Com uma só aldeia, tudo o que interessa está no Resumo. Esta vista enche-se quando tiveres a segunda.' : 'Ainda não li as Visualizações. Carrega em Atualizar.'}</p>`;
+      return `<p class="mut">${!premium() ? T('A vista da conta usa as Visualizações da Conta Premium, que não está ativa.') : n < 2 ? T('Com uma só aldeia, tudo o que interessa está no Resumo. Esta vista enche-se quando tiveres a segunda.') : T('Ainda não li as Visualizações. Carrega em Atualizar.')}</p>`;
     }
     const now = Date.now(), vs = Object.values(a.v), rows = triage() || [], nx = nextVillage(rows), sit = situation();
-    let h = `<p class="mut">${vs.length} aldeias · lido há ${hm((now - a.t) / 1000).replace(/:\d\d$/, '')}${a.ok && (!a.ok.builds || !a.ok.units) ? ' · <span class="warn">' + [!a.ok.builds && 'edifícios', !a.ok.units && 'tropas'].filter(Boolean).join(' e ') + ' não lidos</span>' : ''}</p>`;
+    let h = `<p class="mut">${T('{0} aldeias · lido há {1}', vs.length, hm((now - a.t) / 1000).replace(/:\d\d$/, ''))}${a.ok && (!a.ok.builds || !a.ok.units) ? ' · <span class="warn">' + T('{0} não lidos', [!a.ok.builds && T('edifícios'), !a.ok.units && T('tropas')].filter(Boolean).join(T(' e '))) + '</span>' : ''}</p>`;
     // 1. Triagem
-    h += `<table class="vis"><tr><th>Precisam de ti${nx ? ` <a class="btn" href="${nx.href}">Seguinte</a>` : ''}</th></tr>${rows.length ? rows.slice(0, 25).map(r => `<tr${+r.v.id === +vid ? ' class="tbp-cur"' : ''}><td><a href="${r.href}">${dot(r.sev === 0 ? 'r' : r.sev === 1 ? 'y' : 'b')}<b>${esc(r.v.name)}</b> ${r.v.x}|${r.v.y}</a><div class="mut">${r.why.map(x => x.txt).join(' · ')}</div></td></tr>`).join('') : '<tr><td class="ok">Nenhuma aldeia precisa de ti agora.</td></tr>'}</table>`;
+    h += `<table class="vis"><tr><th>${T('Precisam de ti')}${nx ? ` <a class="btn" href="${nx.href}">${T('Seguinte')}</a>` : ''}</th></tr>${rows.length ? rows.slice(0, 25).map(r => `<tr${+r.v.id === +vid ? ' class="tbp-cur"' : ''}><td><a href="${r.href}">${dot(r.sev === 0 ? 'r' : r.sev === 1 ? 'y' : 'b')}<b>${esc(r.v.name)}</b> ${r.v.x}|${r.v.y}</a><div class="mut">${r.why.map(x => x.txt).join(' · ')}</div></td></tr>`).join('') : `<tr><td class="ok">${T('Nenhuma aldeia precisa de ti agora.')}</td></tr>`}</table>`;
     // 2. Apoio
     const sp = supportPlan(sit);
-    if (sp.length) h += `<table class="vis"><tr><th>Apoio a enviar</th></tr>${sp.map(s => `<tr><td><b>${s.tv ? esc(s.tv.name) : ''} ${s.to.join('|')}</b> <span class="mut">${s.n} ataque(s), 1.º às ${clock(s.first)}</span>${s.helpers.length ? s.helpers.map(x => `<div><a href="${vlink(x.v.id, 'place')}${s.tv ? '&target=' + s.tv.id : ''}">${esc(x.v.name)}</a> ${x.us.map(u => uImg(u) + ' ' + fmt(x.v.own[u])).join(' ')} <span class="mut">sai até ${clock(x.leave)}</span></div>`).join('') : '<div class="warn">Nenhuma aldeia tua chega a tempo com defesa.</div>'}</td></tr>`).join('')}</table>`;
+    if (sp.length) h += `<table class="vis"><tr><th>${T('Apoio a enviar')}</th></tr>${sp.map(s => `<tr><td><b>${s.tv ? esc(s.tv.name) : ''} ${s.to.join('|')}</b> <span class="mut">${T('{0} ataque(s), 1.º às {1}', s.n, clock(s.first))}</span>${s.helpers.length ? s.helpers.map(x => `<div><a href="${vlink(x.v.id, 'place')}${s.tv ? '&target=' + s.tv.id : ''}">${esc(x.v.name)}</a> ${x.us.map(u => uImg(u) + ' ' + fmt(x.v.own[u])).join(' ')} <span class="mut">${T('sai até {0}', clock(x.leave))}</span></div>`).join('') : `<div class="warn">${T('Nenhuma aldeia tua chega a tempo com defesa.')}</div>`}</td></tr>`).join('')}</table>`;
     // 3. Recursos
     const tr = transfers(); setG('acc_tr', tr);
-    h += `<details><summary><b>Recursos entre aldeias</b></summary>${tr.length ? `<table class="vis">${tr.map(t => `<tr><td><a href="${vlink(t.from, 'market')}&mode=send&target=${t.to}">${esc(t.fromN)} → ${esc(t.toN)}</a> <span class="mut">${t.d} campos</span><div>${t.a.map((n, k) => n ? rIco(k) + fmt(n) : '').join(' ')}</div></td></tr>`).join('')}</table><p class="mut">No mercado da aldeia de origem, o Atalaia preenche as quantidades.</p>` : '<p class="mut">Nada a enviar: nenhuma aldeia tem excedente para as que precisam.</p>'}</details>`;
+    h += `<details><summary><b>${T('Recursos entre aldeias')}</b></summary>${tr.length ? `<table class="vis">${tr.map(t => `<tr><td><a href="${vlink(t.from, 'market')}&mode=send&target=${t.to}">${esc(t.fromN)} → ${esc(t.toN)}</a> <span class="mut">${T('{0} campos', t.d)}</span><div>${t.a.map((n, k) => n ? rIco(k) + fmt(n) : '').join(' ')}</div></td></tr>`).join('')}</table><p class="mut">${T('No mercado da aldeia de origem, o Atalaia preenche as quantidades.')}</p>` : `<p class="mut">${T('Nada a enviar: nenhuma aldeia tem excedente para as que precisam.')}</p>`}</details>`;
     // 4. Operação
     const op = (getG('tbp_ops', []) || [])[0] || null, opR = op ? opPlan(op) : [];
-    h += `<details${op ? ' open' : ''}><summary><b>Operação</b></summary><table class="vis"><tr><td>Alvo <input id="tbp-ox" size="7" placeholder="500|500" value="${op ? op.x + '|' + op.y : ''}"> chega <input id="tbp-ot" size="8" placeholder="08:00:00" value="${op ? new Date(op.arr).toLocaleTimeString('pt-PT') : ''}"> <select id="tbp-ok">${Object.entries(OPK).map(([k, v]) => `<option value="${k}"${op && op.kind === k ? ' selected' : ''}>${v[0]}</option>`).join('')}</select> <button class="btn" id="tbp-og" type="button">Calcular</button>${op ? ' <button class="btn" id="tbp-oc" type="button">Limpar</button>' : ''}</td></tr>
-      ${op ? (opR.length ? opR.map(x => `<tr${x.leave < now ? ' style="opacity:.5"' : ''}><td><a href="${vlink(x.v.id, 'place')}">${esc(x.v.name)}</a> <span class="mut">${(x.t / 60000 / (SPD[(OPK[op.kind] || OPK.ataque)[1]] || SPD.ram)[1]).toFixed(1)} campos</span><div>sai às <b>${fullClock(x.leave).slice(0, 8)}</b> ${x.leave > now ? cd(x.leave, 'faltam ') : '<span class="warn">já passou</span>'}</div></td></tr>`).join('') : '<tr><td class="mut">Nenhuma aldeia tem estas tropas em casa.</td></tr>') : ''}</table></details>`;
+    h += `<details${op ? ' open' : ''}><summary><b>${T('Operação')}</b></summary><table class="vis"><tr><td>${T('Alvo')} <input id="tbp-ox" size="7" placeholder="500|500" value="${op ? op.x + '|' + op.y : ''}"> ${T('chega')} <input id="tbp-ot" size="8" placeholder="08:00:00" value="${op ? new Date(op.arr).toLocaleTimeString(LOC) : ''}"> <select id="tbp-ok">${Object.entries(OPK).map(([k, v]) => `<option value="${k}"${op && op.kind === k ? ' selected' : ''}>${v[0]}</option>`).join('')}</select> <button class="btn" id="tbp-og" type="button">${T('Calcular')}</button>${op ? ` <button class="btn" id="tbp-oc" type="button">${T('Limpar')}</button>` : ''}</td></tr>
+      ${op ? (opR.length ? opR.map(x => `<tr${x.leave < now ? ' style="opacity:.5"' : ''}><td><a href="${vlink(x.v.id, 'place')}">${esc(x.v.name)}</a> <span class="mut">${T('{0} campos', (x.t / 60000 / (SPD[(OPK[op.kind] || OPK.ataque)[1]] || SPD.ram)[1]).toFixed(1))}</span><div>${T('sai às <b>{0}</b>', fullClock(x.leave).slice(0, 8))} ${x.leave > now ? cd(x.leave, T('faltam ')) : `<span class="warn">${T('já passou')}</span>`}</div></td></tr>`).join('') : `<tr><td class="mut">${T('Nenhuma aldeia tem estas tropas em casa.')}</td></tr>`) : ''}</table></details>`;
     // 5. Funções
     const sug = suggestRoles(vs), rl = getG('tbp_roles', {});
-    h += `<details><summary><b>Funções das aldeias</b></summary><table class="vis">${vs.sort((x, y) => (y.pts || 0) - (x.pts || 0)).map(v => { const r = roleOf(v.id), hasPlan = (getOf(v.id, 'plan', { steps: [] }).steps || []).length; return `<tr><td>${esc(v.name)} <span class="mut">${v.x}|${v.y} · ${fmt(v.pts)} pts</span><div><select data-role="${v.id}">${Object.entries(ROLES).map(([k, n]) => `<option value="${k}"${r === k ? ' selected' : ''}>${n}${!rl[v.id] && sug[v.id] === k ? ' (sugerida)' : ''}</option>`).join('')}</select> <button class="btn" type="button" data-tpl="${v.id}">${hasPlan ? 'Substituir plano' : 'Criar plano'}</button></div></td></tr>`; }).join('')}</table><p class="mut">Sugestão: a de mais pontos cunha, as mais afastadas do centro defendem, as outras atacam.</p></details>`;
+    h += `<details><summary><b>${T('Funções das aldeias')}</b></summary><table class="vis">${vs.sort((x, y) => (y.pts || 0) - (x.pts || 0)).map(v => { const r = roleOf(v.id), hasPlan = (getOf(v.id, 'plan', { steps: [] }).steps || []).length; return `<tr><td>${esc(v.name)} <span class="mut">${v.x}|${v.y} · ${fmt(v.pts)} ${T('pts')}</span><div><select data-role="${v.id}">${Object.entries(ROLES).map(([k, n]) => `<option value="${k}"${r === k ? ' selected' : ''}>${n}${!rl[v.id] && sug[v.id] === k ? ' ' + T('(sugerida)') : ''}</option>`).join('')}</select> <button class="btn" type="button" data-tpl="${v.id}">${hasPlan ? T('Substituir plano') : T('Criar plano')}</button></div></td></tr>`; }).join('')}</table><p class="mut">${T('Sugestão: a de mais pontos cunha, as mais afastadas do centro defendem, as outras atacam.')}</p></details>`;
     return h;
   }
+Object.assign(EN, {
+    'Calculadora de busca': 'Scavenging calculator', 'Assistente de Saque': 'Farm Assistant', 'Máximo por hora': 'Maximum per hour', 'Duração alvo (h)': 'Target duration (h)', 'Recalcular': 'Recalculate',
+    'Menos de {0} de população marcada em casa: o jogo não aceita a busca.': 'Less than {0} population selected at home: the game will not accept scavenging.',
+    'Sem opções livres ou sem tropas marcadas em casa.': 'No free options or no troops selected at home.',
+    '{0} por ronda · {1}/h · volta às {2}': '{0} per round · {1}/h · back at {2}',
+    'Poucas tropas em casa: espera pelas que estão fora.': 'Few troops at home: wait for the ones that are out.',
+    'Opção {0}': 'Option {0}', '{0} rec.': '{0} res.', 'Preencher': 'Fill in', 'Lançar': 'Launch', 'Lançar todas ({0})': 'Launch all ({0})',
+    'Opção {0} preenchida. Carrega em Começar.': 'Option {0} filled in. Press Start.', 'A opção {0} já não está livre.': 'Option {0} is no longer free.',
+    'As tropas em casa mudaram. Carrega em Recalcular.': 'The troops at home changed. Press Recalculate.',
+    'Não consegui preencher os campos. Usa Preencher e Começar.': 'Could not fill in the fields. Use Fill in and Start.',
+    'Opção {0} lançada.': 'Option {0} launched.', 'Lançada': 'Launched', 'Todas lançadas': 'All launched', '{0} de {1} lançadas': '{0} of {1} launched',
+    'Recrutar': 'Recruit', 'todas as unidades': 'all units', 'População quase cheia.': 'Population almost full.', 'Sobe a Fazenda': 'Upgrade the Farm',
+    'Nada a recrutar agora': 'Nothing to recruit now', ': reserva para {0} {1}': ': saving for {0} {1}', '; cavalaria leve em pesquisa': '; light cavalry being researched',
+    'Fila noturna até às {0}h': 'Night queue until {0}:00', 'não chega: falta população ou recursos': 'not enough: lacking population or resources',
+    'Opções do recrutamento': 'Recruitment options', 'Batedores mín.': 'Min. scouts', 'Leves alvo': 'Light cavalry target', 'Lanças:espadas': 'Spears:swords',
+    ' recomendado: {0}': ' recommended: {0}', 'Pôr {0} neste campo': 'Put {0} in this field',
+    'Plano': 'Plan', 'Sem obras pendentes no plano. Pede o próximo.': 'No pending builds in the plan. Ask for the next one.', 'Próxima obra do plano': 'Next build in the plan',
+    'Construir {0} {1}': 'Build {0} {1}', 'Recursos prontos: adiciona à fila (linha marcada a verde).': 'Resources ready: add it to the queue (row marked in green).',
+    'Dá já se recolheres recompensas.': 'Affordable now if you collect rewards.', 'Recursos em {0}': 'Resources in {0}', 'próximo do plano': 'next in plan',
+    'O botão de construir do jogo desapareceu: a fila pode estar cheia.': 'The game build button disappeared: the queue may be full.',
+    'Filtro do farm': 'Farm filter', 'Busca': 'Scavenge', 'Raio': 'Radius', 'sem muralha': 'no wall', 'sem perdas': 'no losses', 'por distância': 'by distance', 'por rendimento': 'by yield',
+    'só as desta aldeia': 'only this village\'s', 'Bárbaras por atacar': 'Barbarian villages to attack', 'esconder com': 'hide with', 'ataques a caminho': 'attacks on the way', 'A carregar o mapa...': 'Loading the map...',
+    'Envio rápido': 'Fast send', 'Toca para enviar um ataque com o modelo {0}; mantém premido para ir enviando': 'Tap to send one attack with template {0}; hold to keep sending',
+    'Enviar {0}': 'Send {0}', 'teclas prontas': 'keys ready', 'Teclas': 'Keys', 'ativas': 'active',
+    'Manter premido envia em sequência pela ordem da lista. Para se houver erro. Não uses com o FA Keypress.': 'Holding sends in sequence in list order. Stops on error. Do not use together with FA Keypress.',
+    'O jogo deu erro (tropas, limite ou alvo). Parei: verifica.': 'The game gave an error (troops, limit or target). Stopped: check it.', '{0} enviados': '{0} sent',
+    'Sem mais alvos para o modelo {0} (assistente e bárbaras por atacar).': 'No more targets for template {0} (assistant and barbarian villages to attack).',
+    'Modelo {0} não encontrado. Abre o assistente com a lista de aldeias visível.': 'Template {0} not found. Open the assistant with the village list visible.',
+    'O jogo recusou o envio.': 'The game refused the send.', 'ataques': 'attacks', 'Ataques a caminho': 'Attacks on the way', 'chega {0}': 'arrives {0}',
+    '{0} campos · {1} pts': '{0} fields · {1} pts', 'Enviar com o modelo A': 'Send with template A', 'Enviar com o modelo B': 'Send with template B', 'Abrir na praça de reuniões': 'Open in the rally point', 'Praça': 'Rally point',
+    'Mais {0} no raio.': '{0} more in the radius.', '{0} escondidas com ataques a caminho.': '{0} hidden with attacks on the way.', '{0} escondida com ataques a caminho.': '{0} hidden with attacks on the way.',
+    'Todas as restantes têm ataques a caminho ({0}).': 'All the others have attacks on the way ({0}).', 'Todas as bárbaras do raio já estão no assistente.': 'All barbarian villages in the radius are already in the assistant.',
+    'Lista do assistente não encontrada.': 'Assistant list not found.', 'esgotada': 'depleted', 'sempre cheia': 'always full',
+    '{0}% voltaram cheias: podes subir o modelo A para {1} leves.': '{0}% came back full: you can raise template A to {1} light cavalry.',
+    'Só {0}% voltaram cheias: desce o modelo A para {1}.': 'Only {0}% came back full: lower template A to {1}.',
+    '{0}% voltaram cheias: o modelo A ({1} {2}) está bem.': '{0}% came back full: template A ({1} {2}) is fine.', 'leves': 'light cavalry', 'leve': 'light cavalry',
+    'A mostrar {0} de {1}. {2} voltaram cheias (marca vermelha).': 'Showing {0} of {1}. {2} came back full (red mark).', 'Não consegui ler o mapa.': 'Could not read the map.',
+    'Oferta sugerida': 'Suggested offer', '{0} {1} por {2} {3}': '{0} {1} for {2} {3}', '{0} {1} {2} mais cedo': '{0} {1} {2} sooner', 'Criar oferta': 'Create offer',
+    'Envios planeados': 'Planned shipments', 'Enviar': 'Send', 'Preenchido. Carrega em OK.': 'Filled in. Press OK.', 'Quantidades preenchidas; escreve o destino {0}.': 'Amounts filled in; type the destination {0}.',
+    'Não encontrei o formulário de envio. Abre o separador Enviar do mercado.': 'Could not find the send form. Open the Send tab of the market.',
+    'Operação {0}': 'Operation {0}', 'Sai às': 'Leaves at', 'faltam ': 'in ', 'já passou': 'already passed', 'Alvo e todas as tropas': 'Target and all troops', 'Preencher alvo': 'Fill in target',
+    'Alvo e tropas prontos. Carrega em Atacar à hora.': 'Target and troops ready. Press the timed attack button.', 'Alvo preenchido. Escolhe as tropas e envia à hora.': 'Target filled in. Choose the troops and send on time.',
+    'Não encontrei os campos do alvo.': 'Could not find the target fields.'
+  });
   // ---------- Contexto do ecrã atual ----------
   // Botão de construir do próprio jogo para um edifício (só se estiver visível e ativo)
   // Só o botão normal de construir: nunca o "mais barato" (pontos Premium) nem conclusões pagas
@@ -1775,7 +2172,7 @@ ${accLine}${others}
     const el = $('tbp-ctx');
     if (screen === 'place' && mode === 'scavenge') {
       const cfg = getG('tbp_scav_cfg', { mode: 'max', h: 8, use: { spear: 1, sword: 1, axe: 1, archer: 1, light: 0, marcher: 0, heavy: 1, knight: 1 } });
-      el.innerHTML = `<table class="vis"><tr><th colspan="2">Calculadora de busca · <a href="${link('am_farm')}">Assistente de Saque</a></th></tr><tr><td><select id="tbp-m"><option value="max">Máximo por hora</option><option value="alvo">Duração alvo (h)</option></select> <input type="number" id="tbp-hh" min="0" step="0.5" value="${cfg.h}" style="width:46px"></td><td><button class="btn" id="tbp-calc">Recalcular</button></td></tr><tr><td colspan="2">${scavU().map(u => `<label style="white-space:nowrap"><input type="checkbox" data-u="${u}" ${cfg.use[u] ? 'checked' : ''}>${uImg(u)}</label>`).join(' ')}</td></tr></table><div id="tbp-sout"></div>`;
+      el.innerHTML = `<table class="vis"><tr><th colspan="2">${T('Calculadora de busca')} · <a href="${link('am_farm')}">${T('Assistente de Saque')}</a></th></tr><tr><td><select id="tbp-m"><option value="max">${T('Máximo por hora')}</option><option value="alvo">${T('Duração alvo (h)')}</option></select> <input type="number" id="tbp-hh" min="0" step="0.5" value="${cfg.h}" style="width:46px"></td><td><button class="btn" id="tbp-calc">${T('Recalcular')}</button></td></tr><tr><td colspan="2">${scavU().map(u => `<label style="white-space:nowrap"><input type="checkbox" data-u="${u}" ${cfg.use[u] ? 'checked' : ''}>${uImg(u)}</label>`).join(' ')}</td></tr></table><div id="tbp-sout"></div>`;
       $('tbp-m').value = cfg.mode;
       let current = null;
       const calc = () => {
@@ -1786,8 +2183,8 @@ ${accLine}${others}
         const free = [...document.querySelectorAll('.scavenge-option')].map((o, i) => o.querySelector('.free_send_button') ? i : -1).filter(i => i >= 0);
         const p = current = scavPlan(home, free, scavConst(document.documentElement.innerHTML), cfg.mode, cfg.h);
         const out = $('tbp-sout');
-        if (!p) { out.innerHTML = `<p class="mut">${free.length && scavPop(home) < SCAV_MIN_POP ? 'Menos de ' + SCAV_MIN_POP + ' de população marcada em casa: o jogo não aceita a busca.' : 'Sem opções livres ou sem tropas marcadas em casa.'}</p>`; return; }
-        out.innerHTML = `<table class="vis"><tr><th colspan="3">${fmt(p.tot)} por ronda · ${fmt(p.perH)}/h · volta às ${clock(Date.now() + p.mx * 1000)}</th></tr>${p.tot < 100 ? '<tr><td colspan="3" class="mut">Poucas tropas em casa: espera pelas que estão fora.</td></tr>' : ''}` + p.out.filter(o => o.R).map(o => `<tr><td>Opção ${o.i + 1}<br><span class="mut">${hm(o.t)} · ${fmt(o.R)} rec.</span></td><td>${scavU().filter(u => o.units[u]).map(u => uImg(u) + o.units[u]).join(' ')}</td><td style="white-space:nowrap"><button class="btn" data-fill="${o.i}">Preencher</button><button class="btn btn-confirm-yes" data-go="${o.i}">Lançar</button></td></tr>`).join('') + `<tr><td colspan="3"><button class="btn btn-confirm-yes" id="tbp-goall">Lançar todas (${p.out.filter(o => o.R).length})</button></td></tr></table>`;
+        if (!p) { out.innerHTML = `<p class="mut">${free.length && scavPop(home) < SCAV_MIN_POP ? T('Menos de {0} de população marcada em casa: o jogo não aceita a busca.', SCAV_MIN_POP) : T('Sem opções livres ou sem tropas marcadas em casa.')}</p>`; return; }
+        out.innerHTML = `<table class="vis"><tr><th colspan="3">${T('{0} por ronda · {1}/h · volta às {2}', fmt(p.tot), fmt(p.perH), clock(Date.now() + p.mx * 1000))}</th></tr>${p.tot < 100 ? '<tr><td colspan="3" class="mut">' + T('Poucas tropas em casa: espera pelas que estão fora.') + '</td></tr>' : ''}` + p.out.filter(o => o.R).map(o => `<tr><td>${T('Opção {0}', o.i + 1)}<br><span class="mut">${hm(o.t)} · ${T('{0} rec.', fmt(o.R))}</span></td><td>${scavU().filter(u => o.units[u]).map(u => uImg(u) + o.units[u]).join(' ')}</td><td style="white-space:nowrap"><button class="btn" data-fill="${o.i}">${T('Preencher')}</button><button class="btn btn-confirm-yes" data-go="${o.i}">${T('Lançar')}</button></td></tr>`).join('') + `<tr><td colspan="3"><button class="btn btn-confirm-yes" id="tbp-goall">${T('Lançar todas ({0})', p.out.filter(o => o.R).length)}</button></td></tr></table>`;
         const fillOpt = o => {
           document.querySelectorAll('.candidate-squad-widget input.unitsInput, #scavenge_screen input.unitsInput').forEach(inp => { inp.value = o.units[inp.name] ? String(o.units[inp.name]) : ''; ['input', 'keyup', 'change'].forEach(ev => inp.dispatchEvent(new Event(ev, { bubbles: true }))); });
         };
@@ -1795,30 +2192,30 @@ ${accLine}${others}
           const o = current.out.find(x => x.i === +b.dataset.fill); if (!o) return;
           fillOpt(o);
           const opt = document.querySelectorAll('.scavenge-option')[o.i]; if (opt) { opt.style.outline = '3px solid #c0392b'; }
-          toast('Opção ' + (o.i + 1) + ' preenchida. Carrega em Começar.');
+          toast(T('Opção {0} preenchida. Carrega em Começar.', o.i + 1));
         }));
         const homeNow = () => { const h = {}; document.querySelectorAll('.units-entry-all[data-unit]').forEach(a => { h[a.dataset.unit] = +((a.textContent.match(/\d+/) || [0])[0]); }); return h; };
         const launch = o => new Promise(res2 => {
           const opt = document.querySelectorAll('.scavenge-option')[o.i], go = opt && opt.querySelector('.free_send_button');
-          if (!go) { toast('A opção ' + (o.i + 1) + ' já não está livre.', false); return res2(false); }
-          const h = homeNow(); if (scavU().some(u => (o.units[u] || 0) > (h[u] || 0))) { toast('As tropas em casa mudaram. Carrega em Recalcular.', false); return res2(false); }
+          if (!go) { toast(T('A opção {0} já não está livre.', o.i + 1), false); return res2(false); }
+          const h = homeNow(); if (scavU().some(u => (o.units[u] || 0) > (h[u] || 0))) { toast(T('As tropas em casa mudaram. Carrega em Recalcular.'), false); return res2(false); }
           fillOpt(o);
           setTimeout(() => {
             const ok = [...document.querySelectorAll('.candidate-squad-widget input.unitsInput, #scavenge_screen input.unitsInput')].every(inp => (+inp.value || 0) === (o.units[inp.name] || 0));
-            if (!ok) { toast('Não consegui preencher os campos. Usa Preencher e Começar.', false); return res2(false); }
-            if (gameClick(go)) toast('Opção ' + (o.i + 1) + ' lançada.');
+            if (!ok) { toast(T('Não consegui preencher os campos. Usa Preencher e Começar.'), false); return res2(false); }
+            if (gameClick(go)) toast(T('Opção {0} lançada.', o.i + 1));
             setTimeout(() => { const d = parseScav(document.documentElement.innerHTML); if (d) set('d_scav', d); res2(true); }, 1200);
           }, 200);
         });
         out.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', async () => {
           const o = current.out.find(x => x.i === +b.dataset.go); if (!o) return;
-          b.disabled = true; const ok = await launch(o); if (ok) b.textContent = 'Lançada'; else b.disabled = false;
+          b.disabled = true; const ok = await launch(o); if (ok) b.textContent = T('Lançada'); else b.disabled = false;
         }));
         const all = $('tbp-goall');
         if (all) all.addEventListener('click', async () => {
           all.disabled = true; const list = current.out.filter(o => o.R).sort((a, b) => LF[b.i] - LF[a.i]); let n = 0;
-          for (const o of list) { const b = out.querySelector(`[data-go="${o.i}"]`); if (b && b.textContent === 'Lançada') continue; if (!(await launch(o))) break; n++; if (b) { b.disabled = true; b.textContent = 'Lançada'; } }
-          all.textContent = n === list.length ? 'Todas lançadas' : n + ' de ' + list.length + ' lançadas';
+          for (const o of list) { const b = out.querySelector(`[data-go="${o.i}"]`); if (b && b.textContent === T('Lançada')) continue; if (!(await launch(o))) break; n++; if (b) { b.disabled = true; b.textContent = T('Lançada'); } }
+          all.textContent = n === list.length ? T('Todas lançadas') : T('{0} de {1} lançadas', n, list.length);
         });
       };
       $('tbp-calc').addEventListener('click', calc); $('tbp-m').addEventListener('change', calc);
@@ -1826,43 +2223,43 @@ ${accLine}${others}
       setTimeout(calc, 400);
     } else if (screen === 'barracks' || screen === 'stable' || screen === 'train') {
       const rc = recommend(), here = rc.out.filter(([u]) => screen === 'train' || U[u][4] === screen);
-      let h = `<table class="vis"><tr><th>Recrutar${screen === 'train' ? '' : ` · <a href="${link('train')}">todas as unidades</a>`}</th></tr><tr><td>`;
-      if (rc.popFree < 5) h += `<span class="warn">População quase cheia.</span> <a href="${link('main')}">Sobe a Fazenda</a>`;
-      else if (!here.length) h += `<span class="mut">Nada a recrutar agora${rc.nb ? ': reserva para ' + esc(B[rc.nb.b][0]) + ' ' + rc.nb.L : ''}${screen === 'stable' && +V.buildings.stable >= 3 && researched('light') === false ? '; cavalaria leve em pesquisa' : ''}.</span>`;
-      else h += `${here.map(([u, n]) => uImg(u) + ' <b>' + fmt(n) + '</b>').join(' &nbsp;')} <button class="btn btn-confirm-yes" id="tbp-rf2" type="button">Recrutar</button>`;
+      let h = `<table class="vis"><tr><th>${T('Recrutar')}${screen === 'train' ? '' : ` · <a href="${link('train')}">${T('todas as unidades')}</a>`}</th></tr><tr><td>`;
+      if (rc.popFree < 5) h += `<span class="warn">${T('População quase cheia.')}</span> <a href="${link('main')}">${T('Sobe a Fazenda')}</a>`;
+      else if (!here.length) h += `<span class="mut">${T('Nada a recrutar agora')}${rc.nb ? T(': reserva para {0} {1}', esc(bName(rc.nb.b)), rc.nb.L) : ''}${screen === 'stable' && +V.buildings.stable >= 3 && researched('light') === false ? T('; cavalaria leve em pesquisa') : ''}.</span>`;
+      else h += `${here.map(([u, n]) => uImg(u) + ' <b>' + fmt(n) + '</b>').join(' &nbsp;')} <button class="btn btn-confirm-yes" id="tbp-rf2" type="button">${T('Recrutar')}</button>`;
       h += '</td></tr></table>';
       // Fila noturna: só aparece quando o armazém enche durante a noite
       let nightN = 0;
       { const nq = nightQueue(), w = nq.w;
         if ((screen === 'barracks' || screen === 'train') && (w.inside || w.tS - Date.now() < 5 * 3600000) && nq.need) {
           nightN = nq.n;
-          h += `<table class="vis"><tr><th>Fila noturna até às ${w.e}h</th></tr><tr><td>${uImg('spear')} <b>${2 * nightN}</b> &nbsp;${uImg('sword')} <b>${nightN}</b>${nightN < nq.need ? ' <span class="warn">não chega: falta população ou recursos</span>' : ''}${nightN ? ' <button class="btn btn-confirm-yes" id="tbp-nf" type="button">Recrutar</button>' : ''}</td></tr></table>`;
+          h += `<table class="vis"><tr><th>${T('Fila noturna até às {0}h', w.e)}</th></tr><tr><td>${uImg('spear')} <b>${2 * nightN}</b> &nbsp;${uImg('sword')} <b>${nightN}</b>${nightN < nq.need ? ` <span class="warn">${T('não chega: falta população ou recursos')}</span>` : ''}${nightN ? ` <button class="btn btn-confirm-yes" id="tbp-nf" type="button">${T('Recrutar')}</button>` : ''}</td></tr></table>`;
         } }
       const cfg = rc.cfg;
-      h += `<details><summary class="mut">Opções do recrutamento</summary>Batedores mín. <input type="number" id="tbp-rs" value="${cfg.spy}" style="width:46px"> Leves alvo <input type="number" id="tbp-rl" value="${cfg.light}" style="width:46px"> Lanças:espadas <select id="tbp-rm">${['2:1', '1:1', '1:0', '0:1'].map(x => `<option ${x === cfg.mix ? 'selected' : ''}>${x}</option>`).join('')}</select></details>`;
+      h += `<details><summary class="mut">${T('Opções do recrutamento')}</summary>${T('Batedores mín.')} <input type="number" id="tbp-rs" value="${cfg.spy}" style="width:46px"> ${T('Leves alvo')} <input type="number" id="tbp-rl" value="${cfg.light}" style="width:46px"> ${T('Lanças:espadas')} <select id="tbp-rm">${['2:1', '1:1', '1:0', '0:1'].map(x => `<option ${x === cfg.mix ? 'selected' : ''}>${x}</option>`).join('')}</select></details>`;
       el.innerHTML = h;
       const f1 = $('tbp-nf'); if (f1) f1.addEventListener('click', () => fillTrain({ spear: 2 * nightN, sword: nightN }));
       const map = {}; here.forEach(([u, n]) => map[u] = n);
       const f2 = $('tbp-rf2'); if (f2) f2.addEventListener('click', () => fillTrain(map));
       const saveRec = () => { const c = { spy: Math.max(0, +$('tbp-rs').value || 0), light: Math.max(0, +$('tbp-rl').value || 0), mix: $('tbp-rm').value }; setG('tbp_rec', c); document.querySelectorAll('.tbp-rec').forEach(x => x.remove()); document.querySelectorAll('#train_form tr').forEach(r => { r.style.boxShadow = ''; }); renderCtx(); restoreDet(); render(); };
       ['tbp-rs', 'tbp-rl', 'tbp-rm'].forEach(i => $(i).addEventListener('change', saveRec));
-      here.forEach(([u, n]) => { const i = document.querySelector('#train_form input[name="' + u + '"]'); if (!i || i.parentNode.querySelector('.tbp-rec')) return; const row = i.closest('tr'); if (row) row.style.boxShadow = 'inset 4px 0 0 #c0392b'; const t = document.createElement('a'); t.className = 'tbp-rec'; t.textContent = ' recomendado: ' + n; t.style.cssText = 'cursor:pointer;color:#c0392b;font-weight:bold;white-space:nowrap'; t.title = 'Pôr ' + n + ' neste campo'; t.addEventListener('click', () => { i.value = String(n); ['input', 'keyup', 'change'].forEach(ev => i.dispatchEvent(new Event(ev, { bubbles: true }))); }); i.after(t); });
+      here.forEach(([u, n]) => { const i = document.querySelector('#train_form input[name="' + u + '"]'); if (!i || i.parentNode.querySelector('.tbp-rec')) return; const row = i.closest('tr'); if (row) row.style.boxShadow = 'inset 4px 0 0 #c0392b'; const t = document.createElement('a'); t.className = 'tbp-rec'; t.textContent = T(' recomendado: {0}', n); t.style.cssText = 'cursor:pointer;color:#c0392b;font-weight:bold;white-space:nowrap'; t.title = T('Pôr {0} neste campo', n); t.addEventListener('click', () => { i.value = String(n); ['input', 'keyup', 'change'].forEach(ev => i.dispatchEvent(new Event(ev, { bubbles: true }))); }); i.after(t); });
     } else if (screen === 'main') {
       const nb = nextBuildCost();
       let h = '';
-      if (!nb) h = '<table class="vis"><tr><th>Plano</th></tr><tr><td class="ok">Sem obras pendentes no plano. Pede o próximo.</td></tr></table>';
+      if (!nb) h = `<table class="vis"><tr><th>${T('Plano')}</th></tr><tr><td class="ok">${T('Sem obras pendentes no plano. Pede o próximo.')}</td></tr></table>`;
       else {
         const e = etaFor(nb.c), rw = get('rewards', null), rr = rw ? rw.r : [0, 0, 0], r = res(), e2 = Math.max(0, ...nb.c.map((x, k) => (x - r[k] - rr[k]) / (prod()[k] || 1e-9)));
-        h = `<table class="vis"><tr><th colspan="2">Próxima obra do plano</th></tr><tr><td class="big">${esc(B[nb.b][0])} ${nb.L}</td><td>${nb.c.map((x, k) => rIco(k) + fmt(x)).join(' ')}</td></tr><tr><td colspan="2">${e <= 0 ? (buildBtn(nb.b) ? '<button class="btn btn-confirm-yes" type="button" id="tbp-bnow">Construir ' + esc(B[nb.b][0]) + ' ' + nb.L + '</button>' : '<span class="ok">Recursos prontos: adiciona à fila (linha marcada a verde).</span>') : e2 <= 0 ? '<span class="ok">Dá já se recolheres recompensas.</span>' : 'Recursos em ' + cd(Date.now() + e * 1000)}</td></tr>`;
+        h = `<table class="vis"><tr><th colspan="2">${T('Próxima obra do plano')}</th></tr><tr><td class="big">${esc(bName(nb.b))} ${nb.L}</td><td>${nb.c.map((x, k) => rIco(k) + fmt(x)).join(' ')}</td></tr><tr><td colspan="2">${e <= 0 ? (buildBtn(nb.b) ? '<button class="btn btn-confirm-yes" type="button" id="tbp-bnow">' + T('Construir {0} {1}', esc(bName(nb.b)), nb.L) + '</button>' : '<span class="ok">' + T('Recursos prontos: adiciona à fila (linha marcada a verde).') + '</span>') : e2 <= 0 ? '<span class="ok">' + T('Dá já se recolheres recompensas.') + '</span>' : T('Recursos em {0}', cd(Date.now() + e * 1000))}</td></tr>`;
         h += '</table>';
         const row = document.getElementById('main_buildrow_' + nb.b);
-        if (row) { row.classList.add('tbp-buildhl'); const bb = buildBtn(nb.b); if (bb) bb.classList.add('tbp-buildbtn'); const lab = document.createElement('span'); lab.className = 'tbp-rec'; lab.textContent = 'próximo do plano'; const cell = (row.cells && row.cells[0]) || row.querySelector('.bmain_list_img, a, b, strong') && row.querySelector('.bmain_list_img, a, b, strong').parentElement || row; if (cell && !cell.querySelector('.tbp-rec')) cell.appendChild(lab); }
+        if (row) { row.classList.add('tbp-buildhl'); const bb = buildBtn(nb.b); if (bb) bb.classList.add('tbp-buildbtn'); const lab = document.createElement('span'); lab.className = 'tbp-rec'; lab.textContent = T('próximo do plano'); const cell = (row.cells && row.cells[0]) || row.querySelector('.bmain_list_img, a, b, strong') && row.querySelector('.bmain_list_img, a, b, strong').parentElement || row; if (cell && !cell.querySelector('.tbp-rec')) cell.appendChild(lab); }
       }
       el.innerHTML = h;
-      const bn = $('tbp-bnow'); if (bn) bn.addEventListener('click', () => { const a = buildBtn(nb.b); if (a) gameClick(a); else toast('O botão de construir do jogo desapareceu: a fila pode estar cheia.', false); });
+      const bn = $('tbp-bnow'); if (bn) bn.addEventListener('click', () => { const a = buildBtn(nb.b); if (a) gameClick(a); else toast(T('O botão de construir do jogo desapareceu: a fila pode estar cheia.'), false); });
         } else if (screen === 'am_farm') {
       const cfg = getG('tbp_farm', { r: 5, wall: 1, loss: 1 });
-      el.innerHTML = `<table class="vis"><tr><th>Filtro do farm · <a href="${link('place')}&mode=scavenge">Busca</a></th></tr><tr><td>Raio <input type="number" id="tbp-fr" min="1" step="0.5" value="${cfg.r}" style="width:46px"> <label><input type="checkbox" id="tbp-fw" ${cfg.wall ? 'checked' : ''}>sem muralha</label> <label><input type="checkbox" id="tbp-fl" ${cfg.loss ? 'checked' : ''}>sem perdas</label> <select id="tbp-fso"><option value="d"${cfg.sort !== 'y' ? ' selected' : ''}>por distância</option><option value="y"${cfg.sort === 'y' ? ' selected' : ''}>por rendimento</option></select>${Object.keys(myVillages()).length > 1 ? ` <label><input type="checkbox" id="tbp-fm" ${cfg.mine ? 'checked' : ''}>só as desta aldeia</label>` : ''}</td></tr><tr><td id="tbp-fs" class="mut"></td></tr></table><table class="vis"><tr><th colspan="2">Bárbaras por atacar <label class="tbp-thchk"><input type="checkbox" id="tbp-fo" ${cfg.hideOw ? 'checked' : ''}> esconder com <img src="${IMG}unit/att.png" alt="ataques a caminho" class="tbp-att"></label></th></tr><tbody id="tbp-fn"><tr><td class="mut">A carregar o mapa...</td></tr></tbody></table>`;
+      el.innerHTML = `<table class="vis"><tr><th>${T('Filtro do farm')} · <a href="${link('place')}&mode=scavenge">${T('Busca')}</a></th></tr><tr><td>${T('Raio')} <input type="number" id="tbp-fr" min="1" step="0.5" value="${cfg.r}" style="width:46px"> <label><input type="checkbox" id="tbp-fw" ${cfg.wall ? 'checked' : ''}>${T('sem muralha')}</label> <label><input type="checkbox" id="tbp-fl" ${cfg.loss ? 'checked' : ''}>${T('sem perdas')}</label> <select id="tbp-fso"><option value="d"${cfg.sort !== 'y' ? ' selected' : ''}>${T('por distância')}</option><option value="y"${cfg.sort === 'y' ? ' selected' : ''}>${T('por rendimento')}</option></select>${Object.keys(myVillages()).length > 1 ? ` <label><input type="checkbox" id="tbp-fm" ${cfg.mine ? 'checked' : ''}>${T('só as desta aldeia')}</label>` : ''}</td></tr><tr><td id="tbp-fs" class="mut"></td></tr></table><table class="vis"><tr><th colspan="2">${T('Bárbaras por atacar')} <label class="tbp-thchk"><input type="checkbox" id="tbp-fo" ${cfg.hideOw ? 'checked' : ''}> ${T('esconder com')} <img src="${IMG}unit/att.png" alt="${T('ataques a caminho')}" class="tbp-att"></label></th></tr><tbody id="tbp-fn"><tr><td class="mut">${T('A carregar o mapa...')}</td></tr></tbody></table>`;
       const faState = { pend: [], res: () => {} };
       // Cada aldeia da lista do Assistente: no computador é uma linha; na versão móvel do jogo são várias
       // (a linha com o id da aldeia e, por baixo, a linha com os botões A/B). Tratamos sempre o grupo inteiro.
@@ -1880,8 +2277,8 @@ ${accLine}${others}
       // Teclas A/B/C: cada tecla premida (incluindo a repetição do teclado ao manter premido) envia um ataque, com intervalo mínimo
       {
         const kc = getG('tbp_farmkeys', { on: 0, a: 'a', b: 'b', c: 'c' });
-        el.insertAdjacentHTML('afterbegin', `<table class="vis"><tr><th>Envio rápido</th></tr><tr><td><span class="tbp-taps">${['a', 'b', 'c'].map(x => `<button class="btn" data-tap="${x}" title="Toca para enviar um ataque com o modelo ${x.toUpperCase()}; mantém premido para ir enviando">Enviar ${x.toUpperCase()}</button>`).join('')}</span> <span id="tbp-kst" class="mut">${kc.on ? 'teclas prontas' : ''}</span></td></tr><tr><td><details><summary>Teclas</summary><label><input type="checkbox" id="tbp-fk" ${kc.on ? 'checked' : ''}> ativas</label> &nbsp;A <input type="text" id="tbp-ka" maxlength="1" value="${esc(kc.a)}" class="tbp-key"> B <input type="text" id="tbp-kb" maxlength="1" value="${esc(kc.b)}" class="tbp-key"> C <input type="text" id="tbp-kc" maxlength="1" value="${esc(kc.c)}" class="tbp-key"><div class="mut">Manter premido envia em sequência pela ordem da lista. Para se houver erro. Não uses com o FA Keypress.</div></details></td></tr></table>`);
-        const saveK = () => { kc.on = $('tbp-fk').checked ? 1 : 0; kc.a = ($('tbp-ka').value || 'a').toLowerCase(); kc.b = ($('tbp-kb').value || 'b').toLowerCase(); kc.c = ($('tbp-kc').value || 'c').toLowerCase(); setG('tbp_farmkeys', kc); $('tbp-kst').textContent = kc.on ? 'teclas prontas' : ''; };
+        el.insertAdjacentHTML('afterbegin', `<table class="vis"><tr><th>${T('Envio rápido')}</th></tr><tr><td><span class="tbp-taps">${['a', 'b', 'c'].map(x => `<button class="btn" data-tap="${x}" title="${T('Toca para enviar um ataque com o modelo {0}; mantém premido para ir enviando', x.toUpperCase())}">${T('Enviar {0}', x.toUpperCase())}</button>`).join('')}</span> <span id="tbp-kst" class="mut">${kc.on ? T('teclas prontas') : ''}</span></td></tr><tr><td><details><summary>${T('Teclas')}</summary><label><input type="checkbox" id="tbp-fk" ${kc.on ? 'checked' : ''}> ${T('ativas')}</label> &nbsp;A <input type="text" id="tbp-ka" maxlength="1" value="${esc(kc.a)}" class="tbp-key"> B <input type="text" id="tbp-kb" maxlength="1" value="${esc(kc.b)}" class="tbp-key"> C <input type="text" id="tbp-kc" maxlength="1" value="${esc(kc.c)}" class="tbp-key"><div class="mut">${T('Manter premido envia em sequência pela ordem da lista. Para se houver erro. Não uses com o FA Keypress.')}</div></details></td></tr></table>`);
+        const saveK = () => { kc.on = $('tbp-fk').checked ? 1 : 0; kc.a = ($('tbp-ka').value || 'a').toLowerCase(); kc.b = ($('tbp-kb').value || 'b').toLowerCase(); kc.c = ($('tbp-kc').value || 'c').toLowerCase(); setG('tbp_farmkeys', kc); $('tbp-kst').textContent = kc.on ? T('teclas prontas') : ''; };
         ['tbp-fk', 'tbp-ka', 'tbp-kb', 'tbp-kc'].forEach(i2 => $(i2).addEventListener('change', saveK));
         // Limite do jogo no Assistente de Saque: 5 envios por segundo. Nunca mais de 5 em qualquer janela de 1 s.
         const FA_PER_SEC = 5, recent = FA.recent, quickNew = new Set();
@@ -1892,7 +2289,7 @@ ${accLine}${others}
           const now = Date.now();
           if (tap) { blocked = false; if (now - gameErr > 3000) gameErr = 0; }
           if (blocked) return;
-          if (gameErr && now - gameErr < 3000) { blocked = true; say('O jogo deu erro (tropas, limite ou alvo). Parei: verifica.', false); return; }
+          if (gameErr && now - gameErr < 3000) { blocked = true; say(T('O jogo deu erro (tropas, limite ou alvo). Parei: verifica.'), false); return; }
           // margem de 20 ms: o relógio do navegador e a rede não são exatos, e o 6.º envio num segundo seria recusado
           while (recent.length && now - recent[0] >= 1020) recent.shift();
           if (recent.length >= FA_PER_SEC || now - FA.last < 1020 / FA_PER_SEC) return;
@@ -1905,11 +2302,11 @@ ${accLine}${others}
           if (!pick) {
             // Lista do assistente acabou: continua pelas "Bárbaras por atacar" (uma vez cada), com o mesmo modelo
             const nb = $('tbp-fn') ? [...$('tbp-fn').querySelectorAll(`button[data-fa="${m}"]`)].find(b => !b.disabled && !quickNew.has(+b.dataset.id) && b.offsetParent !== null) : null;
-            if (nb && tpl[m]) { FA.last = now; recent.push(now); quickNew.add(+nb.dataset.id); faSend(nb, +nb.dataset.id, m); sent++; const st3 = $('tbp-kst'); if (st3) st3.textContent = sent + ' enviados'; return; }
-            blocked = true; say('Sem mais alvos para o modelo ' + m.toUpperCase() + ' (assistente e bárbaras por atacar).', false); return;
+            if (nb && tpl[m]) { FA.last = now; recent.push(now); quickNew.add(+nb.dataset.id); faSend(nb, +nb.dataset.id, m); sent++; const st3 = $('tbp-kst'); if (st3) st3.textContent = T('{0} enviados', sent); return; }
+            blocked = true; say(T('Sem mais alvos para o modelo {0} (assistente e bárbaras por atacar).', m.toUpperCase()), false); return;
           }
           FA.last = now; recent.push(now); pick.g.head.dataset.tbpSent = '1'; if (!gameClick(pick.a)) { blocked = true; return; } sent++;
-          const st2 = $('tbp-kst'); if (st2) st2.textContent = sent + ' enviados';
+          const st2 = $('tbp-kst'); if (st2) st2.textContent = T('{0} enviados', sent);
         };
         FA.key = e => {
           if (!kc.on || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -1946,11 +2343,11 @@ ${accLine}${others}
       const sentNow = new Map(); // id -> [{ t, m }] enviados daqui nesta página
       const faSend = (btn, id, m) => {
         const AM = W.Accountmanager, t = tpl[m];
-        if (!t || !AM || !AM.farm || typeof AM.farm.sendUnits !== 'function') { toast('Modelo ' + m.toUpperCase() + ' não encontrado. Abre o assistente com a lista de aldeias visível.', false); return; }
+        if (!t || !AM || !AM.farm || typeof AM.farm.sendUnits !== 'function') { toast(T('Modelo {0} não encontrado. Abre o assistente com a lista de aldeias visível.', m.toUpperCase()), false); return; }
         const cell = btn.closest('td'), bs = [...cell.querySelectorAll('button')];
         bs.forEach(x => { x.disabled = true; });
         const job = { id, m, done: false }; faState.pend.push(job);
-        try { AM.farm.sendUnits(btn, id, t); } catch (e) { faState.pend = faState.pend.filter(j => j !== job); job.done = true; if (cfg.hideOw) listNew(); else bs.forEach(x => { x.disabled = false; }); toast('O jogo recusou o envio.', false); return; }
+        try { AM.farm.sendUnits(btn, id, t); } catch (e) { faState.pend = faState.pend.filter(j => j !== job); job.done = true; if (cfg.hideOw) listNew(); else bs.forEach(x => { x.disabled = false; }); toast(T('O jogo recusou o envio.'), false); return; }
         if (cfg.hideOw) listNew(); // some logo; volta a aparecer se o jogo der erro
         setTimeout(() => { if (!job.done) { faState.pend = faState.pend.filter(j => j !== job); faMark(job, null); } }, 5000);
       };
@@ -1969,19 +2366,19 @@ ${accLine}${others}
         const ends = c ? (c.out || []).filter(x => x.to === key && x.type === 'ataque' && x.end > now).map(x => x.end) : [];
         const extra = (sentNow.get(b.id) || []).filter(x => !c || x.t > c.t).length + faState.pend.filter(j => j.id === b.id && !j.done).length;
         const n = ends.length + extra, first = ends.length ? Math.min(...ends) : 0;
-        return { n, txt: n ? n + ` <img src="${IMG}unit/att.png" alt="ataques" title="Ataques a caminho" class="tbp-att">` + (first ? ' · chega ' + new Date(first).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '') : '' };
+        return { n, txt: n ? n + ` <img src="${IMG}unit/att.png" alt="${T('ataques')}" title="${T('Ataques a caminho')}" class="tbp-att">` + (first ? ' · ' + T('chega {0}', new Date(first).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', second: '2-digit' })) : '') : '' };
       };
       const listNew = () => {
         if (!barbs) return;
         const inR = barbs.filter(b => !known.has(b.id) && !(cfg.mine && otherOwner([b.x, b.y]))).map(b => ({ ...b, d: dist([b.x, b.y], own) })).filter(b => b.d <= cfg.r).sort((a, b) => a.d - b.d);
         const near = cfg.hideOw ? inR.filter(b => !onWay(b).n) : inR, hid = inR.length - near.length;
-        $('tbp-fn').innerHTML = near.length ? near.slice(0, 15).map(b => { const w = onWay(b); return `<tr><td><b>${b.x}|${b.y}</b><div class="mut">${b.d.toFixed(1)} campos · ${fmt(b.p)} pts</div>${w.n ? `<div class="tbp-onway">${w.txt}</div>` : ''}</td><td class="tbp-fab"><button class="btn" data-fa="a" data-id="${b.id}" title="Enviar com o modelo A">A</button><button class="btn" data-fa="b" data-id="${b.id}" title="Enviar com o modelo B">B</button><a href="${link('place')}&target=${b.id}" title="Abrir na praça de reuniões">Praça</a></td></tr>`; }).join('') + `${(t => t ? `<tr><td colspan="2" class="mut">${t}</td></tr>` : '')([near.length > 15 ? 'Mais ' + (near.length - 15) + ' no raio.' : '', hid ? hid + ' escondida' + (hid > 1 ? 's' : '') + ' com ataques a caminho.' : ''].filter(Boolean).join(' '))}` : `<tr><td colspan="2" class="mut">${hid ? 'Todas as restantes têm ataques a caminho (' + hid + ').' : 'Todas as bárbaras do raio já estão no assistente.'}</td></tr>`;
+        $('tbp-fn').innerHTML = near.length ? near.slice(0, 15).map(b => { const w = onWay(b); return `<tr><td><b>${b.x}|${b.y}</b><div class="mut">${T('{0} campos · {1} pts', b.d.toFixed(1), fmt(b.p))}</div>${w.n ? `<div class="tbp-onway">${w.txt}</div>` : ''}</td><td class="tbp-fab"><button class="btn" data-fa="a" data-id="${b.id}" title="${T('Enviar com o modelo A')}">A</button><button class="btn" data-fa="b" data-id="${b.id}" title="${T('Enviar com o modelo B')}">B</button><a href="${link('place')}&target=${b.id}" title="${T('Abrir na praça de reuniões')}">${T('Praça')}</a></td></tr>`; }).join('') + `${(t => t ? `<tr><td colspan="2" class="mut">${t}</td></tr>` : '')([near.length > 15 ? T('Mais {0} no raio.', near.length - 15) : '', hid ? (hid > 1 ? T('{0} escondidas com ataques a caminho.', hid) : T('{0} escondida com ataques a caminho.', hid)) : ''].filter(Boolean).join(' '))}` : `<tr><td colspan="2" class="mut">${hid ? T('Todas as restantes têm ataques a caminho ({0}).', hid) : T('Todas as bárbaras do raio já estão no assistente.')}</td></tr>`;
         $('tbp-fn').querySelectorAll('[data-fa]').forEach(b2 => b2.addEventListener('click', () => faSend(b2, +b2.dataset.id, b2.dataset.fa)));
       };
       const apply = () => {
         cfg.r = +$('tbp-fr').value || 5; cfg.wall = $('tbp-fw').checked ? 1 : 0; cfg.loss = $('tbp-fl').checked ? 1 : 0; cfg.sort = $('tbp-fso').value; cfg.mine = $('tbp-fm') && $('tbp-fm').checked ? 1 : 0; setG('tbp_farm', cfg);
         const hist = get('fa_hist', {}), cut = Date.now() - 4 * 86400000; Object.keys(hist).forEach(k => { if (!(hist[k].t > cut)) delete hist[k]; });
-        if (!tbl) { $('tbp-fs').textContent = 'Lista do assistente não encontrada.'; return; }
+        if (!tbl) { $('tbp-fs').textContent = T('Lista do assistente não encontrada.'); return; }
         const groups = faGroups(), rows = groups; let shown = 0, full = 0, info = 0, fullAll = 0;
         groups.forEach(g => {
           const r = g.head; known.add(g.id);
@@ -1994,12 +2391,12 @@ ${accLine}${others}
           if (!hide) { shown++; if (isFull) full++; } if (imgs.some(x => /max_loot\/[01][@.]/.test(x))) { info++; if (isFull) fullAll++; } g.d = isNaN(d) ? 999 : d;
           // histórico das cargas: uma marca por relatório novo (cheia ou não), guardado 4 dias
           if (imgs.some(x => /max_loot\/[01][@.]/.test(x))) {
-            const dm = r.textContent.replace(/\s+/g, ' ').match(/(hoje|ontem|amanhã|em [\d.\/]+) às \d\d:\d\d(:\d\d)?/), when = dm ? (parseWhen(dm[0]) || dm[0]) : 0, hv = hist[g.id] || { t: 0, w: 0, b: '' };
+            const dm = r.textContent.replace(/\s+/g, ' ').match(new RegExp(GT.when, 'i')), when = dm ? (parseWhen(dm[0]) || dm[0]) : 0, hv = hist[g.id] || { t: 0, w: 0, b: '' };
             if (when && when !== hv.w) { hv.b = (hv.b + (isFull ? '1' : '0')).slice(-6); hv.w = when; } hv.t = Date.now(); hist[g.id] = hv;
             const bits = hv.b; g.rate = bits.length >= 2 ? bits.split('').filter(c => c === '1').length / bits.length : null;
-            const tag = bits.length >= 3 && /000$/.test(bits) ? 'esgotada' : bits.length >= 3 && /^1+$/.test(bits) ? 'sempre cheia' : '';
+            const tag = bits.length >= 3 && /000$/.test(bits) ? 'esgotada' : bits.length >= 3 && /^1+$/.test(bits) ? 'sempre cheia' : '', tagTxt = tag === 'esgotada' ? T('esgotada') : tag ? T('sempre cheia') : '';
             let lb = r.querySelector('.tbp-yl'); if (!lb && tag) { lb = document.createElement('span'); lb.className = 'tbp-yl'; lb.style.cssText = 'margin-left:4px;font-size:10px;font-weight:bold;white-space:nowrap'; (r.cells[3] || r.cells[0] || r).appendChild(lb); }
-            if (lb) { lb.textContent = tag ? ' ' + tag : ''; lb.style.color = tag === 'esgotada' ? '#8a7a5c' : '#2c6e1c'; }
+            if (lb) { lb.textContent = tag ? ' ' + tagTxt : ''; lb.style.color = tag === 'esgotada' ? '#8a7a5c' : '#2c6e1c'; }
             g.rows.forEach(x => { x.style.opacity = tag === 'esgotada' ? '.55' : ''; });
           }
         });
@@ -2012,8 +2409,8 @@ ${accLine}${others}
         set('fa_ids', [...known]);
         // Tamanho do modelo A pelas cargas do último saque de cada aldeia
         const nA = Math.max(1, +((get('fa_lc', null) || {}).a || 1)), pf = info >= 5 ? Math.round(fullAll / info * 100) : null;
-        const tip = pf == null ? '' : pf >= 80 ? ` ${pf}% voltaram cheias: podes subir o modelo A para ${nA + 1} leves.` : pf < 40 && nA > 1 ? ` Só ${pf}% voltaram cheias: desce o modelo A para ${nA - 1}.` : ` ${pf}% voltaram cheias: o modelo A (${nA} ${nA > 1 ? 'leves' : 'leve'}) está bem.`;
-        $('tbp-fs').textContent = `A mostrar ${shown} de ${rows.length}. ${full} voltaram cheias (marca vermelha).${tip}`;
+        const tip = pf == null ? '' : pf >= 80 ? ' ' + T('{0}% voltaram cheias: podes subir o modelo A para {1} leves.', pf, nA + 1) : pf < 40 && nA > 1 ? ' ' + T('Só {0}% voltaram cheias: desce o modelo A para {1}.', pf, nA - 1) : ' ' + T('{0}% voltaram cheias: o modelo A ({1} {2}) está bem.', pf, nA, nA > 1 ? T('leves') : T('leve'));
+        $('tbp-fs').textContent = T('A mostrar {0} de {1}. {2} voltaram cheias (marca vermelha).', shown, rows.length, full) + tip;
         listNew();
       };
       ['tbp-fr', 'tbp-fw', 'tbp-fl', 'tbp-fso', 'tbp-fm'].forEach(i => { if ($(i)) $(i).addEventListener('change', apply); });
@@ -2022,37 +2419,37 @@ ${accLine}${others}
       setInterval(() => { if (barbs && !document.hidden && !(document.activeElement && box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) listNew(); }, 30000);
       const cache = get('barbs', null);
       if (cache && Date.now() - cache.t < 3600000) { barbs = cache.list; apply(); }
-      else { apply(); pfetch('/map/village.txt').then(r => r.text()).then(t => { const list = []; t.split('\n').forEach(l => { const a = l.split(','); if (a.length > 5 && a[4] === '0') { const x = +a[2], y = +a[3]; if (dist([x, y], own) <= 15) list.push({ id: +a[0], x, y, p: +a[5] }); } }); barbs = list; set('barbs', { t: Date.now(), list }); listNew(); }).catch(() => { $('tbp-fn').innerHTML = '<tr><td class="mut">Não consegui ler o mapa.</td></tr>'; }); }
+      else { apply(); pfetch('/map/village.txt').then(r => r.text()).then(t => { const list = []; t.split('\n').forEach(l => { const a = l.split(','); if (a.length > 5 && a[4] === '0') { const x = +a[2], y = +a[3]; if (dist([x, y], own) <= 15) list.push({ id: +a[0], x, y, p: +a[5] }); } }); barbs = list; set('barbs', { t: Date.now(), list }); listNew(); }).catch(() => { $('tbp-fn').innerHTML = '<tr><td class="mut">' + T('Não consegui ler o mapa.') + '</td></tr>'; }); }
     } else if (screen === 'market' && mode === 'own_offer') {
       { const of = parseOffers(document); if (of) set('d_offers', of); }
       setG('tbp_mkoffer', null); // limpa pedidos automáticos de versões anteriores: só o botão cria ofertas
       const mk = marketAdvice();
       if (mk) {
-        el.innerHTML = `<table class="vis"><tr><th>Oferta sugerida</th></tr><tr><td>${rIco(mk.from)} ${fmt(mk.n)} por ${rIco(mk.to)} ${fmt(mk.n)} <span class="mut">${esc(B[mk.nb.b][0])} ${mk.nb.L} ${hm(mk.saves)} mais cedo</span> <button class="btn btn-confirm-yes" type="button" id="tbp-mko">Criar oferta</button></td></tr></table>`;
+        el.innerHTML = `<table class="vis"><tr><th>${T('Oferta sugerida')}</th></tr><tr><td>${T('{0} {1} por {2} {3}', rIco(mk.from), fmt(mk.n), rIco(mk.to), fmt(mk.n))} <span class="mut">${T('{0} {1} {2} mais cedo', esc(bName(mk.nb.b)), mk.nb.L, hm(mk.saves))}</span> <button class="btn btn-confirm-yes" type="button" id="tbp-mko">${T('Criar oferta')}</button></td></tr></table>`;
         $('tbp-mko').addEventListener('click', () => marketOffer(mk));
       }
     } else if (screen === 'market' && (mode === 'send' || !mode)) {
       // Envio planeado no separador Conta a partir desta aldeia: preenche quantidades e destino (tu carregas em OK)
       const tr = (getG('acc_tr', []) || []).filter(t => +t.from === +vid);
       if (tr.length) {
-        el.innerHTML = `<table class="vis"><tr><th colspan="2">Envios planeados</th></tr>${tr.map((t, i) => `<tr><td><b>${esc(t.toN)}</b> ${t.tx}|${t.ty}<div>${t.a.map((n, k) => n ? rIco(k) + fmt(n) : '').join(' ')}</div></td><td style="text-align:right"><button class="btn" type="button" data-mt="${i}">Enviar</button></td></tr>`).join('')}</table>`;
+        el.innerHTML = `<table class="vis"><tr><th colspan="2">${T('Envios planeados')}</th></tr>${tr.map((t, i) => `<tr><td><b>${esc(t.toN)}</b> ${t.tx}|${t.ty}<div>${t.a.map((n, k) => n ? rIco(k) + fmt(n) : '').join(' ')}</div></td><td style="text-align:right"><button class="btn" type="button" data-mt="${i}">${T('Enviar')}</button></td></tr>`).join('')}</table>`;
         el.querySelectorAll('[data-mt]').forEach(b => b.addEventListener('click', () => {
           const t = tr[+b.dataset.mt], set1 = (sel, v) => { const e = document.querySelector(sel); if (e) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return true; } return false; };
           const okR = ['wood', 'stone', 'iron'].map((k, j) => set1(`#content_value input[name="${k}"]`, t.a[j] || '')).some(Boolean);
           const okT = (set1('#content_value input[name="x"]', t.tx) && set1('#content_value input[name="y"]', t.ty)) || set1('#content_value input[name="input"]', t.tx + '|' + t.ty);
           if (okR && okT) { const f = (document.querySelector('#content_value input[name="wood"]') || {}).form, sb = f && f.querySelector('input[type="submit"], button[type="submit"]'); if (sb) { gameClick(sb); return; } }
-          toast(okR && okT ? 'Preenchido. Carrega em OK.' : okR ? 'Quantidades preenchidas; escreve o destino ' + t.tx + '|' + t.ty + '.' : 'Não encontrei o formulário de envio. Abre o separador Enviar do mercado.', okR);
+          toast(okR && okT ? T('Preenchido. Carrega em OK.') : okR ? T('Quantidades preenchidas; escreve o destino {0}.', t.tx + '|' + t.ty) : T('Não encontrei o formulário de envio. Abre o separador Enviar do mercado.'), okR);
         }));
       }
     } else if (screen === 'place' && !/try=confirm/.test(location.search) && (!mode || mode === 'command')) {
       // Operação marcada no separador Conta: esta aldeia faz parte? mostra a hora de saída e preenche o alvo
       const op = (getG('tbp_ops', []) || [])[0], mine = op && accData() ? opPlan(op).find(x => +x.v.id === +vid) : null;
       if (mine) {
-        el.innerHTML = `<table class="vis"><tr><th>Operação ${op.x}|${op.y}</th></tr><tr><td>Sai às <b>${fullClock(mine.leave).slice(0, 8)}</b> ${mine.leave > Date.now() ? cd(mine.leave, 'faltam ') : '<span class="warn">já passou</span>'} <button class="btn btn-confirm-yes" type="button" id="tbp-opf">${/^(ataque|rapido)$/.test(op.kind) ? 'Alvo e todas as tropas' : 'Preencher alvo'}</button></td></tr></table>`;
-        $('tbp-opf').addEventListener('click', () => { const x = document.querySelector('#inputx, #content_value input[name="x"]'), y = document.querySelector('#inputy, #content_value input[name="y"]'); if (x && y) { x.value = op.x; y.value = op.y; const all = /^(ataque|rapido)$/.test(op.kind) ? document.querySelector('#selectAllUnits, a[id*="selectAll"]') : null; if (all) gameClick(all); toast(all ? 'Alvo e tropas prontos. Carrega em Atacar à hora.' : 'Alvo preenchido. Escolhe as tropas e envia à hora.'); } else toast('Não encontrei os campos do alvo.', false); });
+        el.innerHTML = `<table class="vis"><tr><th>${T('Operação {0}', op.x + '|' + op.y)}</th></tr><tr><td>${T('Sai às')} <b>${fullClock(mine.leave).slice(0, 8)}</b> ${mine.leave > Date.now() ? cd(mine.leave, T('faltam ')) : '<span class="warn">' + T('já passou') + '</span>'} <button class="btn btn-confirm-yes" type="button" id="tbp-opf">${/^(ataque|rapido)$/.test(op.kind) ? T('Alvo e todas as tropas') : T('Preencher alvo')}</button></td></tr></table>`;
+        $('tbp-opf').addEventListener('click', () => { const x = document.querySelector('#inputx, #content_value input[name="x"]'), y = document.querySelector('#inputy, #content_value input[name="y"]'); if (x && y) { x.value = op.x; y.value = op.y; const all = /^(ataque|rapido)$/.test(op.kind) ? document.querySelector('#selectAllUnits, a[id*="selectAll"]') : null; if (all) gameClick(all); toast(all ? T('Alvo e tropas prontos. Carrega em Atacar à hora.') : T('Alvo preenchido. Escolhe as tropas e envia à hora.')); } else toast(T('Não encontrei os campos do alvo.'), false); });
       }
     } else if (screen === 'place' && /try=confirm/.test(location.search)) {
-      const row = [...document.querySelectorAll('#content_value tr')].find(r => /Dura[çc][ãa]o/i.test(r.textContent));
+      const row = [...document.querySelectorAll('#content_value tr')].find(r => GT.duration.test(r.textContent));
       const d = row && parseHMS(row.textContent), stc = getG('tbp_send', null);
       if (d && stc) { stc.dur = d; setG('tbp_send', stc); }
       const btn = document.querySelector('#troop_confirm_submit, #troop_confirm_go, #command-data-form input[type=submit], #command-data-form button[type=submit]');
@@ -2060,6 +2457,45 @@ ${accLine}${others}
     }
   }
 
+  Object.assign(EN, {
+    "Snipe por cancelamento": "Snipe by cancelling",
+    "Hora de regresso: 1 s antes do ataque. Indica a saída do teu comando.": "Return time: 1 s before the attack. Enter the departure time of your command.",
+    "Plano de {0} criado: {1} passos.": "{0} plan created: {1} steps.",
+    "Indica o alvo (x|y) e a hora de chegada (hh:mm:ss).": "Enter the target (x|y) and the arrival time (hh:mm:ss).",
+    "Copiado ({0} mil caracteres). Cola na conversa.": "Copied ({0} thousand characters). Paste it in the chat.",
+    "Seleciona o texto e copia.": "Select the text and copy it.",
+    "A ler o mapa...": "Reading the map...",
+    "Não consegui ler o mapa.": "Could not read the map.",
+    "falta \"steps\"": "missing \"steps\"",
+    "passo {0} inválido": "step {0} is invalid",
+    "Plano guardado: {0} passos.": "Plan saved: {0} steps.",
+    "JSON inválido: {0}": "Invalid JSON: {0}",
+    "Plano {0}: {1} passos.": "{0} plan: {1} steps.",
+    "Hora de chegada inválida. Usa hh:mm:ss.mmm": "Invalid arrival time. Use hh:mm:ss.mmm",
+    "Falta a origem ou o destino (formato 123|456).": "Missing origin or target (format 123|456).",
+    "{0} para {1} ({2})": "{0} to {1} ({2})",
+    "Batedor": "Scout",
+    "Cav. leve ou paladino": "Light cav. or paladin",
+    "Cav. pesada": "Heavy cav.",
+    "Lança, machado ou arqueiro": "Spear, axe or archer",
+    "Espadachim": "Swordsman",
+    "Aríete ou catapulta": "Ram or catapult",
+    "Nobre": "Nobleman",
+    "Contagem iniciada.": "Countdown started.",
+    "Hora inválida. Usa hh:mm:ss.mmm": "Invalid time. Use hh:mm:ss.mmm",
+    "Envia entre <b>{0}</b> e <b>{1}</b> para um alvo cuja viagem dure mais do que metade do tempo até ao regresso. Depois indica a hora de saída real.": "Send between <b>{0}</b> and <b>{1}</b> to a target whose travel takes more than half the time until the return. Then enter the real departure time.",
+    "Hora de saída inválida. Usa hh:mm:ss.mmm": "Invalid departure time. Use hh:mm:ss.mmm",
+    "Saída cedo demais: só podes cancelar até {0} minutos depois de enviar. Envia depois das {1}.": "Departure too early: you can only cancel up to {0} minutes after sending. Send after {1}.",
+    "A hora de cancelar já passou.": "The cancel time has already passed.",
+    "Cancela às <b>{0}</b>. As tropas voltam às {1}. Tens {2} de folga até fechar a janela de cancelamento.": "Cancel at <b>{0}</b>. The troops return at {1}. You have {2} to spare before the cancel window closes.",
+    "Falta a hora de regresso ou a de saída.": "Missing the return time or the departure time.",
+    "Cancelar comando (snipe)": "Cancel command (snipe)",
+    "Lealdade nessa altura: <b>{0}</b>. Nobres precisos: <b>{1}</b> com sorte, <b>{2}</b> em média, <b>{3}</b> no pior caso.": "Loyalty by then: <b>{0}</b>. Noblemen needed: <b>{1}</b> if lucky, <b>{2}</b> on average, <b>{3}</b> in the worst case.",
+    "Ecrãs": "Pages",
+    "Conta": "Account",
+    "{0}: toca outra vez para ver os ecrãs do jogo": "{0}: tap again to see the game screens",
+    "Este separador falhou: {0}. Carrega em Atualizar; se continuar, manda-me esta mensagem.": "This tab failed: {0}. Press Refresh; if it keeps happening, send me this message."
+  });
   // ---------- Montagem ----------
   function bind() {
     const on = (id, ev, fn) => { const e = $(id); if (e) e.addEventListener(ev, fn); };
@@ -2067,17 +2503,17 @@ ${accLine}${others}
     // Busca da noite: abre a calculadora já em "duração alvo" até à hora de acordar
     box.querySelectorAll('#tbp-body [data-scavh]').forEach(a => a.addEventListener('click', () => { const c = Object.assign({ mode: 'max', h: 8, use: { spear: 1, sword: 1, axe: 1, archer: 1, light: 0, marcher: 0, heavy: 1, knight: 1 } }, getG('tbp_scav_cfg', {})); c.mode = 'alvo'; c.h = +a.dataset.scavh; c.use = Object.assign({}, c.use, { light: 1 }); setG('tbp_scav_cfg', c); }));
     // Snipe a partir de um ataque: hora de regresso 1 s antes da chegada, e abre o separador Envio
-    box.querySelectorAll('#tbp-body [data-snipe]').forEach(a => a.addEventListener('click', () => { const t = new Date(+a.dataset.snipe - 1000); const sv = getG('tbp_sendcfg', {}); sv.cr = t.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.000'; setG('tbp_sendcfg', sv); openDet.add('Snipe por cancelamento'); view = tab = 'envio'; setG('tbp_tab', tab); render(); toast('Hora de regresso: 1 s antes do ataque. Indica a saída do teu comando.'); }));
+    box.querySelectorAll('#tbp-body [data-snipe]').forEach(a => a.addEventListener('click', () => { const t = new Date(+a.dataset.snipe - 1000); const sv = getG('tbp_sendcfg', {}); sv.cr = t.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.000'; setG('tbp_sendcfg', sv); openDet.add(T('Snipe por cancelamento')); view = tab = 'envio'; setG('tbp_tab', tab); render(); toast(T('Hora de regresso: 1 s antes do ataque. Indica a saída do teu comando.')); }));
     // Conta: função de cada aldeia, plano-modelo e operação
     box.querySelectorAll('#tbp-body [data-role]').forEach(s => s.addEventListener('change', () => { const r = getG('tbp_roles', {}); r[s.dataset.role] = s.value; setG('tbp_roles', r); render(); }));
     box.querySelectorAll('#tbp-body [data-tpl]').forEach(b => b.addEventListener('click', () => {
       const id = +b.dataset.tpl, p = roleTemplate(roleOf(id), accList().find(x => +x.id === id)); if (!p) return;
       const old = getOf(id, 'plan', { steps: [] }); if ((old.steps || []).length && !confirmTwice(b)) return;
       p.sleep = old.sleep || plan.sleep; setOf(id, 'plan', p); if (+id === +vid) { plan = p; }
-      toast('Plano de ' + ROLES[roleOf(id)].toLowerCase() + ' criado: ' + p.steps.length + ' passos.'); render();
+      toast(T('Plano de {0} criado: {1} passos.', ROLES[roleOf(id)].toLowerCase(), p.steps.length)); render();
     }));
     on('tbp-og', 'click', () => {
-      const c = coordsIn($('tbp-ox').value)[0], t = parseHMS($('tbp-ot').value); if (!c || t == null) { toast('Indica o alvo (x|y) e a hora de chegada (hh:mm:ss).', false); return; }
+      const c = coordsIn($('tbp-ox').value)[0], t = parseHMS($('tbp-ot').value); if (!c || t == null) { toast(T('Indica o alvo (x|y) e a hora de chegada (hh:mm:ss).'), false); return; }
       const d = new Date(); d.setHours(0, 0, 0, 0); let arr = d.getTime() + t * 1000; if (arr < Date.now()) arr += 86400000;
       setG('tbp_ops', [{ x: c[0], y: c[1], arr, kind: $('tbp-ok').value }]); render();
     });
@@ -2097,55 +2533,56 @@ ${accLine}${others}
       const html = c.outerHTML.replace(/\s+/g, ' ').replace(/> </g, '><').replace(/[?&](h|hash|csrf|token)=[0-9a-f]+/gi, '');
       let ver = ''; try { ver = GM_info.script.version; } catch (e) {}
       const txt = `Atalaia ${ver} · ${screen}${mode ? '&' + mode : ''} · ${gd.device || ''}\n` + html.slice(0, 30000);
-      try { await navigator.clipboard.writeText(txt); toast('Copiado (' + Math.round(txt.length / 1000) + ' mil caracteres). Cola na conversa.'); }
-      catch (e) { const ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'width:100%;height:160px'; { const d0 = $('tbp-diag'); if (d0) d0.after(ta); else ($('tbp-body') || document.body).appendChild(ta); } ta.select(); toast('Seleciona o texto e copia.', false); }
+      try { await navigator.clipboard.writeText(txt); toast(T('Copiado ({0} mil caracteres). Cola na conversa.', Math.round(txt.length / 1000))); }
+      catch (e) { const ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'width:100%;height:160px'; { const d0 = $('tbp-diag'); if (d0) d0.after(ta); else ($('tbp-body') || document.body).appendChild(ta); } ta.select(); toast(T('Seleciona o texto e copia.'), false); }
     });
     on('tbp-auto', 'change', e => setG('tbp_auto', e.target.checked));
     on('tbp-every', 'change', e => setG('tbp_every', +e.target.value));
-    on('tbp-mgo', 'click', async () => { const R = Math.min(30, Math.max(5, +$('tbp-mr').value || 15)); $('tbp-mgo').disabled = true; toast('A ler o mapa...'); try { await analyseMap(R); } catch (e) { toast('Não consegui ler o mapa.', false); } render(); });
-    on('tbp-save', 'click', () => { try { const p = JSON.parse($('tbp-json').value); if (!Array.isArray(p.steps)) throw new Error('falta "steps"');
+    on('tbp-lang', 'change', e => { setG('tbp_lang', e.target.value); location.reload(); });
+    on('tbp-mgo', 'click', async () => { const R = Math.min(30, Math.max(5, +$('tbp-mr').value || 15)); $('tbp-mgo').disabled = true; toast(T('A ler o mapa...')); try { await analyseMap(R); } catch (e) { toast(T('Não consegui ler o mapa.'), false); } render(); });
+    on('tbp-save', 'click', () => { try { const p = JSON.parse($('tbp-json').value); if (!Array.isArray(p.steps)) throw new Error(T('falta "steps"'));
       const bad = p.steps.findIndex(x => !x || (x.t === 'build' ? !(B[x.b] && +x.lvl > 0) : x.t === 'unit' ? !(U[x.u] && +x.n > 0) : x.t !== 'note'));
-      if (bad >= 0) throw new Error('passo ' + (bad + 1) + ' inválido'); plan = p; manual = {}; set('plan', plan); set('manual', manual); toast('Plano guardado: ' + plan.steps.length + ' passos.'); render(); } catch (e) { toast('JSON inválido: ' + e.message, false); } });
+      if (bad >= 0) throw new Error(T('passo {0} inválido', bad + 1)); plan = p; manual = {}; set('plan', plan); set('manual', manual); toast(T('Plano guardado: {0} passos.', plan.steps.length)); render(); } catch (e) { toast(T('JSON inválido: {0}', e.message), false); } });
     on('tbp-pk', 'change', e => { profUI.k = e.target.value; profUI.t = null; profUI.f = null; render(); });
     on('tbp-pt', 'change', e => { profUI.t = +e.target.value; render(); });
     on('tbp-pc', 'change', e => { profUI.c = +e.target.value; render(); });
     on('tbp-pf', 'change', e => { profUI.f = e.target.checked; render(); });
     on('tbp-puse', 'click', e => { if ((plan.steps || []).length && !confirmTwice(e.target)) return;
       const g = genPlan(profUI.k, profOpts()); if (!g) return; plan = { sleep: plan.sleep, profile: g.profile, steps: g.steps }; manual = {}; set('plan', plan); set('manual', manual);
-      toast('Plano ' + PROF[g.profile].n + ': ' + g.steps.length + ' passos.'); render(); });
+      toast(T('Plano {0}: {1} passos.', PROF[g.profile].n, g.steps.length)); render(); });
     on('tbp-reset', 'click', () => { manual = {}; set('manual', manual); render(); });
     on('tbp-done', 'click', () => { const n = nextStep(); if (n) { manual[n.i] = true; set('manual', manual); render(); } });
     box.querySelectorAll('#tbp-body tr[data-i]').forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('a, button')) return; const i = +tr.dataset.i, s = (plan.steps || [])[i]; if (s && (s.t === 'note' || (s.t === 'unit' && unitTot(s.u) == null))) { manual[i] = !manual[i]; set('manual', manual); render(); } }));
     on('tbp-sgo', 'click', () => {
       const from = coordsIn($('tbp-sf').value)[0], to = coordsIn($('tbp-st').value)[0], u = $('tbp-su').value, tm = $('tbp-sh').value.trim().replace(',', '.'), okT = /^\d{1,2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(tm), arr = okT ? new Date($('tbp-sd').value + 'T' + tm.replace(/^(\d):/, '0$1:')).getTime() : NaN;
       setG('tbp_sendcfg', { from: $('tbp-sf').value, to: $('tbp-st').value, unit: u, lat: +$('tbp-sl').value || 0, time: $('tbp-sh').value });
-      if (!okT || isNaN(arr)) { toast('Hora de chegada inválida. Usa hh:mm:ss.mmm', false); return; }
-      if (!from || !to) { toast('Falta a origem ou o destino (formato 123|456).', false); return; }
-      sendC = { arr, dur: Math.round(dist(from, to) * SPD[u][1] * 60), lat: +$('tbp-sl').value || 0, label: $('tbp-sf').value + ' para ' + $('tbp-st').value + ' (' + SPD[u][0] + ')' };
-      setG('tbp_send', sendC); beep(660); toast('Contagem iniciada.');
+      if (!okT || isNaN(arr)) { toast(T('Hora de chegada inválida. Usa hh:mm:ss.mmm'), false); return; }
+      if (!from || !to) { toast(T('Falta a origem ou o destino (formato 123|456).'), false); return; }
+      sendC = { arr, dur: Math.round(dist(from, to) * SPD[u][1] * 60), lat: +$('tbp-sl').value || 0, label: T('{0} para {1} ({2})', $('tbp-sf').value, $('tbp-st').value, (LANG === 'pt' || EN[SPD[u][0]] != null) ? T(SPD[u][0]) : uName(u)) };
+      setG('tbp_send', sendC); beep(660); toast(T('Contagem iniciada.'));
     });
     const tday = t => { t = String(t).trim().replace(',', '.'); if (!/^\d{1,2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(t)) return NaN; const d = new Date(); const [h, mi, se] = t.split(':'); d.setHours(+h, +mi, Math.floor(+se || 0), Math.round(((+se || 0) % 1) * 1000)); return d.getTime(); };
     const snipe = () => {
       const cr = $('tbp-cr'), c0 = $('tbp-c0'), out = $('tbp-cout'); if (!cr) return null;
       const sv2 = getG('tbp_sendcfg', {}); sv2.cr = cr.value; sv2.c0 = c0.value; setG('tbp_sendcfg', sv2);
       if (!cr.value) return null;
-      let Rt = tday(cr.value); if (isNaN(Rt)) { out.innerHTML = '<span class="warn">Hora inválida. Usa hh:mm:ss.mmm</span>'; return null; } if (Rt < Date.now()) Rt += 86400000;
+      let Rt = tday(cr.value); if (isNaN(Rt)) { out.innerHTML = '<span class="warn">' + T('Hora inválida. Usa hh:mm:ss.mmm') + '</span>'; return null; } if (Rt < Date.now()) Rt += 86400000;
       const win = WORLD.cancelSec * 1000;
-      if (!c0.value) { out.innerHTML = `Envia entre <b>${fullClock(Rt - 2 * win)}</b> e <b>${fullClock(Rt)}</b> para um alvo cuja viagem dure mais do que metade do tempo até ao regresso. Depois indica a hora de saída real.`; return null; }
-      let T0 = tday(c0.value); if (isNaN(T0)) { out.innerHTML = '<span class="warn">Hora de saída inválida. Usa hh:mm:ss.mmm</span>'; return null; } if (T0 > Rt) T0 -= 86400000;
+      if (!c0.value) { out.innerHTML = T('Envia entre <b>{0}</b> e <b>{1}</b> para um alvo cuja viagem dure mais do que metade do tempo até ao regresso. Depois indica a hora de saída real.', fullClock(Rt - 2 * win), fullClock(Rt)); return null; }
+      let T0 = tday(c0.value); if (isNaN(T0)) { out.innerHTML = '<span class="warn">' + T('Hora de saída inválida. Usa hh:mm:ss.mmm') + '</span>'; return null; } if (T0 > Rt) T0 -= 86400000;
       const Tc = (Rt + T0) / 2;
-      if (Tc - T0 > win) { out.innerHTML = `<span class="warn">Saída cedo demais: só podes cancelar até ${Math.round(WORLD.cancelSec / 60)} minutos depois de enviar. Envia depois das ${fullClock(Rt - 2 * win)}.</span>`; return null; }
-      if (Tc < srvNow()) { out.innerHTML = '<span class="warn">A hora de cancelar já passou.</span>'; return null; }
-      out.innerHTML = `Cancela às <b>${fullClock(Tc)}</b>. As tropas voltam às ${fullClock(Rt)}. Tens ${hm((T0 + win - Tc) / 1000)} de folga até fechar a janela de cancelamento.`;
+      if (Tc - T0 > win) { out.innerHTML = '<span class="warn">' + T('Saída cedo demais: só podes cancelar até {0} minutos depois de enviar. Envia depois das {1}.', Math.round(WORLD.cancelSec / 60), fullClock(Rt - 2 * win)) + '</span>'; return null; }
+      if (Tc < srvNow()) { out.innerHTML = '<span class="warn">' + T('A hora de cancelar já passou.') + '</span>'; return null; }
+      out.innerHTML = T('Cancela às <b>{0}</b>. As tropas voltam às {1}. Tens {2} de folga até fechar a janela de cancelamento.', fullClock(Tc), fullClock(Rt), hm((T0 + win - Tc) / 1000));
       return Tc;
     };
     ['tbp-cr', 'tbp-c0'].forEach(i => on(i, 'change', snipe)); snipe();
-    on('tbp-cgo', 'click', () => { const Tc = snipe(); if (!Tc) { toast('Falta a hora de regresso ou a de saída.', false); return; } sendC = { arr: Tc, dur: 0, lat: 0, kind: 'cancel', label: 'Cancelar comando (snipe)' }; setG('tbp_send', sendC); beep(660); render(); });
+    on('tbp-cgo', 'click', () => { const Tc = snipe(); if (!Tc) { toast(T('Falta a hora de regresso ou a de saída.'), false); return; } sendC = { arr: Tc, dur: 0, lat: 0, kind: 'cancel', label: T('Cancelar comando (snipe)') }; setG('tbp_send', sendC); beep(660); render(); });
     const loyal = () => {
       const l = $('tbp-ll'), hh = $('tbp-lh'), out = $('tbp-lout'); if (!l) return;
       const sv2 = getG('tbp_sendcfg', {}); sv2.ll = l.value; sv2.lh = hh.value; setG('tbp_sendcfg', sv2);
       const L = Math.min(100, (+l.value || 0) + 1.5 * (+hh.value || 0));
-      out.innerHTML = `Lealdade nessa altura: <b>${Math.floor(L)}</b>. Nobres precisos: <b>${Math.ceil(L / 35)}</b> com sorte, <b>${Math.ceil(L / 27.5)}</b> em média, <b>${Math.ceil(L / 20)}</b> no pior caso.`;
+      out.innerHTML = T('Lealdade nessa altura: <b>{0}</b>. Nobres precisos: <b>{1}</b> com sorte, <b>{2}</b> em média, <b>{3}</b> no pior caso.', Math.floor(L), Math.ceil(L / 35), Math.ceil(L / 27.5), Math.ceil(L / 20));
     };
     ['tbp-ll', 'tbp-lh'].forEach(i => on(i, 'input', loyal)); loyal();
     on('tbp-sx', 'click', () => { sendC = null; setG('tbp_send', null); $('tbp-cdh').textContent = ''; render(); });
@@ -2159,20 +2596,34 @@ ${accLine}${others}
     if (view === 'aqui' && !hasCtx) view = tab;
     const multi = +(gd.player.villages || 1) >= 2 || !!accData();
     if (tab === 'conta' && !multi) tab = 'agora';
-    const tabs = [['aqui', hasCtx ? ctxName() : 'Ecrãs']].concat(multi ? [TABS[0], ['conta', 'Conta']].concat(TABS.slice(1)) : TABS);
-    $('tbp-tabs').innerHTML = tabs.map(([k, n]) => `<button type="button" class="tbp-nb${k === view ? ' selected' : ''}${k === 'aqui' ? ' tbp-here' : ''}" data-tab="${k}" role="tab" aria-selected="${k === view}" title="${k === 'aqui' ? esc(n) + ': toca outra vez para ver os ecrãs do jogo' : esc(n)}"${k === 'aqui' ? ' aria-haspopup="menu"' : ''}>${k === 'aqui' && !hasCtx ? navIco('ecras') : navIco(k)}<span>${esc(n)}${k === 'aqui' ? CARET : ''}</span>${k === 'agora' && urg ? `<i class="tbp-cnt">${urg}</i>` : ''}</button>`).join('');
+    const tabs = [['aqui', hasCtx ? ctxName() : T('Ecrãs')]].concat(multi ? [TABS[0], ['conta', T('Conta')]].concat(TABS.slice(1)) : TABS);
+    $('tbp-tabs').innerHTML = tabs.map(([k, n]) => `<button type="button" class="tbp-nb${k === view ? ' selected' : ''}${k === 'aqui' ? ' tbp-here' : ''}" data-tab="${k}" role="tab" aria-selected="${k === view}" title="${k === 'aqui' ? esc(T('{0}: toca outra vez para ver os ecrãs do jogo', n)) : esc(n)}"${k === 'aqui' ? ' aria-haspopup="menu"' : ''}>${k === 'aqui' && !hasCtx ? navIco('ecras') : navIco(k)}<span>${esc(n)}${k === 'aqui' ? CARET : ''}</span>${k === 'agora' && urg ? `<i class="tbp-cnt">${urg}</i>` : ''}</button>`).join('');
     $('tbp-tabs').querySelectorAll('button').forEach(td => td.addEventListener('click', e => { if (td.dataset.tab === 'aqui' && (!hasCtx || view === 'aqui')) { e.stopPropagation(); goMenu(); return; } goMenu(false); const kb = document.activeElement === td; view = td.dataset.tab; if (view !== 'aqui') { tab = view; setG('tbp_tab', tab); } render(); const wc = box.querySelector('.widget_content'); if (wc) wc.scrollTop = 0; if (kb) { const n = box.querySelector(`[data-tab="${view}"]`); if (n) n.focus(); } }));
     $('tbp-ctx').style.display = view === 'aqui' ? '' : 'none';
     $('tbp-body').style.display = view === 'aqui' ? 'none' : '';
     const send = sendC && sendC.arr - sendC.dur * 1000 - (sendC.lat || 0) - srvNow() > -30000 ? `<table class="vis" style="margin-bottom:6px"><tr><th id="tbp-cdlab"></th></tr><tr><td class="big" id="tbp-cdbig"></td></tr><tr><td class="mut" id="tbp-cdsub"></td></tr></table>` : '';
     const body = { agora: renderAgora, evol: renderEvol, tropas: renderTropas, mapa: renderMapa, plano: renderPlano, envio: renderEnvio, conta: renderConta }[tab] || renderAgora;
-    let html; try { html = body(); } catch (e) { console.error('[Atalaia]', e); html = '<p class="warn">Este separador falhou: ' + esc(e.message) + '. Carrega em Atualizar; se continuar, manda-me esta mensagem.</p>'; }
+    let html; try { html = body(); } catch (e) { console.error('[Atalaia]', e); html = '<p class="warn">' + T('Este separador falhou: {0}. Carrega em Atualizar; se continuar, manda-me esta mensagem.', esc(e.message)) + '</p>'; }
     $('tbp-body').innerHTML = send + html;
     restoreDet();
     $('tbp-badge').innerHTML = urg ? `<span class="tbp-cnt">${urg}</span>` : '';
     bind();
   }
 
+  Object.assign(EN, {
+    " · duração {0}": " · duration {0}",
+    "Cancela em {0}": "Cancel in {0}",
+    "Envia em {0}": "Send in {0}",
+    "Passou há {0}": "Passed {0} ago",
+    "Cancela às {0}": "Cancel at {0}",
+    "Clica às {0} · chega às {1}": "Click at {0} · arrives at {1}",
+    "agora": "now",
+    "Ataque a chegar": "Incoming attack",
+    "{0} ataque(s) a caminho de {1}.": "{0} attack(s) heading to {1}.",
+    "Provável: {0} (ou mais lento)": "Likely: {0} (or slower)",
+    "Mais lento que um nobre?": "Slower than a nobleman?",
+    "Estimativa pela distância e pelo tempo restante quando o ataque foi visto pela primeira vez.": "Estimate from the distance and the time left when the attack was first seen."
+  });
   // ---------- Hora de envio: contagem ----------
   let sendC = getG('tbp_send', null), actx = null, lastBeep = 0;
   function beep(f) { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.value = 0.15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.12); } catch (e) {} }
@@ -2183,21 +2634,21 @@ ${accLine}${others}
     const send = sendC.arr - sendC.dur * 1000 - (sendC.lat || 0), left = send - srvNow();
     if (!isFinite(left) || left < -30000) { sendC = null; setG('tbp_send', null); $('tbp-cdh').textContent = ''; render(); return; }
     if (!$('tbp-cdbig')) { if (Date.now() - (sendC._r || 0) > 2000) { sendC._r = Date.now(); render(); } if (!$('tbp-cdbig')) return; }
-    $('tbp-cdlab').textContent = sendC.label + (sendC.dur ? ' · duração ' + hm(sendC.dur) : '');
-    $('tbp-cdbig').textContent = left >= 0 ? (sendC.kind === 'cancel' ? 'Cancela em ' : 'Envia em ') + hms(left, true) : 'Passou há ' + hms(-left, true);
+    $('tbp-cdlab').textContent = sendC.label + (sendC.dur ? T(' · duração {0}', hm(sendC.dur)) : '');
+    $('tbp-cdbig').textContent = left >= 0 ? (sendC.kind === 'cancel' ? T('Cancela em {0}', hms(left, true)) : T('Envia em {0}', hms(left, true))) : T('Passou há {0}', hms(-left, true));
     $('tbp-cdbig').style.color = left < 10000 ? '#c0392b' : '';
-    $('tbp-cdsub').textContent = sendC.kind === 'cancel' ? 'Cancela às ' + fullClock(send) : 'Clica às ' + fullClock(send) + ' · chega às ' + fullClock(sendC.arr);
+    $('tbp-cdsub').textContent = sendC.kind === 'cancel' ? T('Cancela às {0}', fullClock(send)) : T('Clica às {0} · chega às {1}', fullClock(send), fullClock(sendC.arr));
     $('tbp-cdh').textContent = left >= 0 && left < 3600000 ? hms(left, false) + ' ' : '';
     const sec = Math.ceil(left / 1000); if (left > 0 && sec <= 3 && sec !== lastBeep) { lastBeep = sec; beep(sec === 1 ? 990 : 660); }
   }, 47);
 
   // ---------- Contagens a cada segundo ----------
-  setInterval(() => { box.querySelectorAll('.tbp-t').forEach(e => { const l = +e.dataset.end - Date.now(); e.textContent = (e.dataset.pre || '') + (l > 0 ? hms(l) : 'agora'); }); }, 1000);
+  setInterval(() => { box.querySelectorAll('.tbp-t').forEach(e => { const l = +e.dataset.end - Date.now(); e.textContent = (e.dataset.pre || '') + (l > 0 ? hms(l) : T('agora')); }); }, 1000);
 
   // ---------- Ataques a chegar: notificação e unidade provável ----------
   {
     const pid = gd.player.id, incN = +(gd.player.incomings || 0), last = getG('tbp_inc_' + pid, 0);
-    if (incN > last) notify('inc_' + incN + '_' + Math.floor(Date.now() / 600000), 'Ataque a chegar', incN + ' ataque(s) a caminho de ' + V.name + '.');
+    if (incN > last) notify('inc_' + incN + '_' + Math.floor(Date.now() / 600000), T('Ataque a chegar'), T('{0} ataque(s) a caminho de {1}.', incN, V.name));
     setG('tbp_inc_' + pid, incN);
     const tagAll = () => {
       let changed = false; const seen = getG('tbp_seen', {});
@@ -2212,8 +2663,8 @@ ${accLine}${others}
         const g = guessUnit(seen[id].R, dist(cs[0], own));
         const tag = document.createElement('span'); tag.className = 'tbp-tag';
         tag.style.cssText = 'display:inline-block;margin-left:6px;padding:0 5px;color:#fff;font-weight:bold;font-size:11px;background:' + (!g ? '#6b5a3e' : g[0] === 'snob' ? '#c0392b' : g[0] === 'ram' ? '#d35400' : g[0] === 'spy' ? '#2f6b8a' : '#6b5a3e');
-        tag.textContent = g ? 'Provável: ' + g[1] + ' (ou mais lento)' : 'Mais lento que um nobre?';
-        tag.title = 'Estimativa pela distância e pelo tempo restante quando o ataque foi visto pela primeira vez.';
+        tag.textContent = g ? T('Provável: {0} (ou mais lento)', g[1]) : T('Mais lento que um nobre?');
+        tag.title = T('Estimativa pela distância e pelo tempo restante quando o ataque foi visto pela primeira vez.');
         a.after(tag);
       });
       const cut = Date.now() - 3 * 86400000; Object.keys(seen).forEach(k => { if (!(seen[k].t >= cut)) { delete seen[k]; changed = true; } });
@@ -2228,17 +2679,21 @@ ${accLine}${others}
     const badge = () => +(((document.querySelector('#reward-system-badge') || {}).textContent || '').replace(/\D/g, '') || 0);
     let tmr = null;
     const read = () => {
-      const bx = [...document.querySelectorAll('.popup_box_content')].find(b => /Recursos recolh[íi]veis/.test(b.textContent)); if (!bx) return;
-      const m = bx.textContent.replace(/\s+/g, ' ').match(/Recursos recolh[íi]veis:?\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)/); if (!m) return;
-      const r = [m[1], m[2], m[3]].map(x => +x.replace(/\./g, '')), old = get('rewards', null);
+      const bx = [...document.querySelectorAll('.popup_box_content')].find(b => GT.rewardsBox.test(b.textContent)); if (!bx) return;
+      const m = bx.textContent.replace(/\s+/g, ' ').match(GT.rewards); if (!m) return;
+      const r = [m[1], m[2], m[3]].map(x => +x.replace(/[.,]/g, '')), old = get('rewards', null);
       if (r.some(x => !isFinite(x))) return; if (!old || old.r.join() !== r.join() || old.b !== badge()) { set('rewards', { r, t: Date.now(), b: badge() }); safeRender(); }
     };
     new MutationObserver(ms => { if (ms.every(m => box.contains(m.target))) return; clearTimeout(tmr); tmr = setTimeout(read, 400); }).observe(document.body, { childList: true, subtree: true });
   }
 
+  Object.assign(EN, {
+    "As ferramentas desta página falharam: {0}. O resto do painel funciona; manda-me esta mensagem.": "The tools for this page failed: {0}. The rest of the panel works; send me this message.",
+    "Erro: {0}": "Error: {0}"
+  });
   // Um erro nas ferramentas de uma página do jogo não pode deixar o painel vazio
-  try { renderCtx(); } catch (e) { console.error('[Atalaia]', e); try { $('tbp-ctx').innerHTML = '<p class="warn">As ferramentas desta página falharam: ' + esc(e.message) + '. O resto do painel funciona; manda-me esta mensagem.</p>'; } catch (x) {} }
-  try { render(); } catch (e) { console.error('[Atalaia]', e); try { $('tbp-body').innerHTML = '<p class="warn">Erro: ' + esc(e.message) + '</p>'; } catch (x) {} }
+  try { renderCtx(); } catch (e) { console.error('[Atalaia]', e); try { $('tbp-ctx').innerHTML = '<p class="warn">' + T('As ferramentas desta página falharam: {0}. O resto do painel funciona; manda-me esta mensagem.', esc(e.message)) + '</p>'; } catch (x) {} }
+  try { render(); } catch (e) { console.error('[Atalaia]', e); try { $('tbp-body').innerHTML = '<p class="warn">' + T('Erro: {0}', esc(e.message)) + '</p>'; } catch (x) {} }
   // Configurações do mundo: 3 ficheiros públicos, relidos uma vez por semana
   // num mundo novo (sem nada guardado) lê-se já: até lá os números são os do mundo clássico
   setTimeout(() => { loadWorld(false).then(ch => { if (ch) { safeRender(); try { renderCtx(); } catch (e) {} } }).catch(() => {}); }, getG(WKEY, null) ? 6000 : 200);
@@ -2249,6 +2704,6 @@ ${accLine}${others}
   setInterval(() => { if (document.hidden) return; if (getG('tbp_auto', true)) refresh(false); else if (tab === 'agora' || tab === 'evol') safeRender(); }, 30000);
   try { if (W.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
   // Gancho para os testes automáticos (não é usado no jogo)
-  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { genPlan, worldNotes, PROF, bPopAt, farmCap, storCap, parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, recommend, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
+  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { TMISS, T, LANG, GLANG, genPlan, worldNotes, PROF, bPopAt, farmCap, storCap, parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, recommend, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
   }
 })();

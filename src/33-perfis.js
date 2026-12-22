@@ -1,4 +1,52 @@
   // ================= Perfis de aldeia =================
+  Object.assign(EN, {
+    'Início até ao 1.º nobre': 'Start to the 1st nobleman',
+    'Ofensiva (full)': 'Offensive (full)',
+    'Defensiva': 'Defensive',
+    'Apoio rápido (pesada)': 'Quick support (heavy)',
+    'Batedores': 'Scouts',
+    'Saque (farm)': 'Farming',
+    'Moedas (cunhagem)': 'Coins (minting)',
+    'Nobres (conquista)': 'Noblemen (conquest)',
+    'Primeira aldeia: minas, defesa que também faz busca, leves para farmar, Academia e o primeiro nobre.': 'First village: mines, defence that also scavenges, light cavalry for farming, Academy and the first nobleman.',
+    'Machados, leves e aríetes a encher a fazenda: limpa aldeias e abre caminho aos nobres. Fica longe da fronteira.': 'Axemen, light cavalry and rams filling the farm: clears villages and opens the way for noblemen. Stays away from the border.',
+    'Lanças e espadas (e arqueiros, se o mundo os tiver) com alguma pesada: aguenta e apoia a fronteira.': 'Spear fighters and swordsmen (and archers, if the world has them) with some heavy cavalry: holds and supports the border.',
+    'Cavalaria pesada com lanças e espadas: defesa que chega depressa a quem é atacado.': 'Heavy cavalry with spear fighters and swordsmen: defence that reaches those under attack quickly.',
+    'Muitos batedores: espia o inimigo, mata os batedores dele e vigia a fronteira. Leva defesa para se aguentar.': 'Many scouts: spies on the enemy, kills their scouts and watches the border. Carries defence to hold out.',
+    'Leves para o Assistente de Saque e lanças e espadas para a busca: recursos para as outras aldeias.': 'Light cavalry for the Farm Assistant and spear fighters and swordsmen for scavenging: resources for the other villages.',
+    'Minas e Armazém no máximo, Mercado alto para receber recursos e Academia para cunhar. Pouca tropa, só defesa.': 'Mines and Warehouse maxed, high Market to receive resources and Academy to mint. Few troops, defence only.',
+    'Academia e um trem de 4 nobres com escolta de machados e leves. Os nobres saem daqui depois da limpeza.': 'Academy and a train of 4 noblemen escorted by axemen and light cavalry. The noblemen leave from here after the clearing.',
+    'Academia: cunhar as moedas para ter {0} {1}': 'Academy: mint the coins to have {0} {1}',
+    'Academia: juntar os pacotes para ter {0} {1}': 'Academy: collect the packages to have {0} {1}',
+    'nobres': 'noblemen',
+    'nobre': 'nobleman',
+    'Velocidade {0}, unidades {1}{2}.': 'Speed {0}, units {1}{2}.',
+    'Arqueiros ativos: entram na defesa (fortes contra infantaria) e os arqueiros a cavalo no ataque.': 'Archers active: they join the defence (strong against infantry) and the mounted archers join the attack.',
+    'Sem arqueiros: a defesa é lanças, espadas e pesada.': 'No archers: defence is spear fighters, swordsmen and heavy cavalry.',
+    'Paladino: um por conta. Estátua e paladino na aldeia inicial; as armas e as habilidades valem mais na defesa da aldeia principal.': 'Paladin: one per account. Statue and paladin in the starting village; weapons and skills are worth more defending the main village.',
+    'Paladino: um por conta. Estátua e paladino na aldeia inicial.': 'Paladin: one per account. Statue and paladin in the starting village.',
+    'Igreja ativa: fora do raio de uma igreja as tropas lutam a 50%. A primeira igreja só existe na aldeia inicial; cada nível de Igreja aumenta o raio e custa muita população (nível 1: 5000).': 'Church active: outside a church\'s radius troops fight at 50%. The first church only exists in the starting village; each Church level increases the radius and costs a lot of population (level 1: 5000).',
+    'Sem igreja: nenhuma aldeia perde força pela fé.': 'No church: no village loses strength through faith.',
+    'Torre de vigia ativa: nas aldeias de fronteira mostra o que vem a caminho antes de chegar. Custa 500 de população no nível 1; os perfis Defensiva e Batedores incluem-na.': 'Watchtower active: in border villages it shows what is coming before it arrives. It costs 500 population at level 1; the Defensive and Scouts profiles include it.',
+    'Sem torre de vigia.': 'No watchtower.',
+    'Nobres com moedas (cada moeda {0}); a Academia só tem nível {1}{2}. Cada nobre a mais pede mais moedas.': 'Noblemen with coins (each coin {0}); the Academy only has level {1}{2}. Each extra nobleman needs more coins.',
+    ' e há cunhagem automática': ' and there is automatic minting',
+    'Nobres com pacotes: a Academia sobe de nível e cada nobre pede pacotes.': 'Noblemen with packages: the Academy goes up in level and each nobleman needs packages.',
+    'Cada nobre tira {0} a {1} de lealdade: conta com {2} nobres seguidos (até {3} no pior caso).': 'Each nobleman takes {0} to {1} loyalty: plan for {2} noblemen in a row (up to {3} in the worst case).',
+    'Nobre só até {0} campos.': 'Nobleman only up to {0} fields.',
+    'Busca ativa: lanças e espadas defendem e trazem recursos; tropas em busca não defendem.': 'Scavenging active: spear fighters and swordsmen defend and bring resources; troops out scavenging do not defend.',
+    'Saque limitado por dia (base {0}): leves a mais ficam parados. A conta está no separador Tropas.': 'Looting limited per day (base {0}): extra light cavalry sit idle. The calculation is in the Troops tab.',
+    'Bárbaras crescem até {0} pontos{1}.': 'Barbarian villages grow up to {0} points{1}.',
+    ': são pequenas, rendem pouco por ataque e servem de primeiros alvos de nobre': ': they are small, yield little per attack and make good first nobleman targets',
+    'Bónus noturno das {0}h às {1}h (defesa x{2}): não faças chegar ataques nessa janela.': 'Night bonus from {0}:00 to {1}:00 (defence x{2}): do not land attacks in that window.',
+    'Moral ativa: atacar jogadores muito mais pequenos rende menos, e os grandes atacam-te com penalização.': 'Morale active: attacking much smaller players yields less, and bigger ones attack you with a penalty.',
+    'Ferreiro simples: cada unidade pesquisa-se uma vez (os requisitos de Ferreiro continuam).': 'Simple Smithy: each unit is researched once (Smithy requirements still apply).',
+    'Ferreiro com 3 níveis por unidade.': 'Smithy with 3 levels per unit.',
+    'Ferreiro com 10 níveis por unidade: o Ferreiro 20 é obrigatório nas aldeias militares.': 'Smithy with 10 levels per unit: Smithy 20 is mandatory in military villages.',
+    'Conclusão instantânea grátis nas obras curtas: usa sempre (não gasta pontos Premium).': 'Free instant completion on short constructions: always use it (it does not spend Premium points).',
+    'Apoio limitado: só se apoia dentro da tribo (e aliados, conforme o mundo). Entra cedo numa tribo próxima.': 'Limited support: you can only support within the tribe (and allies, depending on the world). Join a nearby tribe early.',
+    'Proteção de principiante: {0} dias. A muralha e os batedores têm de estar prontos antes do fim.': 'Beginner protection: {0} days. The wall and scouts must be ready before it ends.'
+  });
   // Cada perfil é uma sequência de fases (edifícios-alvo e tropas). O plano gera-se para o mundo onde se está:
   // só entram edifícios e unidades que o mundo tem, os níveis param no máximo do mundo, os requisitos entram antes,
   // a Fazenda sobe quando a população não chega, o Armazém sobe quando uma obra ou o nobre não cabem, e nos perfis
@@ -55,10 +103,10 @@
   // o: { from: níveis atuais, units: tropas atuais, tower, church, first (aldeia inicial: Estátua, paladino, primeira igreja) }
   function genPlan(key, o) {
     const P = PROF[key]; if (!P) return null; o = o || {};
-    const T = Math.max(0, Math.min(o.tower == null ? towerDef(key) : +o.tower || 0, bMax('watchtower')));
+    const TW = Math.max(0, Math.min(o.tower == null ? towerDef(key) : +o.tower || 0, bMax('watchtower')));
     const C = WORLD.church ? Math.max(0, Math.min(+o.church || 0, bMax('church'))) : 0;
     const first = o.first == null ? key === 'inicio' : !!o.first;
-    const targets = i => { const t = P.ph[i].b.map(([b, L]) => [b, L === 'T' ? T : L]);
+    const targets = i => { const t = P.ph[i].b.map(([b, L]) => [b, L === 'T' ? TW : L]);
       if (i === 0 && first) { t.push(['statue', 1]); t.push(['church_f', 1]); }
       if (i === Math.min(1, P.ph.length - 1) && C) t.push(['church', C]);
       return t.filter(([b, L]) => L > 0 && bOk(b)).map(([b, L]) => [b, Math.min(L, bMax(b))]); };
@@ -91,7 +139,7 @@
         farmFor((n - (army[u] || 0)) * U[u][2]);
         const n2 = Math.min(n, (army[u] || 0) + Math.max(0, Math.floor(room() / U[u][2])));
         if (n2 <= (army[u] || 0)) return;
-        if (u === 'snob') push({ t: 'note', txt: `Academia: ${WORLD.gold ? 'cunhar as moedas' : 'juntar os pacotes'} para ter ${n2} ${n2 > 1 ? 'nobres' : 'nobre'}` });
+        if (u === 'snob') push({ t: 'note', txt: WORLD.gold ? T('Academia: cunhar as moedas para ter {0} {1}', n2, n2 > 1 ? T('nobres') : T('nobre')) : T('Academia: juntar os pacotes para ter {0} {1}', n2, n2 > 1 ? T('nobres') : T('nobre')) });
         army[u] = n2; push({ t: 'unit', u, n: n2 });
       }
       P.ph.forEach((ph, i) => {
@@ -111,27 +159,27 @@
       fin = {}; ws.forEach(([u, x]) => { const n = Math.floor(free * x / tw / U[u][2] / 10) * 10; if (n > 0) fin[u] = n; });
     }
     const r = run(fin);
-    return { profile: key, steps: r.steps, sum: { lv: r.lv, army: r.army, pop: r.pop, cap: r.cap, tower: T, church: C, first } };
+    return { profile: key, steps: r.steps, sum: { lv: r.lv, army: r.army, pop: r.pop, cap: r.cap, tower: TW, church: C, first } };
   }
   // O que o mundo tem e o que isso muda no jogo. Só frases com efeito prático.
   function worldNotes() {
     const W = WORLD, out = [], yes = (k, d) => W[k] == null ? d : !!W[k];
-    out.push(`Velocidade ${W.speed}, unidades ${W.unitSpeed}${W.src ? ' · ' + esc(W.src) : ''}.`);
-    out.push(HAS('archer') ? 'Arqueiros ativos: entram na defesa (fortes contra infantaria) e os arqueiros a cavalo no ataque.' : 'Sem arqueiros: a defesa é lanças, espadas e pesada.');
-    if (HAS('knight')) out.push('Paladino: um por conta. Estátua e paladino na aldeia inicial' + (W.knight >= 2 ? '; as armas e as habilidades valem mais na defesa da aldeia principal.' : '.'));
-    out.push(W.church ? 'Igreja ativa: fora do raio de uma igreja as tropas lutam a 50%. A primeira igreja só existe na aldeia inicial; cada nível de Igreja aumenta o raio e custa muita população (nível 1: 5000).' : 'Sem igreja: nenhuma aldeia perde força pela fé.');
-    out.push(W.watchtower ? 'Torre de vigia ativa: nas aldeias de fronteira mostra o que vem a caminho antes de chegar. Custa 500 de população no nível 1; os perfis Defensiva e Batedores incluem-na.' : 'Sem torre de vigia.');
-    out.push(W.gold ? `Nobres com moedas (cada moeda ${W.coin.map(fmt).join(' / ')}); a Academia só tem nível ${bMax('snob')}${W.autoMint ? ' e há cunhagem automática' : ''}. Cada nobre a mais pede mais moedas.` : 'Nobres com pacotes: a Academia sobe de nível e cada nobre pede pacotes.');
-    if (W.moodMin && W.moodMax) out.push(`Cada nobre tira ${W.moodMin} a ${W.moodMax} de lealdade: conta com ${Math.ceil(100 / ((W.moodMin + W.moodMax) / 2))} nobres seguidos (até ${Math.ceil(100 / W.moodMin)} no pior caso).`);
-    out.push(`Nobre só até ${W.snobDist} campos.`);
-    if (yes('scav', true)) out.push('Busca ativa: lanças e espadas defendem e trazem recursos; tropas em busca não defendem.');
-    if (yes('hauls', false)) out.push(`Saque limitado por dia (base ${fmt(W.haulsBase)}): leves a mais ficam parados. A conta está no separador Tropas.`);
-    if (W.barbMax) out.push(`Bárbaras crescem até ${fmt(W.barbMax)} pontos${W.barbMax <= 2000 ? ': são pequenas, rendem pouco por ataque e servem de primeiros alvos de nobre' : ''}.`);
-    if (W.nightOn) out.push(`Bónus noturno das ${W.nightStart}h às ${W.nightEnd}h (defesa x${W.nightDef || 2}): não faças chegar ataques nessa janela.`);
-    if (W.moral) out.push('Moral ativa: atacar jogadores muito mais pequenos rende menos, e os grandes atacam-te com penalização.');
-    if (W.tech != null) out.push(W.tech === 2 ? 'Ferreiro simples: cada unidade pesquisa-se uma vez (os requisitos de Ferreiro continuam).' : W.tech === 1 ? 'Ferreiro com 3 níveis por unidade.' : 'Ferreiro com 10 níveis por unidade: o Ferreiro 20 é obrigatório nas aldeias militares.');
-    if (W.freeInstant) out.push('Conclusão instantânea grátis nas obras curtas: usa sempre (não gasta pontos Premium).');
-    if (W.noOtherSupport) out.push('Apoio limitado: só se apoia dentro da tribo (e aliados, conforme o mundo). Entra cedo numa tribo próxima.');
-    if (W.newbieDays) out.push(`Proteção de principiante: ${W.newbieDays} dias. A muralha e os batedores têm de estar prontos antes do fim.`);
+    out.push(T('Velocidade {0}, unidades {1}{2}.', W.speed, W.unitSpeed, W.src ? ' · ' + esc(W.src) : ''));
+    out.push(HAS('archer') ? T('Arqueiros ativos: entram na defesa (fortes contra infantaria) e os arqueiros a cavalo no ataque.') : T('Sem arqueiros: a defesa é lanças, espadas e pesada.'));
+    if (HAS('knight')) out.push(W.knight >= 2 ? T('Paladino: um por conta. Estátua e paladino na aldeia inicial; as armas e as habilidades valem mais na defesa da aldeia principal.') : T('Paladino: um por conta. Estátua e paladino na aldeia inicial.'));
+    out.push(W.church ? T('Igreja ativa: fora do raio de uma igreja as tropas lutam a 50%. A primeira igreja só existe na aldeia inicial; cada nível de Igreja aumenta o raio e custa muita população (nível 1: 5000).') : T('Sem igreja: nenhuma aldeia perde força pela fé.'));
+    out.push(W.watchtower ? T('Torre de vigia ativa: nas aldeias de fronteira mostra o que vem a caminho antes de chegar. Custa 500 de população no nível 1; os perfis Defensiva e Batedores incluem-na.') : T('Sem torre de vigia.'));
+    out.push(W.gold ? T('Nobres com moedas (cada moeda {0}); a Academia só tem nível {1}{2}. Cada nobre a mais pede mais moedas.', W.coin.map(fmt).join(' / '), bMax('snob'), W.autoMint ? T(' e há cunhagem automática') : '') : T('Nobres com pacotes: a Academia sobe de nível e cada nobre pede pacotes.'));
+    if (W.moodMin && W.moodMax) out.push(T('Cada nobre tira {0} a {1} de lealdade: conta com {2} nobres seguidos (até {3} no pior caso).', W.moodMin, W.moodMax, Math.ceil(100 / ((W.moodMin + W.moodMax) / 2)), Math.ceil(100 / W.moodMin)));
+    out.push(T('Nobre só até {0} campos.', W.snobDist));
+    if (yes('scav', true)) out.push(T('Busca ativa: lanças e espadas defendem e trazem recursos; tropas em busca não defendem.'));
+    if (yes('hauls', false)) out.push(T('Saque limitado por dia (base {0}): leves a mais ficam parados. A conta está no separador Tropas.', fmt(W.haulsBase)));
+    if (W.barbMax) out.push(T('Bárbaras crescem até {0} pontos{1}.', fmt(W.barbMax), W.barbMax <= 2000 ? T(': são pequenas, rendem pouco por ataque e servem de primeiros alvos de nobre') : ''));
+    if (W.nightOn) out.push(T('Bónus noturno das {0}h às {1}h (defesa x{2}): não faças chegar ataques nessa janela.', W.nightStart, W.nightEnd, W.nightDef || 2));
+    if (W.moral) out.push(T('Moral ativa: atacar jogadores muito mais pequenos rende menos, e os grandes atacam-te com penalização.'));
+    if (W.tech != null) out.push(W.tech === 2 ? T('Ferreiro simples: cada unidade pesquisa-se uma vez (os requisitos de Ferreiro continuam).') : W.tech === 1 ? T('Ferreiro com 3 níveis por unidade.') : T('Ferreiro com 10 níveis por unidade: o Ferreiro 20 é obrigatório nas aldeias militares.'));
+    if (W.freeInstant) out.push(T('Conclusão instantânea grátis nas obras curtas: usa sempre (não gasta pontos Premium).'));
+    if (W.noOtherSupport) out.push(T('Apoio limitado: só se apoia dentro da tribo (e aliados, conforme o mundo). Entra cedo numa tribo próxima.'));
+    if (W.newbieDays) out.push(T('Proteção de principiante: {0} dias. A muralha e os batedores têm de estar prontos antes do fim.', W.newbieDays));
     return out;
   }

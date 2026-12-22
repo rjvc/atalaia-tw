@@ -1,4 +1,14 @@
   // ================= Plano =================
+  Object.assign(EN, {
+    '{0}: ter {1}': '{0}: have {1}',
+    'Nota': 'Note',
+    'Não encontrei o formulário Criar ofertas. Abre esse separador do mercado.': 'Could not find the Create offers form. Open that Market tab.',
+    'Não encontrei as quantidades da oferta.': 'Could not find the offer amount fields.',
+    'Oferta preenchida. Carrega em Criar.': 'Offer filled in. Press Create.',
+    'Abre o ecrã Recrutar.': 'Open the Recruit screen.',
+    'Nada para recrutar aqui.': 'Nothing to recruit here.',
+    'Campos preenchidos, mas não encontrei o botão Recrutar do jogo.': 'Fields filled in, but I could not find the game\'s Recruit button.'
+  });
   let plan = get('plan', { steps: [] }), manual = get('manual', {});
   if (!plan || !Array.isArray(plan.steps)) plan = { steps: [] };
   plan.steps = plan.steps.filter(x => x && (x.t === 'build' ? B[x.b] : x.t === 'unit' ? U[x.u] : x.t === 'note'));
@@ -18,7 +28,7 @@
     if (st.t === 'unit') { const t = unitTot(st.u); return t == null ? (manual[i] ? 'feito' : 'falta') : t >= st.n ? 'feito' : t + unitQ(st.u) >= st.n ? 'fila' : 'falta'; }
     return manual[i] ? 'feito' : 'falta';
   }
-  const label = st => st.t === 'build' ? (B[st.b] ? B[st.b][0] : st.b) + ' ' + st.lvl : st.t === 'unit' ? (U[st.u] ? U[st.u][0] : st.u) + ': ter ' + fmt(st.n) : (st.txt || 'Nota');
+  const label = st => st.t === 'build' ? bName(st.b) + ' ' + st.lvl : st.t === 'unit' ? T('{0}: ter {1}', uName(st.u), fmt(st.n)) : (st.txt || T('Nota'));
   function nextStep() { const s = plan.steps || []; const i = s.findIndex((x, k) => status(x, k) === 'falta'); return i < 0 ? null : { i, s: s[i] }; }
   function nextBuildStep() { const s = plan.steps || []; const i = s.findIndex((x, k) => x.t === 'build' && status(x, k) === 'falta'); return i < 0 ? null : { i, s: s[i] }; }
   function nextBuildCost() { const n = nextBuildStep(); if (!n) return null; const cur = +(V.buildings[n.s.b] || 0), q = get('queue', {})[n.s.b] || 0; const L = Math.max(cur, q) + 1; return { b: n.s.b, L, c: cost(n.s.b, L) }; }
@@ -46,7 +56,7 @@
   // Mercado: o que sobra pelo que falta para a próxima obra do plano (só quando acelera a obra)
   // "As suas ofertas" (separador Criar ofertas): recurso oferecido, pedido, quantidade por oferta e número de ofertas
   function parseOffers(doc) {
-    const t = [...doc.querySelectorAll('table')].find(x => { const h = x.querySelector('tr'); return h && /ofere[çc]o/i.test(h.textContent) && /procuro/i.test(h.textContent); });
+    const t = [...doc.querySelectorAll('table')].find(x => { const h = x.querySelector('tr'); return h && GT.offerHead.every(re => re.test(h.textContent)); });
     if (!t) return null;
     const resOf = c => { const s = [...c.querySelectorAll('span, img')].map(e => (e.className || '') + ' ' + (e.getAttribute('src') || '')).join(' '); const k = RC.findIndex(x => new RegExp('\\b' + x + '\\b|/' + x + '\\.').test(s)); return k; };
     const list = [];
@@ -82,18 +92,18 @@
     const groups = []; root.querySelectorAll('input[type="radio"]').forEach(r => { let g = groups.find(x => x.name === r.name); if (!g) groups.push(g = { name: r.name, rs: [] }); g.rs.push(r); });
     const res3 = groups.filter(g => g.rs.length === 3);
     const gS = res3.find(g => /sell/i.test(g.name)) || res3[0], gB = res3.find(g => /buy/i.test(g.name)) || res3.find(g => g !== gS);
-    if (!gS || !gB) { toast('Não encontrei o formulário Criar ofertas. Abre esse separador do mercado.', false); return false; }
+    if (!gS || !gB) { toast(T('Não encontrei o formulário Criar ofertas. Abre esse separador do mercado.'), false); return false; }
     const all = [...root.querySelectorAll('input')], before = r => { const k = all.indexOf(r); for (let i = k - 1; i >= 0; i--) if (txt(all[i])) return all[i]; return null; };
     const a1 = root.querySelector('input[name="sell"]') || before(gS.rs[0]), a2 = root.querySelector('input[name="buy"]') || before(gB.rs[0]);
-    if (!a1 || !a2 || a1 === a2) { toast('Não encontrei as quantidades da oferta.', false); return false; }
+    if (!a1 || !a2 || a1 === a2) { toast(T('Não encontrei as quantidades da oferta.'), false); return false; }
     const fire = i => ['input', 'keyup', 'change'].forEach(ev => i.dispatchEvent(new Event(ev, { bubbles: true })));
     const pick = (g, k) => { const r = g.rs.find(x => x.value === RC[k]) || g.rs[k]; r.checked = true; r.click(); fire(r); };
     a1.value = String(o.n); fire(a1); a2.value = String(o.n); fire(a2); pick(gS, o.from); pick(gB, o.to);
     const after = all.slice(all.indexOf(gB.rs[gB.rs.length - 1]) + 1).filter(txt);
-    const mul = root.querySelector('input[name="multi"]') || after.find(i => /quantas/i.test((i.closest('tr, div, label') || {}).textContent || '')) || after[0];
+    const mul = root.querySelector('input[name="multi"]') || after.find(i => GT.howMany.test((i.closest('tr, div, label') || {}).textContent || '')) || after[0];
     if (mul) { mul.value = '1'; fire(mul); }
     const form = a1.form || gS.rs[0].form, sb = (form || root).querySelector('input[type="submit"], button[type="submit"]');
-    if (!sb) { toast('Oferta preenchida. Carrega em Criar.'); return true; }
+    if (!sb) { toast(T('Oferta preenchida. Carrega em Criar.')); return true; }
     return gameClick(sb);
   }
 
@@ -121,18 +131,18 @@
   }
   // Recrutar: um toque = uma ordem no jogo. Limpa os outros campos, põe as quantidades e carrega no botão do próprio jogo.
   function fillTrain(map) {
-    const form = document.querySelector('#train_form'); if (!form) { toast('Abre o ecrã Recrutar.', false); return; }
+    const form = document.querySelector('#train_form'); if (!form) { toast(T('Abre o ecrã Recrutar.'), false); return; }
     const fire = i => ['input', 'keyup', 'change'].forEach(ev => i.dispatchEvent(new Event(ev, { bubbles: true })));
     form.querySelectorAll('input[name]').forEach(i => { if (U[i.name] && !(i.name in map) && i.value) { i.value = ''; fire(i); } });
     let any = false;
     Object.entries(map).forEach(([u, n]) => { const i = form.querySelector('input[name="' + u + '"]'); if (i && n > 0) { i.value = String(n); any = true; fire(i); } });
-    if (!any) { toast('Nada para recrutar aqui.', false); return; }
+    if (!any) { toast(T('Nada para recrutar aqui.'), false); return; }
     // PC: botão de submeter no formulário. Telemóvel: botão fixo no fundo do ecrã, que pode estar fora do formulário e não ser "submit".
-    const isRec = e => !box.contains(e) && /^\s*recrutar\s*$/i.test(e.tagName === 'INPUT' ? e.value : e.textContent);
+    const isRec = e => !box.contains(e) && GT.recruit.test(e.tagName === 'INPUT' ? e.value : e.textContent);
     const sb = form.querySelector('input.btn-recruit, input[type="submit"], button[type="submit"]')
       || [...form.querySelectorAll('button, input[type="button"], a, .btn, [role="button"]')].find(isRec)
       || [...document.querySelectorAll('.btn-recruit, button, input[type="button"], input[type="submit"], a.btn, a[class*="btn"], [role="button"], .btn')].find(isRec);
-    if (!sb) { toast('Campos preenchidos, mas não encontrei o botão Recrutar do jogo.', false); return; }
+    if (!sb) { toast(T('Campos preenchidos, mas não encontrei o botão Recrutar do jogo.'), false); return; }
     gameClick(sb);
   }
 

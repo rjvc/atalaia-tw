@@ -19,7 +19,7 @@
     tbp_villages: d => isObj(d) && Object.values(d).every(x => isObj(x) && isNum(x.x) && isNum(x.y)),
     tbp_pos: d => isObj(d) && isNum(d.x) && isNum(d.y), tbp_size: d => isObj(d) && isNum(d.w) && isNum(d.h) && d.w > 100 && d.h > 60,
     tbp_rec: d => isObj(d) && isNum(d.spy) && isNum(d.light) && /^\d+:\d+$/.test(d.mix),
-    tbp_scav_cfg: d => isObj(d) && isObj(d.use) && /^(max|alvo)$/.test(d.mode), tbp_every: isNum,
+    tbp_scav_cfg: d => isObj(d) && isObj(d.use) && /^(max|alvo)$/.test(d.mode), tbp_every: isNum, tbp_lang: x => x === 'pt' || x === 'en',
     tbp_auto: x => typeof x === 'boolean', tbp_min: x => typeof x === 'boolean', tbp_tab: x => typeof x === 'string',
     acc: d => isObj(d) && isNum(d.t) && isObj(d.v) && Object.values(d.v).every(x => isObj(x) && isNum(x.x) && isNum(x.y)),
     tbp_roles: isObj, d_offers: d => isObj(d) && isNum(d.t) && arrOf(x => isObj(x) && [x.from, x.to, x.n, x.q].every(isNum) && x.from >= 0 && x.from < 3 && x.to >= 0 && x.to < 3)(d.list), tbp_mkoffer: d => d === null || (isObj(d) && isNum(d.n) && isNum(d.t)), tbp_ops: d => Array.isArray(d) && d.every(o => isObj(o) && isNum(o.x) && isNum(o.y) && isNum(o.arr)), acc_tr: arrOf(t => isObj(t) && isNum(t.from) && isNum(t.to) && isNum(t.tx) && isNum(t.ty) && Array.isArray(t.a) && t.a.length === 3 && t.a.every(isNum)),
@@ -29,7 +29,7 @@
   // Cada mundo tem o seu armazenamento (os ids das aldeias repetem-se entre mundos). Preferências do painel são comuns.
   // O PT119 era o único mundo antes da 6.0: as chaves antigas sem prefixo continuam a ser lidas lá.
   const WID = location.host.split('.')[0].toLowerCase(), MISS = '\u0000';
-  const nk = key => /^tbp_(pos|size|min|tab|every|auto|world_)/.test(key) ? key : WID + ':' + key;
+  const nk = key => /^tbp_(pos|size|min|tab|every|auto|world_|lang$)/.test(key) ? key : WID + ':' + key;
   const read = (key, k, d) => { try { let v = GM_getValue(nk(key), MISS); if (v === MISS && WID === 'pt119') v = GM_getValue(key, MISS); if (v === MISS) return d; return v == null || !shapeOk(k, v) ? d : v; } catch (e) { return d; } };
   const get = (k, d) => read(k + '_' + vid, k, d);
   const set = (k, v) => { try { GM_setValue(nk(k + '_' + vid), v); } catch (e) {} };
@@ -38,18 +38,19 @@
   const setG = (k, v) => { try { GM_setValue(nk(k), v); } catch (e) {} };
   const setOf = (id, k, v) => { try { GM_setValue(nk(k + '_' + id), v); } catch (e) {} };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = x => isFinite(+x) ? Math.round(+x).toLocaleString('pt-PT') : '?';
+  const fmt = x => isFinite(+x) ? Math.round(+x).toLocaleString(LOC) : '?';
   const hm = s => { if (!isFinite(+s)) return '?'; s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; return h + ':' + String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0'); };
   const hms = (ms, withMs) => { const neg = ms < 0; ms = Math.abs(ms); return (neg ? '-' : '') + hm(Math.floor(ms / 1000)) + (withMs ? '.' + String(Math.floor(ms % 1000)).padStart(3, '0') : ''); };
-  const clock = ts => new Date(ts).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
-  const fullClock = ts => { const d = new Date(ts); return d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' + String(d.getMilliseconds()).padStart(3, '0'); };
+  const clock = ts => new Date(ts).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
+  const fullClock = ts => { const d = new Date(ts); return d.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' + String(d.getMilliseconds()).padStart(3, '0'); };
   const parseHMS = t => { const m = String(t || '').match(/(\d+):(\d{2}):(\d{2})/); return m ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : null; };
   const parseWhen = t => {
     const s = String(t || '').replace(/\s+/g, ' ');
-    const m = s.match(/(hoje|amanh[ãa]|(\d{1,2})\.(\d{1,2})\.?)\s*(?:às|as)\s*(\d{1,2}):(\d{2})(?::(\d{2}))?/i);
+    const m = s.match(new RegExp(GT.when, 'i'));
     if (!m) return null;
     const d = new Date(); d.setHours(+m[4], +m[5], +(m[6] || 0), 0);
-    if (/amanh/i.test(m[1])) d.setDate(d.getDate() + 1);
+    if (GT.tomorrow.test(m[1])) d.setDate(d.getDate() + 1);
+    else if (GT.yesterday.test(m[1])) d.setDate(d.getDate() - 1);
     else if (m[2]) { d.setMonth(+m[3] - 1, +m[2]); if (d.getTime() < Date.now() - 86400000) d.setFullYear(d.getFullYear() + 1); }
     return d.getTime();
   };

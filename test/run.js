@@ -9,8 +9,8 @@ let pass = 0, fail = 0; const wins = [];
 const ok = (cond, name, extra) => { if (cond) pass++; else { fail++; console.log('  FALHOU: ' + name + (extra !== undefined ? ' -> ' + JSON.stringify(extra) : '')); } };
 const eq = (a, b, name) => ok(JSON.stringify(a) === JSON.stringify(b), name, a);
 
-function load({ screen = 'overview', mode = '', body = '', store = {}, player = {}, village = {}, host = 'pt119', features = {}, pages = {} } = {}) {
-  const dom = new JSDOM(`<!doctype html><html><head><meta charset="utf-8"></head><body>${body}</body></html>`, { url: `https://${host}.tribalwars.com.pt/game.php?village=50001&screen=${screen}${mode ? '&mode=' + mode : ''}`, runScripts: 'outside-only' });
+function load({ screen = 'overview', mode = '', body = '', store = {}, player = {}, village = {}, host = 'pt119', domain = 'tribalwars.com.pt', features = {}, pages = {} } = {}) {
+  const dom = new JSDOM(`<!doctype html><html><head><meta charset="utf-8"></head><body>${body}</body></html>`, { url: `https://${host}.${domain}/game.php?village=50001&screen=${screen}${mode ? '&mode=' + mode : ''}`, runScripts: 'outside-only' });
   const w = dom.window; wins.push(w);
   w.game_data = { device: 'desktop', screen, features, player: Object.assign({ id: 9, ally: '0', points: '437', incomings: '0', villages: '1', date_started: String(S - 6 * 86400) }, player),
     village: Object.assign({ id: 50001, name: 'Aldeia Exemplo', x: 355, y: 612, wood: 2494, stone: 1841, iron: 366, wood_prod: 0.077, stone_prod: 0.086, iron_prod: 0.075, storage_max: 6420, pop: 575, pop_max: 854, buildings: { main: '10', farm: '11', storage: '10', wall: '10', stable: '3', smith: '5', barracks: '5', place: '1', wood: '11', stone: '11', iron: '11', market: '4' } }, village) };
@@ -431,6 +431,40 @@ for (const [screen, mode, file] of [['overview', '', 'overview.html'], ['main', 
   const { d, errs } = load({ screen, mode, body });
   eq(errs, [], screen + ': sem erros');
   for (const b of [...d.querySelectorAll('#tbp-tabs button')]) { b.click(); const t = d.querySelector('#tbp').textContent; ok(!/Este separador falhou|undefined|NaN/.test(t), screen + ' / ' + b.textContent.trim().replace(/\d+$/, '') + ': sem "undefined" nem "NaN"', (t.match(/.{0,40}(undefined|NaN|falhou).{0,40}/) || [])[0]); }
+}
+
+console.log('Inglês');
+{ // Leitores com textos ingleses (servidores tribalwars.net/.co.uk/.us)
+  const { api, errs } = load({ host: 'en140', domain: 'tribalwars.net' });
+  eq(errs, [], 'en: arranca sem erros');
+  const at = (h, m, s, plus) => today(h, m, s, plus);
+  eq([api.parseWhen('today at 13:45:12'), api.parseWhen('tomorrow at 01:02:03'), api.parseWhen('yesterday at 23:00:00')], [at(13, 45, 12), at(1, 2, 3, 1), at(23, 0, 0, -1)], 'en: hoje, amanhã e ontem');
+  const d = api.parseWhen('on 24.12. at 08:30:00'), x = new Date(d); eq([x.getDate(), x.getMonth() + 1, x.getHours(), x.getMinutes()], [24, 12, 8, 30], 'en: data com dia e mês');
+  ok(api.parseWhen('hoje às 13:45:12') === null, 'en: texto português não é lido num servidor inglês');
+}
+{ // Painel em inglês: todos os separadores de todos os ecrãs sem textos por traduzir
+  const miss = new Set();
+  for (const [screen, mode, file, dom] of [['overview', '', 'overview.html', 'tribalwars.net'], ['main', '', 'main.html', 'tribalwars.co.uk'], ['train', '', 'train.html', 'tribalwars.us'], ['am_farm', '', 'am_farm.html', 'tribalwars.net'], ['place', 'scavenge', 'scavenge.html', 'tribalwars.net'], ['smith', '', 'smith.html', 'tribalwars.net'], ['overview', '', 'overview.html', 'tribalwars.com.pt']]) {
+    const body = fx(file).replace(/ENDTIME\d/g, S + 300).replace(/RET\d/g, S + 300);
+    const store = dom === 'tribalwars.com.pt' ? { tbp_lang: 'en' } : {};
+    const { d, api, errs } = load({ screen, mode, body, host: dom === 'tribalwars.com.pt' ? 'pt119' : 'en140', domain: dom, store });
+    eq(errs, [], 'en ' + screen + ' ' + dom + ': sem erros');
+    for (const b of [...d.querySelectorAll('#tbp-tabs button')]) {
+      b.click(); d.querySelectorAll('#tbp details').forEach(x => { x.open = true; });
+      const t = d.querySelector('#tbp').textContent;
+      ok(!/Este separador falhou|undefined|NaN|\{\d\}/.test(t), 'en ' + screen + ' / ' + b.textContent.trim() + ': desenha', t.slice(0, 120));
+    }
+    ok(/Home/.test(d.querySelector('#tbp-tabs').textContent), 'en ' + screen + ': navegação em inglês', d.querySelector('#tbp-tabs').textContent);
+    (api.TMISS ? [...api.TMISS] : ['(TMISS não exportado)']).forEach(x => miss.add(x));
+  }
+  eq([...miss].slice(0, 15), [], 'en: nenhum texto sem tradução');
+  // o painel em português num servidor português (por omissão) não muda
+  const { d } = load({}); ok(/Resumo/.test(d.querySelector('#tbp-tabs').textContent), 'pt: navegação em português');
+}
+{ // Perfis e notas do mundo em inglês
+  const { api } = load({ host: 'en140', domain: 'tribalwars.net' });
+  const g = api.genPlan('inicio', {}); ok(g.steps.some(x => x.t === 'note' && /coins/i.test(x.txt)), 'en: nota das moedas em inglês', g.steps.filter(x => x.t === 'note'));
+  ok(api.worldNotes().every(x => !/[ãõçáéíóú]/.test(x)), 'en: notas do mundo em inglês', api.worldNotes().find(x => /[ãõçáéíóú]/.test(x)));
 }
 
 Promise.all(pending).then(() => {

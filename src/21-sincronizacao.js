@@ -1,3 +1,9 @@
+  Object.assign(EN, {
+    "Atualizar": "Refresh",
+    "A atualizar...": "Refreshing...",
+    "Não consegui ler {0} de {1} páginas. Se a sessão terminou, volta a entrar no jogo.": "Could not read {0} of {1} pages. If your session has expired, log in to the game again.",
+    "Atualizado em {0} s.": "Refreshed in {0} s."
+  });
   const SRC = [['inc', 'overview_villages&mode=incomings&subtype=attacks'], ['scav', 'place&mode=scavenge'], ['barracks', 'barracks'], ['stable', 'stable'], ['smith', 'smith'], ['main', 'main'], ['cmds', 'overview']];
   let busy = false;
   const parseAny = (k, html) => { const doc = new DOMParser().parseFromString(html, 'text/html'); return k === 'scav' ? parseScav(html) : k === 'main' ? parseMain(doc) : k === 'cmds' ? parseCmds(doc) : k === 'inc' ? parseInc(doc) : k === 'smith' ? parseSmith(html, doc) : parseTrain(doc); };
@@ -8,7 +14,7 @@
     if (!force && isNum(lock) && Date.now() - lock < 45000) return;
     busy = true; setG(lk, Date.now());
     try { await refreshInner(force); } catch (e) { console.error('[Atalaia]', e); }
-    finally { busy = false; setG(lk, 0); const b2 = $('tbp-ref'); if (b2) { b2.disabled = false; b2.textContent = 'Atualizar'; } }
+    finally { busy = false; setG(lk, 0); const b2 = $('tbp-ref'); if (b2) { b2.disabled = false; b2.textContent = T('Atualizar'); } }
   }
   async function refreshInner(force) {
     const maxAge = force ? 0 : getG('tbp_every', 15) * 60000, t0 = Date.now(), now = Date.now();
@@ -26,7 +32,7 @@
       return passed(d, d.qEnd);
     };
     const todo = SRC.filter(([k]) => due(k) && !(k === 'scav' && !WORLD.scav) && !(k === 'stable' && !(+V.buildings.stable > 0)) && !(k === 'smith' && !(+V.buildings.smith > 0)));
-    const btn = $('tbp-ref'); if (btn) { btn.disabled = true; btn.textContent = 'A atualizar...'; }
+    const btn = $('tbp-ref'); if (btn) { btn.disabled = true; btn.textContent = T('A atualizar...'); }
     // Um pedido de cada vez, com pausa, como alguém a abrir páginas
     const res2 = [];
     for (let i = 0; i < todo.length; i++) {
@@ -37,7 +43,7 @@
     let accOk = false; try { accOk = await refreshAcc(force); } catch (e) { console.error('[Atalaia]', e); }
     const fail = res2.filter(x => x.status === 'rejected').length;
     if (todo.length) setG('tbp_last_' + vid, Date.now());
-    if (fail && force) toast('Não consegui ler ' + fail + ' de ' + todo.length + ' páginas. Se a sessão terminou, volta a entrar no jogo.', false); else if (force) toast('Atualizado em ' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s.');
+    if (fail && force) toast(T('Não consegui ler {0} de {1} páginas. Se a sessão terminou, volta a entrar no jogo.', fail, todo.length), false); else if (force) toast(T('Atualizado em {0} s.', ((Date.now() - t0) / 1000).toFixed(1).replace('.', LANG === 'pt' ? ',' : '.')));
     if (force) render(); else if (['agora', 'evol', 'tropas'].includes(tab) || (accOk && tab === 'conta')) safeRender();
   }
   let liveFn = null;

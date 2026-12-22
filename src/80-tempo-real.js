@@ -1,3 +1,17 @@
+  Object.assign(EN, {
+    " · duração {0}": " · duration {0}",
+    "Cancela em {0}": "Cancel in {0}",
+    "Envia em {0}": "Send in {0}",
+    "Passou há {0}": "Passed {0} ago",
+    "Cancela às {0}": "Cancel at {0}",
+    "Clica às {0} · chega às {1}": "Click at {0} · arrives at {1}",
+    "agora": "now",
+    "Ataque a chegar": "Incoming attack",
+    "{0} ataque(s) a caminho de {1}.": "{0} attack(s) heading to {1}.",
+    "Provável: {0} (ou mais lento)": "Likely: {0} (or slower)",
+    "Mais lento que um nobre?": "Slower than a nobleman?",
+    "Estimativa pela distância e pelo tempo restante quando o ataque foi visto pela primeira vez.": "Estimate from the distance and the time left when the attack was first seen."
+  });
   // ---------- Hora de envio: contagem ----------
   let sendC = getG('tbp_send', null), actx = null, lastBeep = 0;
   function beep(f) { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.value = 0.15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.12); } catch (e) {} }
@@ -8,21 +22,21 @@
     const send = sendC.arr - sendC.dur * 1000 - (sendC.lat || 0), left = send - srvNow();
     if (!isFinite(left) || left < -30000) { sendC = null; setG('tbp_send', null); $('tbp-cdh').textContent = ''; render(); return; }
     if (!$('tbp-cdbig')) { if (Date.now() - (sendC._r || 0) > 2000) { sendC._r = Date.now(); render(); } if (!$('tbp-cdbig')) return; }
-    $('tbp-cdlab').textContent = sendC.label + (sendC.dur ? ' · duração ' + hm(sendC.dur) : '');
-    $('tbp-cdbig').textContent = left >= 0 ? (sendC.kind === 'cancel' ? 'Cancela em ' : 'Envia em ') + hms(left, true) : 'Passou há ' + hms(-left, true);
+    $('tbp-cdlab').textContent = sendC.label + (sendC.dur ? T(' · duração {0}', hm(sendC.dur)) : '');
+    $('tbp-cdbig').textContent = left >= 0 ? (sendC.kind === 'cancel' ? T('Cancela em {0}', hms(left, true)) : T('Envia em {0}', hms(left, true))) : T('Passou há {0}', hms(-left, true));
     $('tbp-cdbig').style.color = left < 10000 ? '#c0392b' : '';
-    $('tbp-cdsub').textContent = sendC.kind === 'cancel' ? 'Cancela às ' + fullClock(send) : 'Clica às ' + fullClock(send) + ' · chega às ' + fullClock(sendC.arr);
+    $('tbp-cdsub').textContent = sendC.kind === 'cancel' ? T('Cancela às {0}', fullClock(send)) : T('Clica às {0} · chega às {1}', fullClock(send), fullClock(sendC.arr));
     $('tbp-cdh').textContent = left >= 0 && left < 3600000 ? hms(left, false) + ' ' : '';
     const sec = Math.ceil(left / 1000); if (left > 0 && sec <= 3 && sec !== lastBeep) { lastBeep = sec; beep(sec === 1 ? 990 : 660); }
   }, 47);
 
   // ---------- Contagens a cada segundo ----------
-  setInterval(() => { box.querySelectorAll('.tbp-t').forEach(e => { const l = +e.dataset.end - Date.now(); e.textContent = (e.dataset.pre || '') + (l > 0 ? hms(l) : 'agora'); }); }, 1000);
+  setInterval(() => { box.querySelectorAll('.tbp-t').forEach(e => { const l = +e.dataset.end - Date.now(); e.textContent = (e.dataset.pre || '') + (l > 0 ? hms(l) : T('agora')); }); }, 1000);
 
   // ---------- Ataques a chegar: notificação e unidade provável ----------
   {
     const pid = gd.player.id, incN = +(gd.player.incomings || 0), last = getG('tbp_inc_' + pid, 0);
-    if (incN > last) notify('inc_' + incN + '_' + Math.floor(Date.now() / 600000), 'Ataque a chegar', incN + ' ataque(s) a caminho de ' + V.name + '.');
+    if (incN > last) notify('inc_' + incN + '_' + Math.floor(Date.now() / 600000), T('Ataque a chegar'), T('{0} ataque(s) a caminho de {1}.', incN, V.name));
     setG('tbp_inc_' + pid, incN);
     const tagAll = () => {
       let changed = false; const seen = getG('tbp_seen', {});
@@ -37,8 +51,8 @@
         const g = guessUnit(seen[id].R, dist(cs[0], own));
         const tag = document.createElement('span'); tag.className = 'tbp-tag';
         tag.style.cssText = 'display:inline-block;margin-left:6px;padding:0 5px;color:#fff;font-weight:bold;font-size:11px;background:' + (!g ? '#6b5a3e' : g[0] === 'snob' ? '#c0392b' : g[0] === 'ram' ? '#d35400' : g[0] === 'spy' ? '#2f6b8a' : '#6b5a3e');
-        tag.textContent = g ? 'Provável: ' + g[1] + ' (ou mais lento)' : 'Mais lento que um nobre?';
-        tag.title = 'Estimativa pela distância e pelo tempo restante quando o ataque foi visto pela primeira vez.';
+        tag.textContent = g ? T('Provável: {0} (ou mais lento)', g[1]) : T('Mais lento que um nobre?');
+        tag.title = T('Estimativa pela distância e pelo tempo restante quando o ataque foi visto pela primeira vez.');
         a.after(tag);
       });
       const cut = Date.now() - 3 * 86400000; Object.keys(seen).forEach(k => { if (!(seen[k].t >= cut)) { delete seen[k]; changed = true; } });
@@ -53,9 +67,9 @@
     const badge = () => +(((document.querySelector('#reward-system-badge') || {}).textContent || '').replace(/\D/g, '') || 0);
     let tmr = null;
     const read = () => {
-      const bx = [...document.querySelectorAll('.popup_box_content')].find(b => /Recursos recolh[íi]veis/.test(b.textContent)); if (!bx) return;
-      const m = bx.textContent.replace(/\s+/g, ' ').match(/Recursos recolh[íi]veis:?\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)/); if (!m) return;
-      const r = [m[1], m[2], m[3]].map(x => +x.replace(/\./g, '')), old = get('rewards', null);
+      const bx = [...document.querySelectorAll('.popup_box_content')].find(b => GT.rewardsBox.test(b.textContent)); if (!bx) return;
+      const m = bx.textContent.replace(/\s+/g, ' ').match(GT.rewards); if (!m) return;
+      const r = [m[1], m[2], m[3]].map(x => +x.replace(/[.,]/g, '')), old = get('rewards', null);
       if (r.some(x => !isFinite(x))) return; if (!old || old.r.join() !== r.join() || old.b !== badge()) { set('rewards', { r, t: Date.now(), b: badge() }); safeRender(); }
     };
     new MutationObserver(ms => { if (ms.every(m => box.contains(m.target))) return; clearTimeout(tmr); tmr = setTimeout(read, 400); }).observe(document.body, { childList: true, subtree: true });

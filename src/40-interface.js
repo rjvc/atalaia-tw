@@ -1,3 +1,35 @@
+  Object.assign(EN, {
+    "Arrasta para mover. Duplo clique repõe a posição.": "Drag to move. Double-click resets the position.",
+    "Minimizar (Esc)": "Minimise (Esc)",
+    "Minimizar ou abrir": "Minimise or open",
+    "Resumo": "Home",
+    "Tropas": "Troops",
+    "Vizinhos": "Map",
+    "Evolução": "Progress",
+    "Plano": "Plan",
+    "Envio": "Send",
+    "O jogo pediu pontos Premium: cancelei. O Atalaia nunca os usa.": "The game asked for Premium points: I cancelled it. Atalaia never uses them.",
+    "Bloqueado: esta ação usaria pontos Premium.": "Blocked: this action would use Premium points.",
+    "Confirmar?": "Confirm?",
+    "Aldeia": "Village",
+    "Edifício principal": "Headquarters",
+    "Recrutar": "Recruit",
+    "Assistente de Saque": "Farm Assistant",
+    "Busca": "Scavenge",
+    "Praça de reuniões": "Rally point",
+    "Mercado": "Market",
+    "Ferreiro": "Smithy",
+    "Ataques a chegar": "Incoming attacks",
+    "Mapa": "Map",
+    "Relatórios": "Reports",
+    "Com ferramentas do Atalaia": "Has Atalaia tools",
+    "Saque": "Farming",
+    "Quartel": "Barracks",
+    "Estábulo": "Stable",
+    "Principal": "HQ",
+    "Praça": "Rally point",
+    "Este ecrã": "This screen"
+  });
   // ================= Interface =================
   const css = `
 #tbp{position:fixed;right:8px;bottom:8px;z-index:12000;width:min(440px,calc(100vw - 16px));height:min(560px,calc(100vh - 16px));min-width:280px;min-height:140px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);display:flex;flex-direction:column;margin:0;background:#f4e4bc;border:1px solid #7d510f;box-shadow:0 6px 22px rgba(0,0,0,.45);font:12px Verdana,Arial,sans-serif;resize:both;overflow:hidden}
@@ -135,7 +167,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
   const box = document.createElement('div'); box.id = 'tbp'; box.className = 'vis widget';
   if (getG('tbp_min', false)) box.classList.add('min');
   const chev = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>';
-  box.innerHTML = `<h4 class="head" title="Arrasta para mover. Duplo clique repõe a posição."><span class="tbp-grip"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><circle cx="8" cy="6" r="1.6"/><circle cx="16" cy="6" r="1.6"/><circle cx="8" cy="12" r="1.6"/><circle cx="16" cy="12" r="1.6"/><circle cx="8" cy="18" r="1.6"/><circle cx="16" cy="18" r="1.6"/></svg></span><span class="sp">Atalaia</span><span id="tbp-cdh"></span><span id="tbp-badge"></span><span class="tbp-btn" id="tbp-min" title="Minimizar (Esc)" tabindex="0" role="button" aria-label="Minimizar ou abrir">${chev}</span></h4><nav class="tbp-nav" id="tbp-tabs" role="tablist"></nav><div class="widget_content"><div id="tbp-ctx"></div><div id="tbp-body"></div></div>`;
+  box.innerHTML = `<h4 class="head" title="${T('Arrasta para mover. Duplo clique repõe a posição.')}"><span class="tbp-grip"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><circle cx="8" cy="6" r="1.6"/><circle cx="16" cy="6" r="1.6"/><circle cx="8" cy="12" r="1.6"/><circle cx="16" cy="12" r="1.6"/><circle cx="8" cy="18" r="1.6"/><circle cx="16" cy="18" r="1.6"/></svg></span><span class="sp">Atalaia</span><span id="tbp-cdh"></span><span id="tbp-badge"></span><span class="tbp-btn" id="tbp-min" title="${T('Minimizar (Esc)')}" tabindex="0" role="button" aria-label="${T('Minimizar ou abrir')}">${chev}</span></h4><nav class="tbp-nav" id="tbp-tabs" role="tablist"></nav><div class="widget_content"><div id="tbp-ctx"></div><div id="tbp-body"></div></div>`;
   // position:fixed só fica preso ao ecrã se nenhum antepassado criar um bloco de contenção (transform, filter, contain...).
   // Se o body do jogo o fizer, o painel vai para o <html>
   const trapsFixed = el => { try { const s = getComputedStyle(el); return s.transform !== 'none' || s.filter !== 'none' || s.perspective !== 'none' || /paint|layout|strict|content/.test(s.contain || '') || /transform|filter|perspective/.test(s.willChange || ''); } catch (e) { return false; } };
@@ -250,7 +282,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
       clearTimeout(rt); rt = setTimeout(() => { const r = box.getBoundingClientRect(); autoSz = null; setG('tbp_size', { w: Math.round(r.width), h: Math.round(r.height) }); box.style.width = Math.round(r.width) + 'px'; fitH(Math.round(r.height)); }, 600);
     }).observe(box);
   }
-  const TABS = [['agora', 'Resumo'], ['tropas', 'Tropas'], ['mapa', 'Vizinhos'], ['evol', 'Evolução'], ['plano', 'Plano'], ['envio', 'Envio']];
+  const TABS = [['agora', T('Resumo')], ['tropas', T('Tropas')], ['mapa', T('Vizinhos')], ['evol', T('Evolução')], ['plano', T('Plano')], ['envio', T('Envio')]];
   const ICO = {
     agora: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
     aqui: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/>',
@@ -266,7 +298,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
   // Qualquer clique do Atalaia num elemento do jogo passa por aqui. Recusa tudo o que cheire a Premium
   // (construção mais barata, conclusão paga, troca premium, PP). Se mesmo assim o jogo abrir uma pergunta
   // sobre pontos Premium nos 4 s seguintes, o Atalaia carrega em Cancelar.
-  const PP_RE = /premium|\bpp\b|btn-bcr|\bbcr\b|cheap|mais barat|instant|conclus[aã]o|finish|buy_|premium_exchange/i;
+  const PP_RE = /premium|\bpp\b|btn-bcr|\bbcr\b|cheap|mais barat|instant|conclus[aã]o|finish|complete now|immediately|buy_|premium_exchange/i;
   const isPremiumEl = el => { if (!el) return false; const s = [el.className, el.getAttribute && el.getAttribute('href'), el.getAttribute && el.getAttribute('onclick'), el.value, el.title, el.id, el.dataset && JSON.stringify(el.dataset), (el.textContent || '').slice(0, 80)].map(x => String(x || '')).join(' '); return PP_RE.test(s); };
   let ppWatch = null;
   const cancelPremiumAsk = () => {
@@ -277,8 +309,8 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
       const box2 = [...document.querySelectorAll('.popup_box, [id^="popup_box"], .confirmation-box, .ui-dialog')].filter(b => !box.contains(b) && b.textContent.length < 600 && /pontos premium|premium points/i.test(b.textContent) && b.querySelector('button, .btn')).sort((x, y) => x.textContent.length - y.textContent.length)[0];
       if (!box2) return false;
       const keep = box2.querySelector('input[type="checkbox"]'); if (keep && keep.checked) { keep.checked = false; keep.dispatchEvent(new Event('change', { bubbles: true })); }
-      const cancel = [...box2.querySelectorAll('button, .btn, a')].find(b => /cancelar|cancel|n[aã]o\b/i.test(b.textContent));
-      if (cancel) { cancel.click(); toast('O jogo pediu pontos Premium: cancelei. O Atalaia nunca os usa.', false); return true; }
+      const cancel = [...box2.querySelectorAll('button, .btn, a')].find(b => /cancelar|cancel|n[aã]o\b|^\s*no\b/i.test(b.textContent));
+      if (cancel) { cancel.click(); toast(T('O jogo pediu pontos Premium: cancelei. O Atalaia nunca os usa.'), false); return true; }
       return false;
     };
     const o = new MutationObserver(() => { if (check()) { o.disconnect(); } });
@@ -288,16 +320,16 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
   };
   const gameClick = el => {
     if (!el) return false;
-    if (isPremiumEl(el) || (el.form && isPremiumEl(el.form))) { toast('Bloqueado: esta ação usaria pontos Premium.', false); return false; }
+    if (isPremiumEl(el) || (el.form && isPremiumEl(el.form))) { toast(T('Bloqueado: esta ação usaria pontos Premium.'), false); return false; }
     cancelPremiumAsk(); el.click(); return true;
   };
   // Ações que apagam algo: o 1.º toque pede confirmação, o 2.º (até 4 s depois) faz
-  const confirmTwice = b => { if (b.dataset.armed && Date.now() - +b.dataset.armed < 4000) return true; b.dataset.armed = Date.now(); b.dataset.txt = b.dataset.txt || b.textContent; b.textContent = 'Confirmar?'; setTimeout(() => { if (b.isConnected) { b.textContent = b.dataset.txt; delete b.dataset.armed; } }, 4000); return false; };
+  const confirmTwice = b => { if (b.dataset.armed && Date.now() - +b.dataset.armed < 4000) return true; b.dataset.armed = Date.now(); b.dataset.txt = b.dataset.txt || b.textContent; b.textContent = T('Confirmar?'); setTimeout(() => { if (b.isConnected) { b.textContent = b.dataset.txt; delete b.dataset.armed; } }, 4000); return false; };
   const CARET = '<svg viewBox="0 0 24 24" class="tbp-caret" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   // Menu do 1.º botão: ecrãs do jogo, abertos diretamente (o ponto marca os que têm ferramentas do Atalaia)
-  const GO = () => [['overview', 'Aldeia', 'overview', 0], ['main', 'Edifício principal', 'main', 1], ['train', 'Recrutar', 'train', 1], ['am_farm', 'Assistente de Saque', 'am_farm', 1],
-    WORLD.scav ? ['scav', 'Busca', 'place&mode=scavenge', 1] : null, ['place', 'Praça de reuniões', 'place', 0], +V.buildings.market > 0 ? ['market', 'Mercado', 'market&mode=send', 1] : null,
-    +V.buildings.smith > 0 ? ['smith', 'Ferreiro', 'smith', 0] : null, ['inc', 'Ataques a chegar', 'overview_villages&mode=incomings&subtype=attacks', 0], ['map', 'Mapa', 'map', 0], ['report', 'Relatórios', 'report', 0]].filter(Boolean);
+  const GO = () => [['overview', T('Aldeia'), 'overview', 0], ['main', T('Edifício principal'), 'main', 1], ['train', T('Recrutar'), 'train', 1], ['am_farm', T('Assistente de Saque'), 'am_farm', 1],
+    WORLD.scav ? ['scav', T('Busca'), 'place&mode=scavenge', 1] : null, ['place', T('Praça de reuniões'), 'place', 0], +V.buildings.market > 0 ? ['market', T('Mercado'), 'market&mode=send', 1] : null,
+    +V.buildings.smith > 0 ? ['smith', T('Ferreiro'), 'smith', 0] : null, ['inc', T('Ataques a chegar'), 'overview_villages&mode=incomings&subtype=attacks', 0], ['map', T('Mapa'), 'map', 0], ['report', T('Relatórios'), 'report', 0]].filter(Boolean);
   const hereKey = () => screen === 'place' && mode === 'scavenge' ? 'scav' : screen === 'overview_villages' && mode === 'incomings' ? 'inc' : screen;
   const goEl = () => document.getElementById('tbp-go');
   function goMenu(force) {
@@ -306,7 +338,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     if (!open) { if (m) m.hidden = true; return; }
     if (!m) { m = document.createElement('div'); m.id = 'tbp-go'; m.className = 'tbp-go'; m.setAttribute('role', 'menu'); }
     if (m.parentElement !== box.parentElement) box.parentElement.appendChild(m); // mesmo sítio do painel (fixo a sério)
-    m.innerHTML = GO().map(([k, n, sc, tools]) => `<a role="menuitem" href="${link(sc)}"${k === hereKey() ? ' class="cur" aria-current="page"' : ''}>${esc(n)}${tools ? '<i class="tbp-dotm" title="Com ferramentas do Atalaia"></i>' : ''}</a>`).join('');
+    m.innerHTML = GO().map(([k, n, sc, tools]) => `<a role="menuitem" href="${link(sc)}"${k === hereKey() ? ' class="cur" aria-current="page"' : ''}>${esc(n)}${tools ? '<i class="tbp-dotm" title="' + T('Com ferramentas do Atalaia') + '"></i>' : ''}</a>`).join('');
     // fora do painel e por cima de tudo: alinhado ao 1.º botão, abre para onde houver espaço
     // Contas na parte visível (com zoom no telemóvel, o menu anula o zoom como o painel); nunca sai do ecrã
     const btn = box.querySelector('[data-tab="aqui"]') || $('tbp-tabs'), r = btn.getBoundingClientRect(), f = fixedArea() || { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
@@ -327,5 +359,5 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
   const navIco = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO.aqui}</svg>`;
   let tab = getG('tbp_tab', 'agora'), view = null;
   // Ferramentas do ecrã atual ficam num separador próprio; os outros separadores estão sempre à mão
-  const ctxName = () => ({ am_farm: 'Saque', train: 'Recrutar', barracks: 'Quartel', stable: 'Estábulo', main: 'Principal', smith: 'Ferreiro', overview: 'Aldeia', market: 'Mercado' })[screen] || (screen === 'place' ? (mode === 'scavenge' ? 'Busca' : 'Praça') : 'Este ecrã');
+  const ctxName = () => ({ am_farm: T('Saque'), train: T('Recrutar'), barracks: T('Quartel'), stable: T('Estábulo'), main: T('Principal'), smith: T('Ferreiro'), overview: T('Aldeia'), market: T('Mercado') })[screen] || (screen === 'place' ? (mode === 'scavenge' ? T('Busca') : T('Praça')) : T('Este ecrã'));
 
