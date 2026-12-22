@@ -231,6 +231,8 @@ Object.assign(EN, {
       // Modelos A e B: lidos dos botões do próprio assistente (e guardados para quando a lista estiver vazia)
       const tpl = (() => { const o = Object.assign({}, get('fa_tpl', {})); let found = false; ['a', 'b'].forEach(m => { const a = document.querySelector('#plunder_list a.farm_icon_' + m + '[onclick]'); const mm = a && (a.getAttribute('onclick') || '').match(/sendUnits\(\s*this\s*,\s*\d+\s*,\s*(\d+)/); if (mm) { o[m] = +mm[1]; found = true; } }); if (found) set('fa_tpl', o); return o; })();
       (() => { const lc = {}; const ins = [...document.querySelectorAll('input[name^="light["]')]; ins.forEach((i, n) => { const id = +((i.name.match(/\[(\d+)\]/) || [])[1] || 0); const v = +i.value || 0; if (id && id === tpl.a) lc.a = v; else if (id && id === tpl.b) lc.b = v; else if (n === 0 && lc.a == null) lc.a = v; else if (n === 1 && lc.b == null) lc.b = v; }); if (lc.a != null) set('fa_lc', lc); })();
+      // Tropas de cada modelo (por id): cada envio aceite tira-as logo de casa, sem reler a página da busca
+      (() => { const fu = {}; document.querySelectorAll('input[name*="["]').forEach(i => { const m = i.name.match(/^(\w+)\[(\d+)\]$/); if (!m || !U[m[1]]) return; const n = +i.value || 0; if (n > 0) (fu[m[2]] = fu[m[2]] || {})[m[1]] = n; }); if (Object.keys(fu).length) set('fa_units', fu); })();
       const sentNow = new Map(); // id -> [{ t, m }] enviados daqui nesta página
       const faSend = (btn, id, m) => {
         const AM = W.Accountmanager, t = tpl[m];

@@ -53,9 +53,11 @@
     const live = { train: () => { const v = parseTrainSplit(document); if (v) { set('d_barracks', v.barracks); if (+V.buildings.stable > 0) set('d_stable', v.stable); } }, main: () => { const v = parseMain(document); if (v) { set('d_main', v); set('queue', v.q); } }, barracks: () => { const v = parseTrain(document); if (v) set('d_barracks', v); }, stable: () => { const v = parseTrain(document); if (v) set('d_stable', v); }, smith: () => { const v = parseSmith(document.documentElement.innerHTML, document); if (v) set('d_smith', v); }, overview: () => set('d_cmds', parseCmds(document)) };
     // Busca: os dados vêm no código da página e mostram o estado de quando a página abriu. Lê-se só ao abrir;
     // os envios seguintes atualizam pela resposta do jogo (abaixo), senão regravava dados velhos como se fossem novos.
-    const scavPage = screen === 'place' && mode === 'scavenge';
+    // O mesmo no Ferreiro (níveis no código da página): lê-se ao abrir e, depois de uma pesquisa, uma leitura da página.
+    const scavPage = screen === 'place' && mode === 'scavenge', staleHtml = scavPage || screen === 'smith';
     if (scavPage) { try { const v = parseScav(document.documentElement.innerHTML); if (v) set('d_scav', v); } catch (e) {} }
-    const fn = scavPage ? null : live[screen];
+    if (screen === 'smith' && live.smith) { try { live.smith(); } catch (e) {} }
+    const fn = staleHtml ? null : live[screen];
     const target = document.querySelector('#content_value');
     const keyOf = screen === 'place' && mode === 'scavenge' ? 'd_scav' : screen === 'overview' ? 'd_cmds' : screen === 'train' ? 'd_barracks' : 'd_' + screen;
     const sig = () => { const d = get(keyOf, null); if (!d) return ''; const c = Object.assign({}, d); delete c.t; return JSON.stringify(c); };
@@ -87,7 +89,7 @@
       if (sc === 'smith') return ['smith'];
       return [];
     };
-    const mine = screen === 'overview' ? 'cmds' : screen;
+    const mine = (screen === 'place' && mode === 'scavenge') || screen === 'smith' ? '' : screen === 'overview' ? 'cmds' : screen; // estas duas releem-se por pedido (dados no código da página)
     let pend = new Set(), tm = null;
     const run = async () => {
       tm = null; syncGD();
@@ -102,6 +104,8 @@
     };
     // Junta ações seguidas (ex.: vários envios no assistente) numa só leitura, no máximo uma a cada 8 s
     let lastRun = 0;
+    const qOf = data => { let q = data; try { if (q && typeof q === 'object') q = (W.jQuery || W.$).param(q); } catch (e) { q = ''; } const o = {}; String(q || '').split('&').forEach(kv => { const [k0, v0] = kv.split('='); try { o[decodeURIComponent((k0 || '').replace(/\+/g, ' '))] = decodeURIComponent((v0 || '').replace(/\+/g, ' ')); } catch (e) {} }); return o; };
+    const jsOf = xhr => { if (!xhr || xhr.status !== 200) return null; try { const js = JSON.parse(String(xhr.responseText || '')); return js && !js.error && !(js.response && js.response.error) ? js : null; } catch (e) { return null; } };
     // Envio de buscas: lê o que foi pedido e o que o jogo respondeu e atualiza logo, sem pedir nada ao servidor.
     // Se a resposta não se deixar ler, cai no caminho normal: uma só leitura da página da busca, pouco depois.
     const scavSent = (url, data, xhr) => {
@@ -109,10 +113,8 @@
       const txt = String(xhr.responseText || ''); let js = null; try { js = JSON.parse(txt); } catch (e) {}
       if (!js || js.error) return false;
       const full = parseScav(txt); if (full) { set('d_scav', full); return true; }
-      let q = data; try { if (q && typeof q === 'object') q = (W.jQuery || W.$).param(q); } catch (e) { q = ''; }
       const reqs = [];
-      String(q || '').split('&').forEach(kv => {
-        const [k0, v0] = kv.split('='); let k = '', v = ''; try { k = decodeURIComponent((k0 || '').replace(/\+/g, ' ')); v = decodeURIComponent((v0 || '').replace(/\+/g, ' ')); } catch (e) { return; }
+      Object.entries(qOf(data)).forEach(([k, v]) => {
         const m = k.match(/^squad_requests\[(\d+)\]\[(.+)\]$/); if (!m) return;
         const r = reqs[+m[1]] = reqs[+m[1]] || { units: {} }, f = m[2];
         if (f === 'option_id') r.i = +v - 1; else if (f === 'village_id') r.v = +v;
@@ -124,7 +126,18 @@
       if (n) { set('d_scav', n); return true; }
       return false;
     };
-    const onAjax = (url, data, xhr) => { url = String(url || ''); let done = false; try { done = scavSent(url, data, xhr); } catch (e) { console.error('[Atalaia]', e); } if (done) { safeRender(); return; } affects(url).forEach(k => pend.add(k)); clearTimeout(tm); tm = setTimeout(() => { lastRun = Date.now(); run(); }, Math.max(1500, lastRun + 8000 - Date.now())); };
+    // Assistente de Saque: envio aceite com um modelo conhecido tira logo as tropas desse modelo de casa
+    const farmSent = (url, data, xhr) => {
+      if (!/screen=am_farm/.test(url) || !/ajaxaction=farm\b/.test(url)) return false;
+      const js = jsOf(xhr), d = get('d_scav', null); if (!js || !d || !d.home) return false;
+      const cu = (js.response && js.response.current_units) || js.current_units;
+      if (isObj(cu) && Object.keys(cu).some(u => U[u])) { const home = {}; Object.keys(cu).forEach(u => { if (U[u]) home[u] = Math.max(0, +cu[u] || 0); }); set('d_scav', Object.assign({}, d, { t: Date.now(), home, loc: 1 })); return true; }
+      const q = qOf(data), tu = (get('fa_units', null) || {})[q.template_id]; if (!isObj(tu)) return false;
+      const home = Object.assign({}, d.home); Object.keys(tu).forEach(u => { home[u] = Math.max(0, (home[u] || 0) - (+tu[u] || 0)); });
+      set('d_scav', Object.assign({}, d, { t: Date.now(), home, loc: 1 })); return true;
+    };
+    let rtm = null; const soonRender = () => { clearTimeout(rtm); rtm = setTimeout(safeRender, 250); };
+    const onAjax = (url, data, xhr) => { url = String(url || ''); let done = false, farm = false; try { done = scavSent(url, data, xhr); farm = !done && farmSent(url, data, xhr); } catch (e) { console.error('[Atalaia]', e); } if (done) { safeRender(); return; } if (farm) soonRender(); affects(url).filter(k => !(farm && k === 'scav')).forEach(k => pend.add(k)); clearTimeout(tm); tm = setTimeout(() => { lastRun = Date.now(); run(); }, Math.max(1500, lastRun + 8000 - Date.now())); };
     try { const jq = W.jQuery || W.$; if (jq) jq(W.document).ajaxComplete(toPage(function (ev, xhr, o) { onAjax(o && o.url, o && o.data, xhr); })); } catch (e) {}
   }
 

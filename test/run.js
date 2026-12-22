@@ -187,6 +187,15 @@ console.log('Busca enviada');
   const t0 = Math.round(api.scavDur({ spear: 120 }, 0, c)); ok(t0 > 1800 && n.opts[0].ret === NOW + t0 * 1000, 'busca enviada: regresso pela fórmula do jogo', [t0, n.opts[0].ret - NOW]);
   eq(api.scavAfterSend(d, [], c, NOW), null, 'busca enviada: sem pedidos não mexe');
 }
+{ // Ferreiro: os níveis no código da página não mudam depois de uma pesquisa: a página não os volta a gravar
+  const body = '<div id="content_value"><script>var t={"spear":{"id":"spear","name":"Lanceiro","level":"1","level_after":1}};</script><table><tr><td>x</td></tr></table></div>';
+  const { d, store, errs } = load({ screen: 'smith', body });
+  eq(errs, [], 'ferreiro: sem erros'); const k = Object.keys(store).find(x => /d_smith_50001$/.test(x));
+  ok(k && sv(store, 'd_smith_50001').lv.spear[1] === 1, 'ferreiro: lido ao abrir', k && store[k]);
+  store[k] = JSON.parse(JSON.stringify(store[k])); store[k].lv.spear = [1, 2];
+  d.querySelector('#content_value td').appendChild(d.createElement('span'));
+  pending.push(new Promise(r => setTimeout(r, 1000)).then(() => eq(store[k].lv.spear, [1, 2], 'ferreiro: mudanças na página não regravam os níveis velhos')));
+}
 console.log('Noite');
 { // Dia e noite pelo bónus noturno do mundo, não pelo sono gravado no plano
   const store = { plan_50001: { steps: [], sleep: [1, 10] } };
