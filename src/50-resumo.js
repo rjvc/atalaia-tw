@@ -144,13 +144,14 @@
     if (s) s.opts.forEach(o => { if (o.ret && o.ret <= now && o.units) Object.keys(o.units).forEach(u => { s.home[u] = (s.home[u] || 0) + (o.units[u] || 0); }); });
     if (s) {
       const running = s.opts.filter(o => o.ret && o.ret > now), free = s.opts.map((o, i) => (!o.locked && !(o.ret && o.ret > now)) ? i : -1).filter(i => i >= 0);
-      const homeCap = only(['spear', 'sword', 'axe', 'archer', 'heavy', 'knight']).reduce((a, u) => a + (s.home[u] || 0) * U[u][3], 0);
-      const parados = only(['spear', 'sword', 'archer', 'heavy']).filter(u => s.home[u]).map(u => uImg(u) + ' ' + s.home[u]).join(' ');
-      const lcH = s.home.light || 0, popH = scavPop(s.home), popNoLc = popH - lcH * U.light[2];
-      if (preSleep && free.length && popH >= SCAV_MIN_POP && (homeCap >= 100 || lcH)) {
+      // Só as tropas que iriam mesmo na busca (as marcadas na calculadora) e só se o jogo aceita (10 ou mais de população)
+      const lst = h => Object.keys(h).map(u => uImg(u) + ' ' + h[u]).join(' ');
+      const day = scavReady(s.home, free, false), nightR = scavReady(s.home, free, true), lcH = s.home.light || 0;
+      const capOf = h => Object.keys(h).reduce((a, u) => a + h[u] * U[u][3], 0), homeCap = capOf(day.units), parados = lst(day.units);
+      if (preSleep && nightR.ok && (capOf(nightR.units) >= 100 || lcH)) {
         const hh = Math.max(1, Math.round(W8.sec / 1800) / 2);
-        night(T('Busca até às {0}h: {1}', W8.e, parados + (lcH ? ' ' + uImg('light') + ' ' + lcH : '')), link('place') + '&mode=scavenge', ` data-scavh="${hh}"`);
-      } else if (free.length && homeCap >= 250 && popNoLc >= SCAV_MIN_POP) {
+        night(T('Busca até às {0}h: {1}', W8.e, lst(nightR.units)), link('place') + '&mode=scavenge', ` data-scavh="${hh}"`);
+      } else if (day.ok && homeCap >= 250) {
         if (!first) act(1, dot('y') + T('Lançar busca: {0} parados', parados), link('place') + '&mode=scavenge');
         else if (first.end - now > 45 * 60000) act(1, dot('y') + T('Só busca curta: tem de voltar antes das {0} ({1} parados)', clock(first.end - 10 * 60000), parados), link('place') + '&mode=scavenge');
       }
@@ -158,7 +159,7 @@
       const lcMin = Math.max(1, +((get('fa_lc', null) || {}).a || 1)), wn = wakeWindow();
       if (s.home.light && first) act(0, dot('r') + T('Tira os leves antes das {0}: {1} em casa (manda-os farmar)', clock(first.end), uImg('light') + ' ' + s.home.light), link('am_farm'));
       else if (preSleep) { /* leves vão na busca da noite */ }
-      else if (s.home.light >= lcMin && wn.inside && free.length && popH >= SCAV_MIN_POP) act(1, dot('b') + (s.home.light === 1 ? T('Noite: {0} leve parado: manda-o na busca longa até às {1}h', uImg('light') + ' ' + s.home.light, wn.e) : T('Noite: {0} leves parados: manda-os na busca longa até às {1}h', uImg('light') + ' ' + s.home.light, wn.e)), link('place') + '&mode=scavenge');
+      else if (s.home.light >= lcMin && wn.inside && nightR.ok) act(1, dot('b') + (s.home.light === 1 ? T('Noite: {0} leve parado: manda-o na busca longa até às {1}h', uImg('light') + ' ' + s.home.light, wn.e) : T('Noite: {0} leves parados: manda-os na busca longa até às {1}h', uImg('light') + ' ' + s.home.light, wn.e)), link('place') + '&mode=scavenge');
       else if (s.home.light >= lcMin) act(1, dot('y') + (s.home.light === 1 ? T('Farmar: {0} leve parado', uImg('light') + ' ' + s.home.light) : T('Farmar: {0} leves parados', uImg('light') + ' ' + s.home.light)), link('am_farm'));
       const li = s.opts.findIndex(o => o.locked);
       if (li >= 0 && s.opts[li].unlockT > now) run(T('Desbloqueio da busca'), s.opts[li].unlockT, link('place') + '&mode=scavenge');

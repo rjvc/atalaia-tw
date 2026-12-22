@@ -196,6 +196,14 @@ console.log('Busca enviada');
   d.querySelector('#content_value td').appendChild(d.createElement('span'));
   pending.push(new Promise(r => setTimeout(r, 1000)).then(() => eq(store[k].lv.spear, [1, 2], 'ferreiro: mudanças na página não regravam os níveis velhos')));
 }
+{ // Busca no Resumo: só sugere o que o jogo aceita (10 ou mais de população das tropas que vão)
+  const sc = home => ({ d_scav_50001: { t: NOW, home, opts: [{ locked: false }, { locked: false }, { locked: true }, { locked: true }] } });
+  const rows = (home, extra) => { const { api } = load({ store: Object.assign(sc(home), extra || {}) }); return api.rowsAgora().map(r => r.html || r.label || '').join(' | '); };
+  ok(!/Lançar busca|Busca até|Só busca curta/.test(rows({ spear: 9 })), '9 lanceiros: sem sugestão de busca');
+  ok(!/Lançar busca|Busca até/.test(rows({ spear: 9, knight: 1 }, { tbp_scav_cfg: { mode: 'max', h: 8, use: { spear: 1, knight: 0 } } })), '9 lanceiros + paladino desmarcado: sem sugestão');
+  const r2 = rows({ spear: 9, knight: 1 }); ok(/Lançar busca/.test(r2) && /unit_knight|knight/.test(r2), '9 lanceiros + paladino: sugere e mostra o paladino', r2);
+  ok(/Lançar busca/.test(rows({ spear: 10 })), '10 lanceiros: sugere');
+}
 console.log('Noite');
 { // Dia e noite pelo bónus noturno do mundo, não pelo sono gravado no plano
   const store = { plan_50001: { steps: [], sleep: [1, 10] } };

@@ -63,7 +63,7 @@ Object.assign(EN, {
     FA.key = FA.keyUp = null;
     const el = $('tbp-ctx');
     if (screen === 'place' && mode === 'scavenge') {
-      const cfg = getG('tbp_scav_cfg', { mode: 'max', h: 8, use: { spear: 1, sword: 1, axe: 1, archer: 1, light: 0, marcher: 0, heavy: 1, knight: 1 } });
+      const cfg = getG('tbp_scav_cfg', SCAV_CFG0());
       el.innerHTML = `<table class="vis"><tr><th colspan="2">${T('Calculadora de busca')} · <a href="${link('am_farm')}">${T('Assistente de Saque')}</a></th></tr><tr><td><select id="tbp-m"><option value="max">${T('Máximo por hora')}</option><option value="alvo">${T('Duração alvo (h)')}</option></select> <input type="number" id="tbp-hh" min="0" step="0.5" value="${cfg.h}" style="width:46px"></td><td><button class="btn" id="tbp-calc">${T('Recalcular')}</button></td></tr><tr><td colspan="2">${scavU().map(u => `<label style="white-space:nowrap"><input type="checkbox" data-u="${u}" ${cfg.use[u] ? 'checked' : ''}>${uImg(u)}</label>`).join(' ')}</td></tr></table><div id="tbp-sout"></div>`;
       $('tbp-m').value = cfg.mode;
       let current = null;

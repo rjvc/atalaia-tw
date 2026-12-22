@@ -19,6 +19,16 @@
     });
     return n;
   }
+  // Configuração da calculadora (que tropas vão na busca), a mesma no Resumo e na página da busca
+  const SCAV_CFG0 = () => ({ mode: 'max', h: 8, use: { spear: 1, sword: 1, axe: 1, archer: 1, light: 0, marcher: 0, heavy: 1, knight: 1 } });
+  // Tropas em casa que iriam mesmo numa busca (as marcadas na calculadora; leves só se withLc) e se o jogo aceita:
+  // pelo menos uma opção livre com 10 ou mais de população. É isto que o Resumo mostra, nada mais.
+  function scavReady(home, free, withLc) {
+    const use = getG('tbp_scav_cfg', SCAV_CFG0()).use || {}, h = {};
+    scavU().forEach(u => { if ((home[u] || 0) > 0 && (u === 'light' ? withLc || use.light : use[u] !== 0)) h[u] = home[u]; });
+    const p = free.length ? scavPlan(h, free, { d1: 0.45, d2: 1800, d3: 0.8 }, 'max', 8) : null;
+    return { units: h, pop: scavPop(h), ok: !!(p && p.out.some(o => o.R > 0 && scavPop(o.units) >= SCAV_MIN_POP)) };
+  }
   const scavPop = units => scavU().reduce((a, u) => a + (units[u] || 0) * U[u][2], 0);
   function scavPlan(home, free, c, modeS, targetH) {
     if (scavPop(home) < SCAV_MIN_POP) return null;

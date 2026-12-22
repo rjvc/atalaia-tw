@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.2.5
+// @version      6.2.6
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -871,6 +871,16 @@
     });
     return n;
   }
+  // Configuração da calculadora (que tropas vão na busca), a mesma no Resumo e na página da busca
+  const SCAV_CFG0 = () => ({ mode: 'max', h: 8, use: { spear: 1, sword: 1, axe: 1, archer: 1, light: 0, marcher: 0, heavy: 1, knight: 1 } });
+  // Tropas em casa que iriam mesmo numa busca (as marcadas na calculadora; leves só se withLc) e se o jogo aceita:
+  // pelo menos uma opção livre com 10 ou mais de população. É isto que o Resumo mostra, nada mais.
+  function scavReady(home, free, withLc) {
+    const use = getG('tbp_scav_cfg', SCAV_CFG0()).use || {}, h = {};
+    scavU().forEach(u => { if ((home[u] || 0) > 0 && (u === 'light' ? withLc || use.light : use[u] !== 0)) h[u] = home[u]; });
+    const p = free.length ? scavPlan(h, free, { d1: 0.45, d2: 1800, d3: 0.8 }, 'max', 8) : null;
+    return { units: h, pop: scavPop(h), ok: !!(p && p.out.some(o => o.R > 0 && scavPop(o.units) >= SCAV_MIN_POP)) };
+  }
   const scavPop = units => scavU().reduce((a, u) => a + (units[u] || 0) * U[u][2], 0);
   function scavPlan(home, free, c, modeS, targetH) {
     if (scavPop(home) < SCAV_MIN_POP) return null;
@@ -1648,13 +1658,14 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     if (s) s.opts.forEach(o => { if (o.ret && o.ret <= now && o.units) Object.keys(o.units).forEach(u => { s.home[u] = (s.home[u] || 0) + (o.units[u] || 0); }); });
     if (s) {
       const running = s.opts.filter(o => o.ret && o.ret > now), free = s.opts.map((o, i) => (!o.locked && !(o.ret && o.ret > now)) ? i : -1).filter(i => i >= 0);
-      const homeCap = only(['spear', 'sword', 'axe', 'archer', 'heavy', 'knight']).reduce((a, u) => a + (s.home[u] || 0) * U[u][3], 0);
-      const parados = only(['spear', 'sword', 'archer', 'heavy']).filter(u => s.home[u]).map(u => uImg(u) + ' ' + s.home[u]).join(' ');
-      const lcH = s.home.light || 0, popH = scavPop(s.home), popNoLc = popH - lcH * U.light[2];
-      if (preSleep && free.length && popH >= SCAV_MIN_POP && (homeCap >= 100 || lcH)) {
+      // Só as tropas que iriam mesmo na busca (as marcadas na calculadora) e só se o jogo aceita (10 ou mais de população)
+      const lst = h => Object.keys(h).map(u => uImg(u) + ' ' + h[u]).join(' ');
+      const day = scavReady(s.home, free, false), nightR = scavReady(s.home, free, true), lcH = s.home.light || 0;
+      const capOf = h => Object.keys(h).reduce((a, u) => a + h[u] * U[u][3], 0), homeCap = capOf(day.units), parados = lst(day.units);
+      if (preSleep && nightR.ok && (capOf(nightR.units) >= 100 || lcH)) {
         const hh = Math.max(1, Math.round(W8.sec / 1800) / 2);
-        night(T('Busca até às {0}h: {1}', W8.e, parados + (lcH ? ' ' + uImg('light') + ' ' + lcH : '')), link('place') + '&mode=scavenge', ` data-scavh="${hh}"`);
-      } else if (free.length && homeCap >= 250 && popNoLc >= SCAV_MIN_POP) {
+        night(T('Busca até às {0}h: {1}', W8.e, lst(nightR.units)), link('place') + '&mode=scavenge', ` data-scavh="${hh}"`);
+      } else if (day.ok && homeCap >= 250) {
         if (!first) act(1, dot('y') + T('Lançar busca: {0} parados', parados), link('place') + '&mode=scavenge');
         else if (first.end - now > 45 * 60000) act(1, dot('y') + T('Só busca curta: tem de voltar antes das {0} ({1} parados)', clock(first.end - 10 * 60000), parados), link('place') + '&mode=scavenge');
       }
@@ -1662,7 +1673,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
       const lcMin = Math.max(1, +((get('fa_lc', null) || {}).a || 1)), wn = wakeWindow();
       if (s.home.light && first) act(0, dot('r') + T('Tira os leves antes das {0}: {1} em casa (manda-os farmar)', clock(first.end), uImg('light') + ' ' + s.home.light), link('am_farm'));
       else if (preSleep) { /* leves vão na busca da noite */ }
-      else if (s.home.light >= lcMin && wn.inside && free.length && popH >= SCAV_MIN_POP) act(1, dot('b') + (s.home.light === 1 ? T('Noite: {0} leve parado: manda-o na busca longa até às {1}h', uImg('light') + ' ' + s.home.light, wn.e) : T('Noite: {0} leves parados: manda-os na busca longa até às {1}h', uImg('light') + ' ' + s.home.light, wn.e)), link('place') + '&mode=scavenge');
+      else if (s.home.light >= lcMin && wn.inside && nightR.ok) act(1, dot('b') + (s.home.light === 1 ? T('Noite: {0} leve parado: manda-o na busca longa até às {1}h', uImg('light') + ' ' + s.home.light, wn.e) : T('Noite: {0} leves parados: manda-os na busca longa até às {1}h', uImg('light') + ' ' + s.home.light, wn.e)), link('place') + '&mode=scavenge');
       else if (s.home.light >= lcMin) act(1, dot('y') + (s.home.light === 1 ? T('Farmar: {0} leve parado', uImg('light') + ' ' + s.home.light) : T('Farmar: {0} leves parados', uImg('light') + ' ' + s.home.light)), link('am_farm'));
       const li = s.opts.findIndex(o => o.locked);
       if (li >= 0 && s.opts[li].unlockT > now) run(T('Desbloqueio da busca'), s.opts[li].unlockT, link('place') + '&mode=scavenge');
@@ -2257,7 +2268,7 @@ Object.assign(EN, {
     FA.key = FA.keyUp = null;
     const el = $('tbp-ctx');
     if (screen === 'place' && mode === 'scavenge') {
-      const cfg = getG('tbp_scav_cfg', { mode: 'max', h: 8, use: { spear: 1, sword: 1, axe: 1, archer: 1, light: 0, marcher: 0, heavy: 1, knight: 1 } });
+      const cfg = getG('tbp_scav_cfg', SCAV_CFG0());
       el.innerHTML = `<table class="vis"><tr><th colspan="2">${T('Calculadora de busca')} · <a href="${link('am_farm')}">${T('Assistente de Saque')}</a></th></tr><tr><td><select id="tbp-m"><option value="max">${T('Máximo por hora')}</option><option value="alvo">${T('Duração alvo (h)')}</option></select> <input type="number" id="tbp-hh" min="0" step="0.5" value="${cfg.h}" style="width:46px"></td><td><button class="btn" id="tbp-calc">${T('Recalcular')}</button></td></tr><tr><td colspan="2">${scavU().map(u => `<label style="white-space:nowrap"><input type="checkbox" data-u="${u}" ${cfg.use[u] ? 'checked' : ''}>${uImg(u)}</label>`).join(' ')}</td></tr></table><div id="tbp-sout"></div>`;
       $('tbp-m').value = cfg.mode;
       let current = null;
@@ -2603,7 +2614,7 @@ Object.assign(EN, {
     const on = (id, ev, fn) => { const e = $(id); if (e) e.addEventListener(ev, fn); };
     box.querySelectorAll('#tbp-body [data-mark]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.mark, mk = getG('tbp_incmark', {}); if (!mk[id]) mk[id] = 'real'; else if (mk[id] === 'real') mk[id] = 'fake'; else delete mk[id]; setG('tbp_incmark', mk); render(); }));
     // Busca da noite: abre a calculadora já em "duração alvo" até à hora de acordar
-    box.querySelectorAll('#tbp-body [data-scavh]').forEach(a => a.addEventListener('click', () => { const c = Object.assign({ mode: 'max', h: 8, use: { spear: 1, sword: 1, axe: 1, archer: 1, light: 0, marcher: 0, heavy: 1, knight: 1 } }, getG('tbp_scav_cfg', {})); c.mode = 'alvo'; c.h = +a.dataset.scavh; c.use = Object.assign({}, c.use, { light: 1 }); setG('tbp_scav_cfg', c); }));
+    box.querySelectorAll('#tbp-body [data-scavh]').forEach(a => a.addEventListener('click', () => { const c = Object.assign(SCAV_CFG0(), getG('tbp_scav_cfg', {})); c.mode = 'alvo'; c.h = +a.dataset.scavh; c.use = Object.assign({}, c.use, { light: 1 }); setG('tbp_scav_cfg', c); }));
     // Snipe a partir de um ataque: hora de regresso 1 s antes da chegada, e abre o separador Envio
     box.querySelectorAll('#tbp-body [data-snipe]').forEach(a => a.addEventListener('click', () => { const t = new Date(+a.dataset.snipe - 1000); const sv = getG('tbp_sendcfg', {}); sv.cr = t.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.000'; setG('tbp_sendcfg', sv); openDet.add(T('Snipe por cancelamento')); view = tab = 'envio'; setG('tbp_tab', tab); render(); toast(T('Hora de regresso: 1 s antes do ataque. Indica a saída do teu comando.')); }));
     // Conta: função de cada aldeia, plano-modelo e operação
