@@ -55,31 +55,40 @@
   }
   // Mercado: o que sobra pelo que falta para a próxima obra do plano (só quando acelera a obra)
   // "As suas ofertas" (separador Criar ofertas): recurso oferecido, pedido, quantidade por oferta e número de ofertas
+  // Também lê os mercadores livres ("Comerciantes: 3/10"). Sem tabela mas com o formulário de criar ofertas = nenhuma
+  // oferta aberta (lista vazia, para não ficar a contar ofertas antigas já aceites ou retiradas).
   function parseOffers(doc) {
+    const mm = (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').match(GT.merchants), m = mm ? [+mm[1], +mm[2]] : null;
     const t = [...doc.querySelectorAll('table')].find(x => { const h = x.querySelector('tr'); return h && GT.offerHead.every(re => re.test(h.textContent)); });
-    if (!t) return null;
+    if (!t) { const form = doc.querySelector('input[name="sell"], input[name="buy"]') || [...doc.querySelectorAll('input[type="radio"]')].filter(r => RC.includes(r.value)).length >= 6; return form ? { t: Date.now(), list: [], m } : null; }
     const resOf = c => { const s = [...c.querySelectorAll('span, img')].map(e => (e.className || '') + ' ' + (e.getAttribute('src') || '')).join(' '); const k = RC.findIndex(x => new RegExp('\\b' + x + '\\b|/' + x + '\\.').test(s)); return k; };
     const list = [];
     [...t.rows].slice(1).forEach(tr => { const c = tr.cells; if (c.length < 4) return; const ci = [...c].findIndex(x => resOf(x) >= 0); if (ci < 0 || !c[ci + 1]) return;
       const from = resOf(c[ci]), to = resOf(c[ci + 1]), n = numIn(c[ci].textContent), q = numIn(c[ci + 2] ? c[ci + 2].textContent : '1') || 1;
       if (from >= 0 && to >= 0 && n > 0) list.push({ from, to, n, q }); });
-    return { t: Date.now(), list };
+    return { t: Date.now(), list, m };
   }
+  // Mercadores por nível do Mercado (tabela do jogo) e mercadores presos nas ofertas abertas (1 por cada 1000)
+  const MERCH = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 19, 26, 35, 46, 59, 74, 91, 110, 131, 154, 179, 206, 235];
   function marketAdvice() {
     if (!(+V.buildings.market > 0)) return null;
     const nb = nextBuildCost(); if (!nb) return null;
     // ofertas tuas ainda abertas: o recurso pedido conta como se já tivesse chegado (não se sugere outra igual)
-    const of = get('d_offers', null), pend = [0, 0, 0];
-    if (of && Date.now() - of.t < 6 * 3600000) of.list.forEach(x => { pend[x.to] += x.n * x.q; });
+    // Ofertas abertas (lidas no separador Criar ofertas e pela sincronização): o pedido conta como já recebido, para não
+    // sugerir outra igual. Os mercadores livres lidos só valem se a leitura for recente (menos de 1 h).
+    const of = get('d_offers', null), age = of ? Date.now() - of.t : Infinity, fresh = age < 3600000, pend = [0, 0, 0];
+    let open = 0, busy = 0;
+    if (age < 6 * 3600000) of.list.forEach(x => { pend[x.to] += x.n * x.q; open += x.q; busy += Math.ceil(x.n / 1000) * x.q; });
     const r = res().map((x, k) => x + pend[k]), p = prod(), c = nb.c, def = c.map((x, k) => x - r[k]), sur = c.map((x, k) => r[k] - pend[k] - x);
     const to = def.indexOf(Math.max(...def)), from = sur.indexOf(Math.max(...sur));
     if (def[to] <= 0 || sur[from] <= 0 || to === from) return null;
-    const merchants = Math.min(+V.buildings.market, 10);
+    // mercadores livres: lidos no mercado (já descontam as ofertas); senão, os do nível menos os presos nas ofertas
+    const lvl = Math.min(+V.buildings.market, MERCH.length - 1), merchants = fresh && Array.isArray(of.m) && isNum(of.m[0]) ? of.m[0] : Math.max(0, MERCH[lvl] - busy);
     const n = Math.min(def[to], sur[from], merchants * 1000);
     const eta = arr => Math.max(0, ...c.map((x, k) => (x - arr[k]) / (p[k] || 1e-9)));
     const after = r.slice(); after[to] += n; after[from] -= n;
     if (n < 300 || eta(r) - eta(after) < 900) return null;
-    return { from, to, n: Math.ceil(n / 100) * 100, nb, saves: eta(r) - eta(after) };
+    return { from, to, n: Math.min(Math.ceil(n / 100) * 100, merchants * 1000), nb, saves: eta(r) - eta(after), open, merchants };
   }
 
   // Criar oferta no mercado (separador "Criar ofertas"): oferece n de um recurso por n de outro, 1 oferta, e carrega em Criar.

@@ -1,4 +1,5 @@
   Object.assign(EN, {
+    '(já conta {0} ofertas abertas)': '(already counts {0} open offers)',
     '{0} ataques reais às {1}': '{0} real attacks at {1}', '{0} ataque real às {1}': '{0} real attack at {1}', 'defesa em busca até às {0}': 'defence out scavenging until {0}',
     '{0} por analisar': '{0} to analyse', '{0} ataques a outras aldeias': '{0} attacks on other villages', '{0} ataque a outras aldeias': '{0} attack on other villages',
     'cavalaria a chegar': 'cavalry incoming', '{0} conquistou a {1} campos': '{0} conquered a village {1} fields away', '{0} ({1} pts) a {2} campos': '{0} ({1} pts) {2} fields away', 'sem tribo': 'no tribe',
@@ -166,7 +167,7 @@
     } else if (!w.inside && w.tS - now < 3 * 3600000) { const exc = r.map((x, k) => Math.round(x + p[k] * w.sec - cap)); if (exc.some(x => x > 0)) act(1, dot('b') + T('Antes de dormir, gasta {0}', exc.map((x, k) => x > 0 ? rIco(k) + fmt(x) : '').join(' ')), link('train')); }
     // Mercado
     const mk = marketAdvice();
-    if (mk) act(1, dot('y') + T('Mercado: oferece {0} {1} por {2} {3} <span class="mut">{4} {5} {6} mais cedo</span>', rIco(mk.from), fmt(mk.n), rIco(mk.to), fmt(mk.n), bName(mk.nb.b), mk.nb.L, hm(mk.saves)), link('market') + '&mode=own_offer');
+    if (mk) act(1, dot('y') + T('Mercado: oferece {0} {1} por {2} {3} <span class="mut">{4} {5} {6} mais cedo</span>', rIco(mk.from), fmt(mk.n), rIco(mk.to), fmt(mk.n), bName(mk.nb.b), mk.nb.L, hm(mk.saves)) + (mk.open ? ' <span class="mut">' + T('(já conta {0} ofertas abertas)', mk.open) + '</span>' : ''), link('market') + '&mode=own_offer');
     // Batedores em casa
     if (s && s.home) { const rcf = recommend().cfg, spH = s.home.spy || 0, spT = unitTot('spy') || 0; if (rcf.spy && spT >= rcf.spy && spH < rcf.spy) act(1, dot('y') + T('Batedores em casa: {0} de {1} <span class="mut">os outros estão fora</span>', spH, rcf.spy), link('place') + '&mode=units'); }
     return rows.sort((a, b) => a.sev - b.sev);

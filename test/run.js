@@ -335,6 +335,24 @@ const ACCP = { 'mode=prod': fx('acc-prod.html'), 'mode=buildings': fx('acc-build
   eq(errs, [], 'ofertas: sem erros'); eq(sv(store, 'd_offers_50001') && sv(store, 'd_offers_50001').list, [{ from: 0, to: 1, n: 1100, q: 1 }], 'ofertas: lidas de "As suas ofertas"');
   eq([api.marketAdvice(), !!d.getElementById('tbp-mko')], [null, false], 'ofertas: a mesma oferta não é sugerida outra vez');
 }
+{ // Ofertas abertas: leitura vazia limpa as antigas, mercadores livres e sincronização
+  const base = { screen: 'market', mode: 'own_offer', village: { wood: 5000, stone: 100, iron: 3000, stone_prod: 0.01, buildings: { main: '10', farm: '11', storage: '10', wall: '10', barracks: '5', smith: '5', market: '3', place: '1', wood: '11', stone: '11', iron: '11' } } };
+  const plan = { plan_50001: { steps: [{ t: 'build', b: 'wall', lvl: 11 }] } };
+  const form = '<form><input name="sell" type="text"><input type="radio" name="res_sell" value="wood"><input type="radio" name="res_sell" value="stone"><input type="radio" name="res_sell" value="iron"><input name="buy" type="text"><input type="radio" name="res_buy" value="wood"><input type="radio" name="res_buy" value="stone"><input type="radio" name="res_buy" value="iron"></form>';
+  const old = { t: NOW - 600000, list: [{ from: 0, to: 1, n: 3000, q: 2 }] };
+  const { store } = load(Object.assign({}, base, { body: '<div id="content_value">Comerciantes: 2/3 ' + form + '</div>', store: Object.assign({ d_offers_50001: old }, plan) }));
+  eq(sv(store, 'd_offers_50001') && [sv(store, 'd_offers_50001').list, sv(store, 'd_offers_50001').m], [[], [2, 3]], 'ofertas: página sem ofertas limpa as antigas e lê os mercadores');
+  const { api: a1 } = load(Object.assign({}, base, { screen: 'overview', mode: '', store: Object.assign({ d_offers_50001: { t: NOW, list: [], m: [1, 3] } }, plan) }));
+  const m1 = a1.marketAdvice(); ok(m1 && m1.n <= 1000 && m1.merchants === 1, 'ofertas: limitado aos mercadores livres lidos', m1);
+  // sem leitura dos mercadores: nível 3 = 3 mercadores, menos 2 presos numa oferta de 1100
+  const { api: a2 } = load(Object.assign({}, base, { screen: 'overview', mode: '', store: Object.assign({ d_offers_50001: { t: NOW, list: [{ from: 2, to: 0, n: 1100, q: 1 }] } }, plan) }));
+  const m2 = a2.marketAdvice(); ok(m2 && m2.merchants === 1 && m2.n <= 1000 && m2.open === 1, 'ofertas: mercadores presos nas ofertas descontados', m2);
+  const { api: a3 } = load(Object.assign({}, base, { screen: 'overview', mode: '', store: Object.assign({ d_offers_50001: { t: NOW, list: [{ from: 2, to: 0, n: 3000, q: 1 }] } }, plan) }));
+  eq(a3.marketAdvice(), null, 'ofertas: sem mercadores livres não sugere');
+  // a sincronização lê "Criar ofertas" e substitui as ofertas antigas
+  const { api: a4, store: s4 } = load(Object.assign({}, base, { screen: 'overview', mode: '', store: Object.assign({ d_offers_50001: old, tbp_auto: false }, plan), pages: { 'mode=own_offer': '<html><body><div id="content_value">Comerciantes: 3/3 ' + form + '</div></body></html>' } }));
+  pending.push(a4.refresh(true).then(() => { eq(sv(s4, 'd_offers_50001') && sv(s4, 'd_offers_50001').list, [], 'ofertas: sincronização atualiza as ofertas abertas'); }));
+}
 { // Recrutar no telemóvel: blocos por unidade, "na aldeia/total" por baixo da imagem (leves fora a farmar)
   const blk = (u, nm, a, b) => `<div class="unit-block"><div class="img"><img src="/graphic/unit/unit_${u}.webp"><div>${a}/${b}</div></div><div><b>${nm}</b><div>50 30 10</div><input name="${u}" type="text"> <a href="#">(5)</a></div></div>`;
   const body = `<div id="content_value"><table><tr><td><h2>Recrutamento</h2><form id="train_form">${blk('spear', 'Lanceiro', 4, 123)}${blk('sword', 'Espadachim', 0, 57)}${blk('spy', 'Batedor', 30, 30)}${blk('light', 'Cavalaria leve', 0, 28)}<input type="submit" value="Recrutar"></form></td></tr></table></div>`;

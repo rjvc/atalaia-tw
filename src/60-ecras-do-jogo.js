@@ -1,4 +1,5 @@
 Object.assign(EN, {
+    '(já conta {0} ofertas abertas)': '(already counts {0} open offers)',
     'Calculadora de busca': 'Scavenging calculator', 'Assistente de Saque': 'Farm Assistant', 'Máximo por hora': 'Maximum per hour', 'Duração alvo (h)': 'Target duration (h)', 'Recalcular': 'Recalculate',
     'Menos de {0} de população marcada em casa: o jogo não aceita a busca.': 'Less than {0} population selected at home: the game will not accept scavenging.',
     'Sem opções livres ou sem tropas marcadas em casa.': 'No free options or no troops selected at home.',
@@ -315,7 +316,7 @@ Object.assign(EN, {
       setG('tbp_mkoffer', null); // limpa pedidos automáticos de versões anteriores: só o botão cria ofertas
       const mk = marketAdvice();
       if (mk) {
-        el.innerHTML = `<table class="vis"><tr><th>${T('Oferta sugerida')}</th></tr><tr><td>${T('{0} {1} por {2} {3}', rIco(mk.from), fmt(mk.n), rIco(mk.to), fmt(mk.n))} <span class="mut">${T('{0} {1} {2} mais cedo', esc(bName(mk.nb.b)), mk.nb.L, hm(mk.saves))}</span> <button class="btn btn-confirm-yes" type="button" id="tbp-mko">${T('Criar oferta')}</button></td></tr></table>`;
+        el.innerHTML = `<table class="vis"><tr><th>${T('Oferta sugerida')}</th></tr><tr><td>${T('{0} {1} por {2} {3}', rIco(mk.from), fmt(mk.n), rIco(mk.to), fmt(mk.n))} <span class="mut">${T('{0} {1} {2} mais cedo', esc(bName(mk.nb.b)), mk.nb.L, hm(mk.saves))}${mk.open ? ' ' + T('(já conta {0} ofertas abertas)', mk.open) : ''}</span> <button class="btn btn-confirm-yes" type="button" id="tbp-mko">${T('Criar oferta')}</button></td></tr></table>`;
         $('tbp-mko').addEventListener('click', () => marketOffer(mk));
       }
     } else if (screen === 'market' && (mode === 'send' || !mode)) {

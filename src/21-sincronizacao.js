@@ -4,9 +4,9 @@
     "Não consegui ler {0} de {1} páginas. Se a sessão terminou, volta a entrar no jogo.": "Could not read {0} of {1} pages. If your session has expired, log in to the game again.",
     "Atualizado em {0} s.": "Refreshed in {0} s."
   });
-  const SRC = [['inc', 'overview_villages&mode=incomings&subtype=attacks'], ['scav', 'place&mode=scavenge'], ['barracks', 'barracks'], ['stable', 'stable'], ['smith', 'smith'], ['main', 'main'], ['cmds', 'overview']];
+  const SRC = [['inc', 'overview_villages&mode=incomings&subtype=attacks'], ['scav', 'place&mode=scavenge'], ['barracks', 'barracks'], ['stable', 'stable'], ['smith', 'smith'], ['main', 'main'], ['cmds', 'overview'], ['offers', 'market&mode=own_offer']];
   let busy = false;
-  const parseAny = (k, html) => { const doc = new DOMParser().parseFromString(html, 'text/html'); return k === 'scav' ? parseScav(html) : k === 'main' ? parseMain(doc) : k === 'cmds' ? parseCmds(doc) : k === 'inc' ? parseInc(doc) : k === 'smith' ? parseSmith(html, doc) : parseTrain(doc); };
+  const parseAny = (k, html) => { const doc = new DOMParser().parseFromString(html, 'text/html'); return k === 'scav' ? parseScav(html) : k === 'main' ? parseMain(doc) : k === 'cmds' ? parseCmds(doc) : k === 'inc' ? parseInc(doc) : k === 'smith' ? parseSmith(html, doc) : k === 'offers' ? parseOffers(doc) : parseTrain(doc); };
   async function refresh(force) {
     if (busy) return;
     // Vários separadores do jogo abertos: só um lê de cada vez (os dados guardados são partilhados)
@@ -31,7 +31,7 @@
       if (k === 'cmds') return (d.out || []).some(c => passed(d, c.end));
       return passed(d, d.qEnd);
     };
-    const todo = SRC.filter(([k]) => due(k) && !(k === 'scav' && !WORLD.scav) && !(k === 'stable' && !(+V.buildings.stable > 0)) && !(k === 'smith' && !(+V.buildings.smith > 0)));
+    const todo = SRC.filter(([k]) => due(k) && !(k === 'scav' && !WORLD.scav) && !(k === 'stable' && !(+V.buildings.stable > 0)) && !(k === 'smith' && !(+V.buildings.smith > 0)) && !(k === 'offers' && !(+V.buildings.market > 0)));
     const btn = $('tbp-ref'); if (btn) { btn.disabled = true; btn.textContent = T('A atualizar...'); }
     // Um pedido de cada vez, com pausa, como alguém a abrir páginas
     const res2 = [];

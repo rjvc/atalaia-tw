@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.2.0
+// @version      6.2.1
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -64,7 +64,7 @@
       when: '(hoje|amanh[ãa]|ontem|(?:em\\s+)?(\\d{1,2})\\.(\\d{1,2})\\.?)\\s*(?:às|as)\\s*(\\d{1,2}):(\\d{2})(?::(\\d{2}))?',
       tomorrow: /amanh/i, yesterday: /ontem/i,
       level: 'nivel', buildQueue: /^\s*Fila de constru/i, cancel: /Cancelar/,
-      offerHead: [/ofere[çc]o/i, /procuro/i], howMany: /quantas/i, recruit: /^\s*recrutar\s*$/i, duration: /Dura[çc][ãa]o/i,
+      offerHead: [/ofere[çc]o/i, /procuro/i], merchants: /(?:Comerciantes|Mercadores)[^\d]{0,30}(\d+)\s*\/\s*(\d+)/i, howMany: /quantas/i, recruit: /^\s*recrutar\s*$/i, duration: /Dura[çc][ãa]o/i,
       rewards: /Recursos recolh[íi]veis:?\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)/, rewardsBox: /Recursos recolh[íi]veis/,
       prodCols: { pts: /pontos/i, store: /armaz/i, merch: /comerc/i, farm: /fazenda|popula/i, build: /constru/i, rec: /recrut/i },
       unitRows: [['own', /tuas|suas|pr[oó]pri/i], ['inVil', /na aldeia|dentro/i], ['out', /fora/i], ['transit', /tr[aâ]nsito|caminho/i], ['total', /total/i]],
@@ -76,7 +76,7 @@
       when: '(today|tomorrow|yesterday|(?:on\\s+)?(\\d{1,2})\\.(\\d{1,2})\\.?)\\s*at\\s*(\\d{1,2}):(\\d{2})(?::(\\d{2}))?',
       tomorrow: /tomorrow/i, yesterday: /yesterday/i,
       level: 'level', buildQueue: /^\s*(Construction|Building) queue/i, cancel: /Cancel/,
-      offerHead: [/\boffer/i, /\bfor\b/i], howMany: /number of offers|how many/i, recruit: /^\s*recruit\s*$/i, duration: /Duration/i,
+      offerHead: [/\boffer/i, /\bfor\b/i], merchants: /Merchants[^\d]{0,30}(\d+)\s*\/\s*(\d+)/i, howMany: /number of offers|how many/i, recruit: /^\s*recruit\s*$/i, duration: /Duration/i,
       rewards: /(?:Collectable|Collectible) resources:?\s*([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)/i, rewardsBox: /(?:Collectable|Collectible) resources/i,
       prodCols: { pts: /points/i, store: /warehouse|storage/i, merch: /merchant/i, farm: /farm|population/i, build: /construction|build/i, rec: /recruit/i },
       unitRows: [['own', /your own|own/i], ['inVil', /in the village|in village/i], ['out', /outside/i], ['transit', /in transit|on the way/i], ['total', /total/i]],
@@ -438,9 +438,9 @@
     "Não consegui ler {0} de {1} páginas. Se a sessão terminou, volta a entrar no jogo.": "Could not read {0} of {1} pages. If your session has expired, log in to the game again.",
     "Atualizado em {0} s.": "Refreshed in {0} s."
   });
-  const SRC = [['inc', 'overview_villages&mode=incomings&subtype=attacks'], ['scav', 'place&mode=scavenge'], ['barracks', 'barracks'], ['stable', 'stable'], ['smith', 'smith'], ['main', 'main'], ['cmds', 'overview']];
+  const SRC = [['inc', 'overview_villages&mode=incomings&subtype=attacks'], ['scav', 'place&mode=scavenge'], ['barracks', 'barracks'], ['stable', 'stable'], ['smith', 'smith'], ['main', 'main'], ['cmds', 'overview'], ['offers', 'market&mode=own_offer']];
   let busy = false;
-  const parseAny = (k, html) => { const doc = new DOMParser().parseFromString(html, 'text/html'); return k === 'scav' ? parseScav(html) : k === 'main' ? parseMain(doc) : k === 'cmds' ? parseCmds(doc) : k === 'inc' ? parseInc(doc) : k === 'smith' ? parseSmith(html, doc) : parseTrain(doc); };
+  const parseAny = (k, html) => { const doc = new DOMParser().parseFromString(html, 'text/html'); return k === 'scav' ? parseScav(html) : k === 'main' ? parseMain(doc) : k === 'cmds' ? parseCmds(doc) : k === 'inc' ? parseInc(doc) : k === 'smith' ? parseSmith(html, doc) : k === 'offers' ? parseOffers(doc) : parseTrain(doc); };
   async function refresh(force) {
     if (busy) return;
     // Vários separadores do jogo abertos: só um lê de cada vez (os dados guardados são partilhados)
@@ -465,7 +465,7 @@
       if (k === 'cmds') return (d.out || []).some(c => passed(d, c.end));
       return passed(d, d.qEnd);
     };
-    const todo = SRC.filter(([k]) => due(k) && !(k === 'scav' && !WORLD.scav) && !(k === 'stable' && !(+V.buildings.stable > 0)) && !(k === 'smith' && !(+V.buildings.smith > 0)));
+    const todo = SRC.filter(([k]) => due(k) && !(k === 'scav' && !WORLD.scav) && !(k === 'stable' && !(+V.buildings.stable > 0)) && !(k === 'smith' && !(+V.buildings.smith > 0)) && !(k === 'offers' && !(+V.buildings.market > 0)));
     const btn = $('tbp-ref'); if (btn) { btn.disabled = true; btn.textContent = T('A atualizar...'); }
     // Um pedido de cada vez, com pausa, como alguém a abrir páginas
     const res2 = [];
@@ -702,31 +702,40 @@
   }
   // Mercado: o que sobra pelo que falta para a próxima obra do plano (só quando acelera a obra)
   // "As suas ofertas" (separador Criar ofertas): recurso oferecido, pedido, quantidade por oferta e número de ofertas
+  // Também lê os mercadores livres ("Comerciantes: 3/10"). Sem tabela mas com o formulário de criar ofertas = nenhuma
+  // oferta aberta (lista vazia, para não ficar a contar ofertas antigas já aceites ou retiradas).
   function parseOffers(doc) {
+    const mm = (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').match(GT.merchants), m = mm ? [+mm[1], +mm[2]] : null;
     const t = [...doc.querySelectorAll('table')].find(x => { const h = x.querySelector('tr'); return h && GT.offerHead.every(re => re.test(h.textContent)); });
-    if (!t) return null;
+    if (!t) { const form = doc.querySelector('input[name="sell"], input[name="buy"]') || [...doc.querySelectorAll('input[type="radio"]')].filter(r => RC.includes(r.value)).length >= 6; return form ? { t: Date.now(), list: [], m } : null; }
     const resOf = c => { const s = [...c.querySelectorAll('span, img')].map(e => (e.className || '') + ' ' + (e.getAttribute('src') || '')).join(' '); const k = RC.findIndex(x => new RegExp('\\b' + x + '\\b|/' + x + '\\.').test(s)); return k; };
     const list = [];
     [...t.rows].slice(1).forEach(tr => { const c = tr.cells; if (c.length < 4) return; const ci = [...c].findIndex(x => resOf(x) >= 0); if (ci < 0 || !c[ci + 1]) return;
       const from = resOf(c[ci]), to = resOf(c[ci + 1]), n = numIn(c[ci].textContent), q = numIn(c[ci + 2] ? c[ci + 2].textContent : '1') || 1;
       if (from >= 0 && to >= 0 && n > 0) list.push({ from, to, n, q }); });
-    return { t: Date.now(), list };
+    return { t: Date.now(), list, m };
   }
+  // Mercadores por nível do Mercado (tabela do jogo) e mercadores presos nas ofertas abertas (1 por cada 1000)
+  const MERCH = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 19, 26, 35, 46, 59, 74, 91, 110, 131, 154, 179, 206, 235];
   function marketAdvice() {
     if (!(+V.buildings.market > 0)) return null;
     const nb = nextBuildCost(); if (!nb) return null;
     // ofertas tuas ainda abertas: o recurso pedido conta como se já tivesse chegado (não se sugere outra igual)
-    const of = get('d_offers', null), pend = [0, 0, 0];
-    if (of && Date.now() - of.t < 6 * 3600000) of.list.forEach(x => { pend[x.to] += x.n * x.q; });
+    // Ofertas abertas (lidas no separador Criar ofertas e pela sincronização): o pedido conta como já recebido, para não
+    // sugerir outra igual. Os mercadores livres lidos só valem se a leitura for recente (menos de 1 h).
+    const of = get('d_offers', null), age = of ? Date.now() - of.t : Infinity, fresh = age < 3600000, pend = [0, 0, 0];
+    let open = 0, busy = 0;
+    if (age < 6 * 3600000) of.list.forEach(x => { pend[x.to] += x.n * x.q; open += x.q; busy += Math.ceil(x.n / 1000) * x.q; });
     const r = res().map((x, k) => x + pend[k]), p = prod(), c = nb.c, def = c.map((x, k) => x - r[k]), sur = c.map((x, k) => r[k] - pend[k] - x);
     const to = def.indexOf(Math.max(...def)), from = sur.indexOf(Math.max(...sur));
     if (def[to] <= 0 || sur[from] <= 0 || to === from) return null;
-    const merchants = Math.min(+V.buildings.market, 10);
+    // mercadores livres: lidos no mercado (já descontam as ofertas); senão, os do nível menos os presos nas ofertas
+    const lvl = Math.min(+V.buildings.market, MERCH.length - 1), merchants = fresh && Array.isArray(of.m) && isNum(of.m[0]) ? of.m[0] : Math.max(0, MERCH[lvl] - busy);
     const n = Math.min(def[to], sur[from], merchants * 1000);
     const eta = arr => Math.max(0, ...c.map((x, k) => (x - arr[k]) / (p[k] || 1e-9)));
     const after = r.slice(); after[to] += n; after[from] -= n;
     if (n < 300 || eta(r) - eta(after) < 900) return null;
-    return { from, to, n: Math.ceil(n / 100) * 100, nb, saves: eta(r) - eta(after) };
+    return { from, to, n: Math.min(Math.ceil(n / 100) * 100, merchants * 1000), nb, saves: eta(r) - eta(after), open, merchants };
   }
 
   // Criar oferta no mercado (separador "Criar ofertas"): oferece n de um recurso por n de outro, 1 oferta, e carrega em Criar.
@@ -1430,6 +1439,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
   const ctxName = () => ({ am_farm: T('Saque'), train: T('Recrutar'), barracks: T('Quartel'), stable: T('Estábulo'), main: T('Principal'), smith: T('Ferreiro'), overview: T('Aldeia'), market: T('Mercado') })[screen] || (screen === 'place' ? (mode === 'scavenge' ? T('Busca') : T('Praça')) : T('Este ecrã'));
 
   Object.assign(EN, {
+    '(já conta {0} ofertas abertas)': '(already counts {0} open offers)',
     '{0} ataques reais às {1}': '{0} real attacks at {1}', '{0} ataque real às {1}': '{0} real attack at {1}', 'defesa em busca até às {0}': 'defence out scavenging until {0}',
     '{0} por analisar': '{0} to analyse', '{0} ataques a outras aldeias': '{0} attacks on other villages', '{0} ataque a outras aldeias': '{0} attack on other villages',
     'cavalaria a chegar': 'cavalry incoming', '{0} conquistou a {1} campos': '{0} conquered a village {1} fields away', '{0} ({1} pts) a {2} campos': '{0} ({1} pts) {2} fields away', 'sem tribo': 'no tribe',
@@ -1597,7 +1607,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     } else if (!w.inside && w.tS - now < 3 * 3600000) { const exc = r.map((x, k) => Math.round(x + p[k] * w.sec - cap)); if (exc.some(x => x > 0)) act(1, dot('b') + T('Antes de dormir, gasta {0}', exc.map((x, k) => x > 0 ? rIco(k) + fmt(x) : '').join(' ')), link('train')); }
     // Mercado
     const mk = marketAdvice();
-    if (mk) act(1, dot('y') + T('Mercado: oferece {0} {1} por {2} {3} <span class="mut">{4} {5} {6} mais cedo</span>', rIco(mk.from), fmt(mk.n), rIco(mk.to), fmt(mk.n), bName(mk.nb.b), mk.nb.L, hm(mk.saves)), link('market') + '&mode=own_offer');
+    if (mk) act(1, dot('y') + T('Mercado: oferece {0} {1} por {2} {3} <span class="mut">{4} {5} {6} mais cedo</span>', rIco(mk.from), fmt(mk.n), rIco(mk.to), fmt(mk.n), bName(mk.nb.b), mk.nb.L, hm(mk.saves)) + (mk.open ? ' <span class="mut">' + T('(já conta {0} ofertas abertas)', mk.open) + '</span>' : ''), link('market') + '&mode=own_offer');
     // Batedores em casa
     if (s && s.home) { const rcf = recommend().cfg, spH = s.home.spy || 0, spT = unitTot('spy') || 0; if (rcf.spy && spT >= rcf.spy && spH < rcf.spy) act(1, dot('y') + T('Batedores em casa: {0} de {1} <span class="mut">os outros estão fora</span>', spH, rcf.spy), link('place') + '&mode=units'); }
     return rows.sort((a, b) => a.sev - b.sev);
@@ -2109,6 +2119,7 @@ ${accLine}${others}
     return h;
   }
 Object.assign(EN, {
+    '(já conta {0} ofertas abertas)': '(already counts {0} open offers)',
     'Calculadora de busca': 'Scavenging calculator', 'Assistente de Saque': 'Farm Assistant', 'Máximo por hora': 'Maximum per hour', 'Duração alvo (h)': 'Target duration (h)', 'Recalcular': 'Recalculate',
     'Menos de {0} de população marcada em casa: o jogo não aceita a busca.': 'Less than {0} population selected at home: the game will not accept scavenging.',
     'Sem opções livres ou sem tropas marcadas em casa.': 'No free options or no troops selected at home.',
@@ -2425,7 +2436,7 @@ Object.assign(EN, {
       setG('tbp_mkoffer', null); // limpa pedidos automáticos de versões anteriores: só o botão cria ofertas
       const mk = marketAdvice();
       if (mk) {
-        el.innerHTML = `<table class="vis"><tr><th>${T('Oferta sugerida')}</th></tr><tr><td>${T('{0} {1} por {2} {3}', rIco(mk.from), fmt(mk.n), rIco(mk.to), fmt(mk.n))} <span class="mut">${T('{0} {1} {2} mais cedo', esc(bName(mk.nb.b)), mk.nb.L, hm(mk.saves))}</span> <button class="btn btn-confirm-yes" type="button" id="tbp-mko">${T('Criar oferta')}</button></td></tr></table>`;
+        el.innerHTML = `<table class="vis"><tr><th>${T('Oferta sugerida')}</th></tr><tr><td>${T('{0} {1} por {2} {3}', rIco(mk.from), fmt(mk.n), rIco(mk.to), fmt(mk.n))} <span class="mut">${T('{0} {1} {2} mais cedo', esc(bName(mk.nb.b)), mk.nb.L, hm(mk.saves))}${mk.open ? ' ' + T('(já conta {0} ofertas abertas)', mk.open) : ''}</span> <button class="btn btn-confirm-yes" type="button" id="tbp-mko">${T('Criar oferta')}</button></td></tr></table>`;
         $('tbp-mko').addEventListener('click', () => marketOffer(mk));
       }
     } else if (screen === 'market' && (mode === 'send' || !mode)) {
@@ -2704,6 +2715,6 @@ Object.assign(EN, {
   setInterval(() => { if (document.hidden) return; if (getG('tbp_auto', true)) refresh(false); else if (tab === 'agora' || tab === 'evol') safeRender(); }, 30000);
   try { if (W.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
   // Gancho para os testes automáticos (não é usado no jogo)
-  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { TMISS, T, LANG, GLANG, genPlan, worldNotes, PROF, bPopAt, farmCap, storCap, parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, recommend, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
+  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { refresh, parseOffers, TMISS, T, LANG, GLANG, genPlan, worldNotes, PROF, bPopAt, farmCap, storCap, parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, recommend, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
   }
 })();

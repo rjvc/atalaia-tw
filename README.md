@@ -106,3 +106,8 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 - Multilingue: painel em português e em inglês (Opções > Língua; por omissão a língua do servidor). Nomes de edifícios e unidades, perfis, notas do mundo, datas e números na língua escolhida.
 - Servidores ingleses (tribalwars.net, .co.uk, .us): o script passa a correr lá, com os textos do jogo em inglês (datas "today at", filas, mercado, recompensas, Visualizações). Leitores por confirmar em páginas reais: enviar cópias de diagnóstico.
 - Testes: 305, incluindo todos os separadores de todos os ecrãs em inglês sem nenhum texto por traduzir; verificação de interface em Chrome também em inglês (108 combinações).
+
+## 6.2.1
+- Mercado: as ofertas abertas passam a ser lidas também pela sincronização (separador Criar ofertas), e uma página sem ofertas limpa as antigas, em vez de continuar a contar ofertas já aceites ou retiradas durante 6 horas.
+- Mercado: a sugestão respeita os mercadores livres (lidos no mercado, ou os do nível do Mercado menos os presos nas ofertas abertas). Antes usava o nível do Mercado até 10.
+- A sugestão diz quantas ofertas abertas já está a contar.
