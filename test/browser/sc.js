@@ -48,4 +48,27 @@ let bad=0;const ok=(c,m,x)=>{console.log((c?'ok   ':'FALHA ')+m+(c?'':' '+JSON.s
  ok(g.st.home&&g.st.home.light===0&&!/leves? parados/.test(g.after),'saque: usa as tropas em casa da resposta do jogo',[g.st.home,g.after.slice(0,150)]);
  const h=await run('overview_villages','{"error":["x"]}',1);
  ok(h.st.home&&h.st.home.light===10,'saque: envio recusado não mexe',h.st.home);
+ // Painel do Assistente de Saque: leves em casa à vista, atualizados pela tabela do jogo ou pelos envios aceites
+ const fam=async(withTable)=>{
+  const ctx=await b.newContext({...devices['Pixel 7']});const p=await ctx.newPage();p.on('pageerror',e=>console.log('PAGEERR',e.message));const S=Math.floor(Date.now()/1000);
+  const body=`<!doctype html><html><body><div id="content_value">${withTable?'<div style="display:none"><table id="units_home"><tr><td id="spear">5</td><td id="light">12</td></tr></table></div>':''}<table id="plunder_list"><tr><th>x</th></tr></table></div></body></html>`;
+  await p.route('**/game.php*',r=>{const u=r.request().url();if(/am_farm.*ajaxaction/.test(u))return r.fulfill({contentType:'application/json',body:'{"response":{"success":"ok"}}'});if(/ajax/.test(u))return r.fulfill({contentType:'application/json',body:'{}'});r.fulfill({contentType:'text/html',body})});
+  await p.route('**/map/village.txt',r=>r.fulfill({body:''}));
+  await p.goto('https://pt119.tribalwars.com.pt/game.php?village=50001&screen=am_farm');
+  await p.evaluate(([src,jq,S])=>{const now=Date.now();const store={tbp_auto:false,tbp_tab:'agora',d_scav_50001:{t:now,home:{light:9},opts:[]},fa_units_50001:{77:{light:2}},fa_lc_50001:{a:2}};window.__st=store;
+   const j=document.createElement('script');j.textContent=jq;document.head.appendChild(j);window.UI={SuccessMessage:()=>{},ErrorMessage:()=>{}};
+   window.game_data={device:'mobile',screen:'am_farm',mode:null,player:{id:9,points:'600',incomings:'0',date_started:String(S-6*86400)},village:{id:50001,name:'A',x:355,y:612,wood:100,stone:100,iron:100,wood_prod:0.08,stone_prod:0.08,iron_prod:0.06,storage_max:4247,pop:440,pop_max:600,buildings:{main:'10',farm:'8',storage:'8',wall:'10',stable:'3',smith:'5',barracks:'5',place:'1'}}};
+   window.GM_getValue=(k,v)=>k in store?store[k]:v;window.GM_setValue=(k,v)=>store[k]=v;window.GM_notification=()=>{};
+   const s=document.createElement('script');s.textContent=src;document.head.appendChild(s);},[src,jq,S]);
+  await p.waitForTimeout(900);
+  const lc=()=>p.evaluate(()=>{const c=document.getElementById('tbp-flc');const r=c&&c.getBoundingClientRect();return c?{t:c.innerText.replace(/\s+/g,' '),vis:r.width>0&&r.height>0}:null});
+  const a=await lc();
+  if(withTable)await p.evaluate(()=>{document.querySelector('#units_home #light').textContent='10';});
+  else await p.evaluate(()=>$.post('game.php?village=50001&screen=am_farm&mode=farm&ajaxaction=farm&json',{target:1,template_id:77,source:50001}));
+  await p.waitForTimeout(900);const z=await lc();const st=await p.evaluate(()=>(window.__st['pt119:d_scav_50001']||window.__st.d_scav_50001).home);await ctx.close();return {a,z,st};
+ };
+ const t1=await fam(1);ok(t1.a&&/Em casa: 12 leves/.test(t1.a.t)&&/6 envios/.test(t1.a.t),'saque/painel: leves da tabela do jogo (escondida no telemóvel)',t1.a);
+ ok(t1.z&&/Em casa: 10 leves/.test(t1.z.t)&&t1.st.light===10,'saque/painel: atualiza quando o jogo muda a tabela',[t1.z,t1.st]);
+ const t2=await fam(0);ok(t2.a&&/Em casa: 9 leves/.test(t2.a.t),'saque/painel: sem tabela usa os dados da busca',t2.a);
+ ok(t2.z&&/Em casa: 7 leves/.test(t2.z.t),'saque/painel: desce a cada envio aceite',t2.z);
  await b.close();console.log(bad?'FALHOU '+bad:'todas as verificações passaram');process.exit(bad?1:0);})();

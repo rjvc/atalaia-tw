@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.2.4
+// @version      6.2.5
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -2193,6 +2193,7 @@ ${accLine}${others}
     return h;
   }
 Object.assign(EN, {
+    'Leves em casa: abre a Busca uma vez para o Atalaia os contar.': 'Light cavalry at home: open Scavenging once so Atalaia can count them.', 'Em casa: {0} <b>{1}</b> leves': 'At home: {0} <b>{1}</b> light cavalry', 'dá para {0} envios do modelo A': 'enough for {0} sends with template A', 'não chega para o modelo A ({0})': 'not enough for template A ({0})',
     '(já conta {0} ofertas abertas)': '(already counts {0} open offers)',
     'Calculadora de busca': 'Scavenging calculator', 'Assistente de Saque': 'Farm Assistant', 'Máximo por hora': 'Maximum per hour', 'Duração alvo (h)': 'Target duration (h)', 'Recalcular': 'Recalculate',
     'Menos de {0} de população marcada em casa: o jogo não aceita a busca.': 'Less than {0} population selected at home: the game will not accept scavenging.',
@@ -2344,7 +2345,20 @@ Object.assign(EN, {
       const bn = $('tbp-bnow'); if (bn) bn.addEventListener('click', () => { const a = buildBtn(nb.b); if (a) gameClick(a); else toast(T('O botão de construir do jogo desapareceu: a fila pode estar cheia.'), false); });
         } else if (screen === 'am_farm') {
       const cfg = getG('tbp_farm', { r: 5, wall: 1, loss: 1 });
-      el.innerHTML = `<table class="vis"><tr><th>${T('Filtro do farm')} · <a href="${link('place')}&mode=scavenge">${T('Busca')}</a></th></tr><tr><td>${T('Raio')} <input type="number" id="tbp-fr" min="1" step="0.5" value="${cfg.r}" style="width:46px"> <label><input type="checkbox" id="tbp-fw" ${cfg.wall ? 'checked' : ''}>${T('sem muralha')}</label> <label><input type="checkbox" id="tbp-fl" ${cfg.loss ? 'checked' : ''}>${T('sem perdas')}</label> <select id="tbp-fso"><option value="d"${cfg.sort !== 'y' ? ' selected' : ''}>${T('por distância')}</option><option value="y"${cfg.sort === 'y' ? ' selected' : ''}>${T('por rendimento')}</option></select>${Object.keys(myVillages()).length > 1 ? ` <label><input type="checkbox" id="tbp-fm" ${cfg.mine ? 'checked' : ''}>${T('só as desta aldeia')}</label>` : ''}</td></tr><tr><td id="tbp-fs" class="mut"></td></tr></table><table class="vis"><tr><th colspan="2">${T('Bárbaras por atacar')} <label class="tbp-thchk"><input type="checkbox" id="tbp-fo" ${cfg.hideOw ? 'checked' : ''}> ${T('esconder com')} <img src="${IMG}unit/att.png" alt="${T('ataques a caminho')}" class="tbp-att"></label></th></tr><tbody id="tbp-fn"><tr><td class="mut">${T('A carregar o mapa...')}</td></tr></tbody></table>`;
+      el.innerHTML = `<table class="vis"><tr><th>${T('Filtro do farm')} · <a href="${link('place')}&mode=scavenge">${T('Busca')}</a></th></tr><tr><td>${T('Raio')} <input type="number" id="tbp-fr" min="1" step="0.5" value="${cfg.r}" style="width:46px"> <label><input type="checkbox" id="tbp-fw" ${cfg.wall ? 'checked' : ''}>${T('sem muralha')}</label> <label><input type="checkbox" id="tbp-fl" ${cfg.loss ? 'checked' : ''}>${T('sem perdas')}</label> <select id="tbp-fso"><option value="d"${cfg.sort !== 'y' ? ' selected' : ''}>${T('por distância')}</option><option value="y"${cfg.sort === 'y' ? ' selected' : ''}>${T('por rendimento')}</option></select>${Object.keys(myVillages()).length > 1 ? ` <label><input type="checkbox" id="tbp-fm" ${cfg.mine ? 'checked' : ''}>${T('só as desta aldeia')}</label>` : ''}</td></tr><tr><td id="tbp-fs" class="mut"></td></tr></table><table class="vis"><tr><td id="tbp-flc"></td></tr></table><table class="vis"><tr><th colspan="2">${T('Bárbaras por atacar')} <label class="tbp-thchk"><input type="checkbox" id="tbp-fo" ${cfg.hideOw ? 'checked' : ''}> ${T('esconder com')} <img src="${IMG}unit/att.png" alt="${T('ataques a caminho')}" class="tbp-att"></label></th></tr><tbody id="tbp-fn"><tr><td class="mut">${T('A carregar o mapa...')}</td></tr></tbody></table>`;
+      // Leves em casa, sempre à vista: o próprio jogo atualiza a tabela de tropas em casa (escondida em "Gerir modelos" no
+      // telemóvel) a cada envio; sem ela, os dados da busca, que cada envio aceite já desconta. Nada é pedido ao servidor.
+      const homeDom = () => { const t = document.querySelector('#units_home'); if (!t) return null; const h = {}; let any = false; allU().forEach(u => { const c = t.querySelector('#' + u + ', [data-unit="' + u + '"]'); if (c) { const n = +((c.textContent || '').replace(/\D/g, '') || 0); h[u] = n; any = true; } }); return any ? h : null; };
+      let lcLast = '';
+      const showLc = () => {
+        const cell = $('tbp-flc'); if (!cell) return;
+        const dom = homeDom(), d = get('d_scav', null);
+        if (dom) { const old = d && d.home ? d.home : {}; if (allU().some(u => dom[u] != null && dom[u] !== (old[u] || 0))) set('d_scav', Object.assign({ opts: [] }, d || {}, { t: Date.now(), home: Object.assign({}, old, dom), loc: 1 })); }
+        const n = dom && dom.light != null ? dom.light : d && d.home ? d.home.light || 0 : null, a = Math.max(1, +((get('fa_lc', null) || {}).a || 1));
+        const html = n == null ? `<span class="mut">${T('Leves em casa: abre a Busca uma vez para o Atalaia os contar.')}</span>` : `${T('Em casa: {0} <b>{1}</b> leves', uImg('light'), n)} <span class="mut">${n >= a ? T('dá para {0} envios do modelo A', Math.floor(n / a)) : T('não chega para o modelo A ({0})', a)}</span>`;
+        if (html !== lcLast) { lcLast = html; cell.innerHTML = html; }
+      };
+      showLc(); setInterval(() => { if (!document.hidden) showLc(); }, 600);
       const faState = { pend: [], res: () => {} };
       // Cada aldeia da lista do Assistente: no computador é uma linha; na versão móvel do jogo são várias
       // (a linha com o id da aldeia e, por baixo, a linha com os botões A/B). Tratamos sempre o grupo inteiro.
