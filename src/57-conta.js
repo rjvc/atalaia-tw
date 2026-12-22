@@ -1,20 +1,9 @@
   // ================= Separador Conta (várias aldeias) =================
-  const ROLES = { off: 'Ofensiva', def: 'Defensiva', coin: 'Cunhagem', apoio: 'Apoio e farm' };
-  // Planos-modelo por função: marcos de edifícios por ordem e, no fim, as tropas a ter. Filtrados pelo que o mundo tem.
-  function roleTemplate(role) {
-    const base = [['wood', 10], ['stone', 10], ['iron', 10], ['farm', 10], ['storage', 10], ['main', 10], ['barracks', 5], ['wall', 10], ['market', 5], ['smith', 5], ['stable', 3], ['church_f', 1],
-      ['wood', 20], ['stone', 20], ['iron', 20], ['farm', 20], ['storage', 20], ['main', 20], ['wall', 20]];
-    const T = {
-      off: { b: [['barracks', 20], ['stable', 15], ['smith', 20], ['garage', 5], ['farm', 30], ['wood', 25], ['stone', 25], ['iron', 25], ['storage', 25], ['barracks', 25], ['stable', 20]], u: [['axe', 6000], ['light', 2500], ['marcher', 500], ['ram', 300], ['spy', 50]] },
-      def: { b: [['barracks', 20], ['smith', 15], ['stable', 10], ['watchtower', 5], ['farm', 30], ['wood', 25], ['stone', 25], ['iron', 25], ['storage', 25], ['barracks', 25]], u: [['spear', 7000], ['sword', 6000], ['archer', 3000], ['heavy', 300], ['spy', 100]] },
-      coin: { b: [['smith', 20], ['market', 10], ['snob', 1], ['storage', 25], ['wood', 30], ['stone', 30], ['iron', 30], ['storage', 30], ['market', 20], ['farm', 30]], u: [['spear', 1000], ['sword', 1000], ['spy', 50]] },
-      apoio: { b: [['stable', 10], ['barracks', 15], ['wood', 25], ['stone', 25], ['iron', 25], ['farm', 25], ['storage', 25]], u: [['spear', 2000], ['sword', 2000], ['light', 1000], ['spy', 50]] }
-    }[role];
-    if (!T) return null;
-    const ok = b => B[b] && HASB(b) && !(b === 'church_f' && !WORLD.church) && !(b === 'watchtower' && !WORLD.watchtower);
-    const steps = base.concat(T.b).filter(([b]) => ok(b)).map(([b, l]) => ({ t: 'build', b, lvl: Math.min(l, B[b][3] || l) }))
-      .concat(T.u.filter(([u]) => U[u] && HAS(u)).map(([u, n]) => ({ t: 'unit', u, n })));
-    return { steps };
+  // Funções das aldeias = perfis (33-perfis.js). As chaves antigas (off, def, coin, apoio) continuam válidas.
+  const ROLES = Object.fromEntries(Object.entries(PROF).map(([k, p]) => [k, p.n]));
+  function roleTemplate(role, v) {
+    const p = genPlan(role, v ? { from: isObj(v.L) ? v.L : {}, units: isObj(v.total) ? v.total : isObj(v.own) ? v.own : {} } : {});
+    return p ? { profile: role, steps: p.steps } : null;
   }
   // Função sugerida: a aldeia com mais pontos cunha; as mais afastadas do centro da conta são fronteira (defesa); o resto ataca
   function suggestRoles(vs) {

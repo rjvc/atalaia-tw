@@ -236,7 +236,7 @@ console.log('Mundo e conta (6.0)');
   const cfg = fx('get_config.xml').replace('<archer>0</archer>', '<archer>1</archer>').replace('<knight>3</knight>', '<knight>0</knight>').replace('<scavenging>1</scavenging>', '<scavenging>0</scavenging>');
   const ui = fx('get_unit_info.xml').replace(/<knight>[\s\S]*?<\/knight>/, '').replace('</spear>', '</spear><archer><build_time>800</build_time><pop>1</pop><speed>20</speed><attack>15</attack><defense>50</defense><defense_cavalry>40</defense_cavalry><defense_archer>5</defense_archer><carry>10</carry></archer>');
   const { api, errs } = load({});
-  const w = api.parseWorldXml(cfg, ui, fx('get_building_info.xml')); api.applyWorld(w);
+  const w = api.parseWorldXml(cfg, ui, fx('get_building_info.xml')); api.applyWorld(w); delete api.WORLD.builds; // a fixture só traz 2 edifícios
   eq(errs, [], 'mundo arqueiros: sem erros');
   eq([api.HAS('archer'), api.HAS('knight'), api.WORLD.scav, api.WORLD.archer], [true, false, 0, 1], 'mundo arqueiros: unidades e busca lidas');
   const p = api.roleTemplate('def'); ok(p.steps.some(s => s.u === 'archer') && !p.steps.some(s => s.u === 'knight'), 'mundo arqueiros: plano defensivo com arqueiros');
@@ -362,6 +362,67 @@ const ACCP = { 'mode=prod': fx('acc-prod.html'), 'mode=buildings': fx('acc-build
   let got = null; d.querySelector('.mobile-footer a').addEventListener('click', e => { e.preventDefault(); got = ['spear', 'sword'].map(n => d.querySelector(`input[name=${n}]`).value); });
   const b = d.getElementById('tbp-rf2'); eq(errs, [], 'recrutar móvel: sem erros');
   if (b) { b.click(); ok(got && got.some(x => +x > 0), 'recrutar móvel: carrega no botão Recrutar do fundo do ecrã', got); } else ok(false, 'recrutar móvel: botão do Atalaia');
+}
+
+console.log('Perfis de aldeia');
+{
+  const VALID = (api, st) => st.every(x => x.t === 'note' || (x.t === 'build' ? x.lvl > 0 : x.n > 0));
+  const check = (api, k, g, name) => {
+    ok(g && g.steps.length > 10 && VALID(api, g.steps), name + ': passos válidos', g && g.steps.slice(0, 3));
+    ok(g.sum.pop <= g.sum.cap, name + ': cabe na fazenda', [g.sum.pop, g.sum.cap]);
+    const seen = {}; let mono = true; g.steps.forEach(x => { if (x.t === 'build') { if ((seen[x.b] || 0) >= x.lvl) mono = false; seen[x.b] = x.lvl; } });
+    ok(mono, name + ': níveis sempre a subir');
+  };
+  // PT119 (valores de recurso: torre sim, igreja e arqueiros não, moedas)
+  const { api, errs } = load({});
+  eq(errs, [], 'perfis: arranca sem erros');
+  for (const k of Object.keys(api.PROF)) check(api, k, api.genPlan(k, {}), 'perfis ' + k);
+  const off = api.genPlan('off', {}), def = api.genPlan('def', {}), coin = api.genPlan('coin', {}), ini = api.genPlan('inicio', {});
+  ok(off.sum.army.axe > 5000 && off.sum.army.light > 2000 && off.sum.army.ram > 0 && !off.sum.army.marcher, 'perfis: ofensiva sem arqueiros a cavalo', off.sum.army);
+  ok(off.sum.pop > 0.9 * 24000 && off.sum.lv.farm === 30, 'perfis: ofensiva enche a fazenda 30', off.sum.pop);
+  ok(def.sum.lv.watchtower === 5 && !def.sum.army.archer && def.sum.army.spear > def.sum.army.heavy, 'perfis: defensiva com torre e sem arqueiros', [def.sum.lv.watchtower, def.sum.army]);
+  ok(!def.steps.some(x => /^church/.test(x.b)), 'perfis: sem igreja num mundo sem igreja');
+  ok(coin.sum.lv.snob === 1 && coin.steps.some(x => x.t === 'note' && /moedas/.test(x.txt)) === false && coin.sum.lv.market === 25, 'perfis: cunhagem com Academia e Mercado 25', coin.sum.lv);
+  const ns = ini.steps.findIndex(x => x.u === 'snob');
+  ok(ns > 0 && /cunhar as moedas/.test(ini.steps[ns - 1].txt) && ini.sum.lv.storage >= 20 && ini.sum.lv.statue === 1 && ini.sum.army.knight === 1, 'perfis: início com moedas antes do nobre, Armazém 20 e paladino', ini.sum.lv);
+  // requisitos antes do edifício e da unidade
+  const iOf = (st, f) => st.findIndex(f);
+  ok(iOf(off.steps, x => x.b === 'main' && x.lvl >= 10) < iOf(off.steps, x => x.b === 'stable'), 'perfis: Edifício principal 10 antes do Estábulo');
+  ok(iOf(def.steps, x => x.b === 'smith' && x.lvl >= 15) < iOf(def.steps, x => x.u === 'heavy'), 'perfis: Ferreiro 15 antes da pesada');
+  // a partir dos níveis atuais: não repete o que já existe
+  const fromNow = api.genPlan('def', { from: { main: 20, wood: 22, stone: 22, iron: 22, farm: 20, storage: 22, barracks: 20, smith: 15, stable: 10, wall: 20, market: 10 } });
+  ok(!fromNow.steps.some(x => x.t === 'build' && ({ main: 20, wood: 22, stone: 22, iron: 22, barracks: 20, smith: 15, wall: 20 })[x.b] >= x.lvl), 'perfis: começa no que a aldeia já tem', fromNow.steps.slice(0, 4));
+  ok(api.genPlan('def', { tower: 0 }).sum.lv.watchtower === undefined && api.genPlan('off', { tower: 10 }).sum.lv.watchtower === undefined, 'perfis: torre só onde o perfil a pede e se escolhida');
+  ok(api.genPlan('spy', { tower: 15 }).sum.lv.watchtower === 15, 'perfis: nível da torre escolhido');
+  ok(api.worldNotes().some(x => /Torre de vigia ativa/.test(x)) && api.worldNotes().some(x => /Sem igreja/.test(x)), 'perfis: notas do mundo');
+}
+{ // Mundo com arqueiros, igreja, pacotes e sem torre
+  const cfg = fx('get_config.xml').replace('<archer>0</archer>', '<archer>1</archer>').replace('<church>0</church>', '<church>1</church>').replace('<watchtower>1</watchtower>', '<watchtower>0</watchtower>').replace('<gold>1</gold>', '<gold>0</gold>');
+  const ui = fx('get_unit_info.xml').replace('</spear>', '</spear><archer><build_time>800</build_time><pop>1</pop><speed>20</speed><attack>15</attack><defense>50</defense><defense_cavalry>40</defense_cavalry><defense_archer>5</defense_archer><carry>10</carry></archer><marcher><build_time>1500</build_time><pop>5</pop><speed>10</speed><attack>120</attack><defense>40</defense><defense_cavalry>30</defense_cavalry><defense_archer>50</defense_archer><carry>50</carry></marcher>');
+  const { api, errs } = load({});
+  const w = api.parseWorldXml(cfg, ui, null); w.builds = { snob: { c: [15000, 25000, 10000], f: [2, 2, 2], max: 3, pop: 80, popF: 1.17 } }; api.applyWorld(w); delete api.WORLD.builds;
+  eq(errs, [], 'perfis mundo 2: sem erros');
+  const def = api.genPlan('def', { church: 2 }), off = api.genPlan('off', {}), coin = api.genPlan('coin', {}), ini = api.genPlan('inicio', {});
+  ok(def.sum.army.archer > 1000 && def.sum.lv.church === 2 && !def.sum.lv.watchtower, 'perfis mundo 2: defensiva com arqueiros e igreja, sem torre', [def.sum.army, def.sum.lv.church]);
+  ok(def.sum.pop <= def.sum.cap && def.sum.pop > 0.9 * def.sum.cap, 'perfis mundo 2: igreja conta na população', [def.sum.pop, def.sum.cap]);
+  ok(off.sum.army.marcher > 0 && !off.steps.some(x => /^church/.test(x.b)), 'perfis mundo 2: ofensiva com arqueiros a cavalo');
+  ok(ini.sum.lv.church_f === 1 && !def.sum.lv.church_f, 'perfis mundo 2: primeira igreja só na aldeia inicial');
+  ok(coin.sum.lv.snob === 3, 'perfis mundo 2: Academia até ao máximo com pacotes', coin.sum.lv.snob);
+  const ns = ini.steps.findIndex(x => x.u === 'snob'); ok(/pacotes/.test(ini.steps[ns - 1].txt), 'perfis mundo 2: pacotes antes do nobre');
+  ok(api.worldNotes().some(x => /Igreja ativa/.test(x)) && api.worldNotes().some(x => /pacotes/.test(x)), 'perfis mundo 2: notas do mundo');
+}
+{ // Separador Plano: escolher perfil e usar
+  const store = { 'pt119:plan_50001': { steps: [{ t: 'build', b: 'wall', lvl: 15 }] } };
+  const { d, errs, store: st } = load({ store });
+  d.querySelector('[data-tab="plano"]').click();
+  const t = d.querySelector('#tbp').textContent;
+  ok(/Perfis de aldeia/.test(t) && /O que este mundo tem/.test(t) && /passos a partir do que a aldeia já tem/.test(t), 'plano: secção de perfis', t.slice(0, 200));
+  const sel = d.querySelector('#tbp-pk'); sel.value = 'def'; sel.dispatchEvent(new d.defaultView.Event('change'));
+  ok(/Defensiva/.test(d.querySelector('#tbp-pk').selectedOptions[0].textContent) && d.querySelector('#tbp-pt'), 'plano: perfil escolhido e torre disponível');
+  d.querySelector('#tbp-puse').click(); ok(sv(st, 'plan_50001').steps.length === 1, 'plano: substituir pede confirmação');
+  d.querySelector('#tbp-puse').click(); const p = sv(st, 'plan_50001');
+  ok(p.profile === 'def' && p.steps.length > 20 && !p.sum, 'plano: perfil guardado', p && p.steps.length);
+  eq(errs, [], 'plano: perfis sem erros');
 }
 
 console.log('Interface');

@@ -9,7 +9,7 @@
     // Conta: função de cada aldeia, plano-modelo e operação
     box.querySelectorAll('#tbp-body [data-role]').forEach(s => s.addEventListener('change', () => { const r = getG('tbp_roles', {}); r[s.dataset.role] = s.value; setG('tbp_roles', r); render(); }));
     box.querySelectorAll('#tbp-body [data-tpl]').forEach(b => b.addEventListener('click', () => {
-      const id = +b.dataset.tpl, p = roleTemplate(roleOf(id)); if (!p) return;
+      const id = +b.dataset.tpl, p = roleTemplate(roleOf(id), accList().find(x => +x.id === id)); if (!p) return;
       const old = getOf(id, 'plan', { steps: [] }); if ((old.steps || []).length && !confirmTwice(b)) return;
       p.sleep = old.sleep || plan.sleep; setOf(id, 'plan', p); if (+id === +vid) { plan = p; }
       toast('Plano de ' + ROLES[roleOf(id)].toLowerCase() + ' criado: ' + p.steps.length + ' passos.'); render();
@@ -44,6 +44,13 @@
     on('tbp-save', 'click', () => { try { const p = JSON.parse($('tbp-json').value); if (!Array.isArray(p.steps)) throw new Error('falta "steps"');
       const bad = p.steps.findIndex(x => !x || (x.t === 'build' ? !(B[x.b] && +x.lvl > 0) : x.t === 'unit' ? !(U[x.u] && +x.n > 0) : x.t !== 'note'));
       if (bad >= 0) throw new Error('passo ' + (bad + 1) + ' inválido'); plan = p; manual = {}; set('plan', plan); set('manual', manual); toast('Plano guardado: ' + plan.steps.length + ' passos.'); render(); } catch (e) { toast('JSON inválido: ' + e.message, false); } });
+    on('tbp-pk', 'change', e => { profUI.k = e.target.value; profUI.t = null; profUI.f = null; render(); });
+    on('tbp-pt', 'change', e => { profUI.t = +e.target.value; render(); });
+    on('tbp-pc', 'change', e => { profUI.c = +e.target.value; render(); });
+    on('tbp-pf', 'change', e => { profUI.f = e.target.checked; render(); });
+    on('tbp-puse', 'click', e => { if ((plan.steps || []).length && !confirmTwice(e.target)) return;
+      const g = genPlan(profUI.k, profOpts()); if (!g) return; plan = { sleep: plan.sleep, profile: g.profile, steps: g.steps }; manual = {}; set('plan', plan); set('manual', manual);
+      toast('Plano ' + PROF[g.profile].n + ': ' + g.steps.length + ' passos.'); render(); });
     on('tbp-reset', 'click', () => { manual = {}; set('manual', manual); render(); });
     on('tbp-done', 'click', () => { const n = nextStep(); if (n) { manual[n.i] = true; set('manual', manual); render(); } });
     box.querySelectorAll('#tbp-body tr[data-i]').forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('a, button')) return; const i = +tr.dataset.i, s = (plan.steps || [])[i]; if (s && (s.t === 'note' || (s.t === 'unit' && unitTot(s.u) == null))) { manual[i] = !manual[i]; set('manual', manual); render(); } }));

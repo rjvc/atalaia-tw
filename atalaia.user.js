@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atalaia (Tribos)
 // @namespace    atalaia-tribos
-// @version      6.0.7
+// @version      6.1.0
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
 // @grant        GM_getValue
@@ -170,7 +170,7 @@
 
   // ================= Configurações do mundo =================
   // Lidas do próprio mundo (ficheiros públicos) e guardadas 7 dias. Os valores acima (PT119) ficam só como recurso.
-  const WORLD = { scav: 1, gold: 1, knight: 1, archer: 0, church: 0, watchtower: 0, nightDef: 2, speed: 1.5, unitSpeed: 0.6, nightOn: true, nightStart: 23, nightEnd: 8, newbieDays: 5, snobDist: 100, cancelSec: 600, coin: [28000, 30000, 25000], hauls: true, haulsBase: 1000, haulsMax: 100000, src: 'PT119 (valores de recurso)' };
+  const WORLD = { scav: 1, gold: 1, knight: 3, archer: 0, church: 0, watchtower: 1, tech: 2, moral: 1, moodMin: 20, moodMax: 35, barbMax: 1000, autoMint: 1, freeInstant: 1, noOtherSupport: 2, nightDef: 2, speed: 1.5, unitSpeed: 0.6, nightOn: true, nightStart: 23, nightEnd: 8, newbieDays: 5, snobDist: 100, cancelSec: 600, coin: [28000, 30000, 25000], hauls: true, haulsBase: 1000, haulsMax: 100000, src: 'PT119 (valores de recurso)' };
   const WKEY = 'tbp_world_' + location.host;
   // O que este mundo tem. Antes de ler o mundo assume-se o clássico (sem arqueiros).
   const HAS = u => WORLD.units ? WORLD.units.includes(u) : !/^(archer|marcher)$/.test(u);
@@ -183,7 +183,7 @@
     const dom = t => new DOMParser().parseFromString(t, 'text/xml');
     const num = (d, path) => { let n = d.documentElement; for (const p of path.split('.')) { n = n && [...n.children].find(c => c.tagName === p); } const v = n ? parseFloat(n.textContent) : NaN; return isNaN(v) ? null : v; };
     const out = { cfg: {}, units: {}, builds: {} };
-    if (cfgXml) { const d = dom(cfgXml); out.cfg = { speed: num(d, 'speed'), unitSpeed: num(d, 'unit_speed'), nightOn: num(d, 'night.active'), nightStart: num(d, 'night.start_hour'), nightEnd: num(d, 'night.end_hour'), newbieDays: num(d, 'newbie.days'), snobDist: num(d, 'snob.max_dist'), cancelSec: num(d, 'commands.command_cancel_time'), coin: [num(d, 'snob.coin_wood'), num(d, 'snob.coin_stone'), num(d, 'snob.coin_iron')], hauls: num(d, 'game.hauls'), haulsBase: num(d, 'game.hauls_base'), haulsMax: num(d, 'game.hauls_max'), archer: num(d, 'game.archer'), knight: num(d, 'game.knight'), church: num(d, 'game.church'), watchtower: num(d, 'game.watchtower'), tech: num(d, 'game.tech'), scav: num(d, 'game.scavenging'), gold: num(d, 'snob.gold'), moral: num(d, 'moral'), nightDef: num(d, 'night.def_factor'), farmLimit: num(d, 'game.farm_limit'), barbMax: num(d, 'game.barbarian_max_points') }; }
+    if (cfgXml) { const d = dom(cfgXml); out.cfg = { speed: num(d, 'speed'), unitSpeed: num(d, 'unit_speed'), nightOn: num(d, 'night.active'), nightStart: num(d, 'night.start_hour'), nightEnd: num(d, 'night.end_hour'), newbieDays: num(d, 'newbie.days'), snobDist: num(d, 'snob.max_dist'), cancelSec: num(d, 'commands.command_cancel_time'), coin: [num(d, 'snob.coin_wood'), num(d, 'snob.coin_stone'), num(d, 'snob.coin_iron')], hauls: num(d, 'game.hauls'), haulsBase: num(d, 'game.hauls_base'), haulsMax: num(d, 'game.hauls_max'), archer: num(d, 'game.archer'), knight: num(d, 'game.knight'), church: num(d, 'game.church'), watchtower: num(d, 'game.watchtower'), tech: num(d, 'game.tech'), scav: num(d, 'game.scavenging'), gold: num(d, 'snob.gold'), moral: num(d, 'moral'), nightDef: num(d, 'night.def_factor'), farmLimit: num(d, 'game.farm_limit'), barbMax: num(d, 'game.barbarian_max_points'), moodMin: num(d, 'mood.loss_min'), moodMax: num(d, 'mood.loss_max'), fakeLimit: num(d, 'game.fake_limit'), autoMint: num(d, 'snob.auto_minting'), noOtherSupport: num(d, 'ally.no_other_support'), freeInstant: num(d, 'premium.BuildInstant_free'), relics: num(d, 'game.relics_new'), winCheck: num(d, 'win.check') }; }
     if (unitXml) { const d = dom(unitXml); [...d.documentElement.children].forEach(u => { const f = k => num(d, u.tagName + '.' + k); out.units[u.tagName] = { pop: f('pop'), speed: f('speed'), carry: f('carry'), def: f('defense'), defCav: f('defense_cavalry'), defArc: f('defense_archer'), att: f('attack') }; }); }
     if (buildXml) { const d = dom(buildXml); [...d.documentElement.children].forEach(b => { const f = k => num(d, b.tagName + '.' + k); out.builds[b.tagName] = { c: [f('wood'), f('stone'), f('iron')], f: [f('wood_factor'), f('stone_factor'), f('iron_factor')], max: f('max_level'), pop: f('pop'), popF: f('pop_factor') }; }); }
     return out;
@@ -195,7 +195,7 @@
     if (c.nightOn != null) WORLD.nightOn = !!c.nightOn;
     if (c.hauls != null) WORLD.hauls = !!c.hauls;
     if (c.coin && c.coin.every(x => x > 0)) WORLD.coin = c.coin;
-    ['archer', 'knight', 'church', 'watchtower', 'tech', 'scav', 'gold', 'moral', 'nightDef', 'farmLimit', 'barbMax'].forEach(k => { if (c[k] != null) WORLD[k] = c[k]; });
+    ['archer', 'knight', 'church', 'watchtower', 'tech', 'scav', 'gold', 'moral', 'nightDef', 'farmLimit', 'barbMax', 'moodMin', 'moodMax', 'fakeLimit', 'autoMint', 'noOtherSupport', 'freeInstant', 'relics', 'winCheck'].forEach(k => { if (c[k] != null) WORLD[k] = c[k]; });
     const us = Object.keys(w.units || {}).filter(u => u !== 'militia'); if (us.length) WORLD.units = us;
     const bs = Object.keys(w.builds || {}); if (bs.length) WORLD.builds = bs;
     Object.entries(w.units || {}).forEach(([u, d]) => {
@@ -204,7 +204,7 @@
       if (d.def != null && d.defCav != null) DEF[u] = [d.def, d.defCav, d.defArc != null ? d.defArc : d.def];
       if (d.speed > 0) { if (SPD[u]) SPD[u][1] = d.speed; else if (U[u]) SPD[u] = [U[u][0], d.speed]; }
     });
-    Object.entries(w.builds || {}).forEach(([b, d]) => { if (B[b] && d.c.every(x => x > 0) && d.f.every(x => x > 0)) { B[b][1] = d.c; B[b][2] = d.f; } if (B[b] && d.max > 0) B[b][3] = d.max; });
+    Object.entries(w.builds || {}).forEach(([b, d]) => { if (B[b] && d.c.every(x => x > 0) && d.f.every(x => x > 0)) { B[b][1] = d.c; B[b][2] = d.f; } if (B[b] && d.max > 0) B[b][3] = d.max; if (B[b] && d.pop != null && d.popF > 0) { B[b][4] = d.pop; B[b][5] = d.popF; } });
     WORLD.src = location.host.split('.')[0].toUpperCase();
   }
   { const wc = getG(WKEY, null); if (wc && wc.d) { try { applyWorld(wc.d); } catch (e) {} } }
@@ -806,6 +806,143 @@
     set('map', m); return m;
   }
 
+  // ================= Perfis de aldeia =================
+  // Cada perfil é uma sequência de fases (edifícios-alvo e tropas). O plano gera-se para o mundo onde se está:
+  // só entram edifícios e unidades que o mundo tem, os níveis param no máximo do mundo, os requisitos entram antes,
+  // a Fazenda sobe quando a população não chega, o Armazém sobe quando uma obra ou o nobre não cabem, e nos perfis
+  // militares as tropas finais enchem a fazenda máxima pela proporção do perfil.
+  const BPOP = { main: [5, 1.17], barracks: [7, 1.17], stable: [8, 1.17], garage: [8, 1.17], watchtower: [500, 1.18], snob: [80, 1.17], smith: [20, 1.17], place: [0, 1], statue: [10, 1.17], market: [20, 1.17], wood: [5, 1.155], stone: [10, 1.14], iron: [10, 1.17], farm: [0, 1], storage: [0, 1], hide: [2, 1.17], wall: [5, 1.17], church: [5000, 1.55], church_f: [5, 1.55] };
+  const BMAX = { main: 30, barracks: 25, stable: 20, garage: 15, watchtower: 20, snob: 1, smith: 20, place: 1, statue: 1, market: 25, wood: 30, stone: 30, iron: 30, farm: 30, storage: 30, hide: 10, wall: 20, church: 3, church_f: 1 };
+  // Requisitos clássicos (iguais nos mundos portugueses conhecidos)
+  const REQB = { barracks: { main: 3 }, stable: { main: 10, barracks: 5, smith: 5 }, garage: { main: 10, smith: 10 }, watchtower: { main: 5, farm: 5 }, snob: { main: 20, smith: 20, market: 10 }, smith: { main: 5, barracks: 1 }, market: { main: 3, storage: 2 }, church: { main: 5, farm: 5 }, wall: { barracks: 1 } };
+  const REQU = { spear: { barracks: 1 }, sword: { barracks: 1, smith: 1 }, axe: { barracks: 2, smith: 2 }, archer: { barracks: 5, smith: 5 }, spy: { stable: 1 }, light: { stable: 3 }, marcher: { stable: 5 }, heavy: { stable: 10, smith: 15 }, ram: { garage: 1 }, catapult: { garage: 2, smith: 12 }, knight: { statue: 1 }, snob: { snob: 1 } };
+  const bMax = b => B[b] ? (B[b][3] || BMAX[b] || 30) : 0;
+  const bPopAt = (b, L) => { if (!(L > 0)) return 0; const p = B[b] && B[b][4] != null ? [B[b][4], B[b][5]] : BPOP[b] || [0, 1]; return Math.round(p[0] * p[1] ** (L - 1)); };
+  const farmCap = L => Math.round(240 * 1.172103 ** ((L || 1) - 1));
+  const storCap = L => Math.round(1000 * 1.2294934 ** ((L || 1) - 1));
+  const bOk = b => !!B[b] && (/^church/.test(b) ? !!WORLD.church && (!WORLD.builds || WORLD.builds.includes(b)) : HASB(b)) && (b !== 'watchtower' || !!WORLD.watchtower) && (b !== 'statue' || HAS('knight'));
+  const R3 = L => [['wood', L], ['stone', L], ['iron', L]];
+  // w: proporção da população das tropas finais (só as unidades que o mundo tem, normalizadas); s: parte das tropas
+  // finais a ter no fim de cada fase; u: quantidades fixas; fx: fixas, pedidas na 2.ª fase; tw: torre de vigia por omissão
+  const PROF = {
+    inicio: { n: 'Início até ao 1.º nobre', d: 'Primeira aldeia: minas, defesa que também faz busca, leves para farmar, Academia e o primeiro nobre.', ph: [
+      { b: [...R3(10), ['farm', 8], ['storage', 10], ['main', 10], ['barracks', 5], ['wall', 10], ['smith', 5], ['market', 3], ['stable', 3]], u: { spear: 100, sword: 50, spy: 10, light: 25 } },
+      { b: [...R3(16), ['farm', 15], ['storage', 15], ['main', 15], ['barracks', 10], ['wall', 15], ['stable', 5]], u: { spear: 250, sword: 150, spy: 20, light: 50 } },
+      { b: [...R3(20), ['main', 20], ['smith', 20], ['market', 10], ['farm', 20], ['storage', 20], ['wall', 20]], u: { spear: 400, sword: 250, archer: 200 } },
+      { b: [['snob', 1]], u: { snob: 1 } }] },
+    off: { n: 'Ofensiva (full)', d: 'Machados, leves e aríetes a encher a fazenda: limpa aldeias e abre caminho aos nobres. Fica longe da fronteira.', w: { axe: 0.35, light: 0.5, marcher: 0.1, ram: 0.07 }, fx: { spy: 100, catapult: 50 }, ph: [
+      { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 10], ['smith', 10], ['wall', 10], ['market', 5], ['stable', 5]], s: 0.1 },
+      { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['barracks', 20], ['stable', 15], ['smith', 20], ['garage', 5], ['wall', 15], ['market', 10]], s: 0.4 },
+      { b: [...R3(26), ['farm', 30], ['storage', 25], ['barracks', 25], ['stable', 20], ['garage', 10], ['wall', 20]], s: 1 }] },
+    def: { n: 'Defensiva', d: 'Lanças e espadas (e arqueiros, se o mundo os tiver) com alguma pesada: aguenta e apoia a fronteira.', w: { spear: 0.35, sword: 0.3, archer: 0.25, heavy: 0.1 }, fx: { spy: 200 }, tw: 5, ph: [
+      { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 10], ['smith', 5], ['wall', 15], ['market', 5]], s: 0.15 },
+      { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['barracks', 20], ['smith', 15], ['stable', 10], ['wall', 20], ['market', 10], ['watchtower', 'T']], s: 0.5 },
+      { b: [...R3(26), ['farm', 30], ['storage', 25], ['barracks', 25], ['stable', 15]], s: 1 }] },
+    apoio: { n: 'Apoio rápido (pesada)', d: 'Cavalaria pesada com lanças e espadas: defesa que chega depressa a quem é atacado.', w: { heavy: 0.6, spear: 0.2, sword: 0.2, archer: 0.1 }, fx: { spy: 100 }, ph: [
+      { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 5], ['smith', 10], ['wall', 15], ['market', 5], ['stable', 5]], s: 0.1 },
+      { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['stable', 15], ['smith', 20], ['barracks', 15], ['wall', 20], ['market', 10]], s: 0.45 },
+      { b: [...R3(26), ['farm', 30], ['storage', 25], ['stable', 20]], s: 1 }] },
+    spy: { n: 'Batedores', d: 'Muitos batedores: espia o inimigo, mata os batedores dele e vigia a fronteira. Leva defesa para se aguentar.', w: { spy: 0.55, spear: 0.25, sword: 0.2, archer: 0.1 }, tw: 10, ph: [
+      { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 5], ['smith', 5], ['wall', 15], ['market', 5], ['stable', 5]], s: 0.15 },
+      { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['stable', 15], ['wall', 20], ['market', 10], ['watchtower', 'T']], s: 0.5 },
+      { b: [...R3(26), ['farm', 30], ['storage', 25], ['stable', 20], ['barracks', 15]], s: 1 }] },
+    farm: { n: 'Saque (farm)', d: 'Leves para o Assistente de Saque e lanças e espadas para a busca: recursos para as outras aldeias.', w: { light: 0.5, spear: 0.25, sword: 0.2, marcher: 0.05, archer: 0.05 }, fx: { spy: 50 }, ph: [
+      { b: [...R3(12), ['farm', 8], ['storage', 12], ['main', 10], ['barracks', 5], ['smith', 5], ['stable', 5], ['wall', 10], ['market', 3]], s: 0.15 },
+      { b: [...R3(20), ['farm', 20], ['storage', 20], ['main', 15], ['stable', 15], ['barracks', 15], ['wall', 20], ['market', 10]], s: 0.5 },
+      { b: [...R3(25), ['farm', 30], ['storage', 25], ['stable', 20], ['main', 20]], s: 1 }] },
+    coin: { n: 'Moedas (cunhagem)', d: 'Minas e Armazém no máximo, Mercado alto para receber recursos e Academia para cunhar. Pouca tropa, só defesa.', ph: [
+      { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 5], ['smith', 5], ['wall', 15], ['market', 5]], u: { spear: 200, sword: 200, spy: 20 } },
+      { b: [...R3(22), ['main', 20], ['smith', 20], ['market', 10], ['storage', 25], ['farm', 20], ['wall', 20], ['snob', 99]], u: { spear: 600, sword: 600, archer: 300 } },
+      { b: [...R3(30), ['storage', 30], ['market', 25], ['farm', 25]], u: { spear: 1000, sword: 1000, archer: 500, spy: 50 } }] },
+    nobre: { n: 'Nobres (conquista)', d: 'Academia e um trem de 4 nobres com escolta de machados e leves. Os nobres saem daqui depois da limpeza.', w: { axe: 0.45, light: 0.45, marcher: 0.1 }, fx: { spy: 50 }, ph: [
+      { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 10], ['smith', 10], ['wall', 10], ['market', 5], ['stable', 5]], s: 0.1 },
+      { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['smith', 20], ['market', 10], ['snob', 99], ['barracks', 15], ['stable', 15], ['wall', 15]], s: 0.4, u: { snob: 1 } },
+      { b: [...R3(26), ['farm', 30], ['storage', 25], ['barracks', 20], ['stable', 20], ['wall', 20]], s: 1, u: { snob: 4 } }] }
+  };
+  const towerDef = k => PROF[k] && PROF[k].tw && bOk('watchtower') ? Math.min(PROF[k].tw, bMax('watchtower')) : 0;
+  // o: { from: níveis atuais, units: tropas atuais, tower, church, first (aldeia inicial: Estátua, paladino, primeira igreja) }
+  function genPlan(key, o) {
+    const P = PROF[key]; if (!P) return null; o = o || {};
+    const T = Math.max(0, Math.min(o.tower == null ? towerDef(key) : +o.tower || 0, bMax('watchtower')));
+    const C = WORLD.church ? Math.max(0, Math.min(+o.church || 0, bMax('church'))) : 0;
+    const first = o.first == null ? key === 'inicio' : !!o.first;
+    const targets = i => { const t = P.ph[i].b.map(([b, L]) => [b, L === 'T' ? T : L]);
+      if (i === 0 && first) { t.push(['statue', 1]); t.push(['church_f', 1]); }
+      if (i === Math.min(1, P.ph.length - 1) && C) t.push(['church', C]);
+      return t.filter(([b, L]) => L > 0 && bOk(b)).map(([b, L]) => [b, Math.min(L, bMax(b))]); };
+    const CH = { wood: 3, stone: 3, iron: 3, farm: 3, storage: 3, main: 3, wall: 3, barracks: 5, stable: 5, smith: 5, market: 5 };
+    const run = fin => {
+      const lv = {}, army = {}, steps = []; let guard = 0;
+      Object.entries(o.from || {}).forEach(([b, L]) => { if (B[b] && +L > 0) lv[b] = +L; });
+      ['main', 'farm', 'storage'].forEach(b => { if (!lv[b]) lv[b] = 1; });
+      Object.entries(o.units || {}).forEach(([u, n]) => { if (U[u] && +n > 0) army[u] = +n; });
+      const popNow = () => Object.entries(lv).reduce((a, [b, L]) => a + bPopAt(b, L), 0) + Object.entries(army).reduce((a, [u, n]) => a + n * U[u][2], 0);
+      const room = () => farmCap(lv.farm) * 0.95 - popNow();
+      const push = st => { const l = steps[steps.length - 1];
+        if (l && st.t === 'build' && l.t === 'build' && l.b === st.b) l.lvl = st.lvl; else if (l && st.t === 'unit' && l.t === 'unit' && l.u === st.u) l.n = st.n; else steps.push(st); };
+      const farmFor = add => { while (add > room() && lv.farm < bMax('farm') && guard++ < 5000) up('farm', lv.farm + 1); };
+      const storeFor = c => { const m = Math.max(...c); while (storCap(lv.storage) < m && lv.storage < bMax('storage') && guard++ < 5000) up('storage', lv.storage + 1); };
+      function up(b, L) {
+        if (!bOk(b)) return; L = Math.min(L, bMax(b));
+        while ((lv[b] || 0) < L && guard++ < 5000) {
+          const k = (lv[b] || 0) + 1;
+          Object.entries(REQB[b] || {}).forEach(([r, n]) => up(r, n));
+          storeFor(cost(b, k)); if (b !== 'farm') farmFor(bPopAt(b, k) - bPopAt(b, k - 1));
+          lv[b] = k; push({ t: 'build', b, lvl: k });
+        }
+      }
+      function unit(u, n) {
+        n = Math.round(n); if (!U[u] || !HAS(u) || !(n > 0) || (army[u] || 0) >= n) return;
+        const need = REQU[u] || {}; if (!Object.keys(need).every(bOk)) return;
+        Object.entries(need).forEach(([r, L]) => up(r, L));
+        if (u === 'snob') { storeFor(U.snob[1]); if (WORLD.gold) storeFor(WORLD.coin); }
+        farmFor((n - (army[u] || 0)) * U[u][2]);
+        const n2 = Math.min(n, (army[u] || 0) + Math.max(0, Math.floor(room() / U[u][2])));
+        if (n2 <= (army[u] || 0)) return;
+        if (u === 'snob') push({ t: 'note', txt: `Academia: ${WORLD.gold ? 'cunhar as moedas' : 'juntar os pacotes'} para ter ${n2} ${n2 > 1 ? 'nobres' : 'nobre'}` });
+        army[u] = n2; push({ t: 'unit', u, n: n2 });
+      }
+      P.ph.forEach((ph, i) => {
+        const tg = targets(i);
+        for (let more = true; more && guard < 5000;) { more = false; tg.forEach(([b, L]) => { const c = lv[b] || 0; if (c < L) { up(b, Math.min(L, c + (CH[b] || L))); if ((lv[b] || 0) < L) more = true; } }); }
+        if (i === 0 && first && HAS('knight')) unit('knight', 1);
+        if (fin) Object.entries(fin).forEach(([u, n]) => unit(u, n * ph.s));
+        if (P.fx && i === Math.min(1, P.ph.length - 1)) Object.entries(P.fx).forEach(([u, n]) => unit(u, n));
+        Object.entries(ph.u || {}).forEach(([u, n]) => unit(u, n));
+      });
+      return { lv, army, steps, pop: popNow(), cap: farmCap(lv.farm) };
+    };
+    let fin = null;
+    if (P.w) { // tropas finais: a população livre da fazenda máxima, repartida pela proporção do perfil
+      const r0 = run(null), ws = Object.entries(P.w).filter(([u]) => U[u] && HAS(u) && Object.keys(REQU[u] || {}).every(bOk)), tw = ws.reduce((a, [, x]) => a + x, 0);
+      const free = farmCap(bMax('farm')) * 0.95 - r0.pop + ws.reduce((a, [u]) => a + (r0.army[u] || 0) * U[u][2], 0);
+      fin = {}; ws.forEach(([u, x]) => { const n = Math.floor(free * x / tw / U[u][2] / 10) * 10; if (n > 0) fin[u] = n; });
+    }
+    const r = run(fin);
+    return { profile: key, steps: r.steps, sum: { lv: r.lv, army: r.army, pop: r.pop, cap: r.cap, tower: T, church: C, first } };
+  }
+  // O que o mundo tem e o que isso muda no jogo. Só frases com efeito prático.
+  function worldNotes() {
+    const W = WORLD, out = [], yes = (k, d) => W[k] == null ? d : !!W[k];
+    out.push(`Velocidade ${W.speed}, unidades ${W.unitSpeed}${W.src ? ' · ' + esc(W.src) : ''}.`);
+    out.push(HAS('archer') ? 'Arqueiros ativos: entram na defesa (fortes contra infantaria) e os arqueiros a cavalo no ataque.' : 'Sem arqueiros: a defesa é lanças, espadas e pesada.');
+    if (HAS('knight')) out.push('Paladino: um por conta. Estátua e paladino na aldeia inicial' + (W.knight >= 2 ? '; as armas e as habilidades valem mais na defesa da aldeia principal.' : '.'));
+    out.push(W.church ? 'Igreja ativa: fora do raio de uma igreja as tropas lutam a 50%. A primeira igreja só existe na aldeia inicial; cada nível de Igreja aumenta o raio e custa muita população (nível 1: 5000).' : 'Sem igreja: nenhuma aldeia perde força pela fé.');
+    out.push(W.watchtower ? 'Torre de vigia ativa: nas aldeias de fronteira mostra o que vem a caminho antes de chegar. Custa 500 de população no nível 1; os perfis Defensiva e Batedores incluem-na.' : 'Sem torre de vigia.');
+    out.push(W.gold ? `Nobres com moedas (cada moeda ${W.coin.map(fmt).join(' / ')}); a Academia só tem nível ${bMax('snob')}${W.autoMint ? ' e há cunhagem automática' : ''}. Cada nobre a mais pede mais moedas.` : 'Nobres com pacotes: a Academia sobe de nível e cada nobre pede pacotes.');
+    if (W.moodMin && W.moodMax) out.push(`Cada nobre tira ${W.moodMin} a ${W.moodMax} de lealdade: conta com ${Math.ceil(100 / ((W.moodMin + W.moodMax) / 2))} nobres seguidos (até ${Math.ceil(100 / W.moodMin)} no pior caso).`);
+    out.push(`Nobre só até ${W.snobDist} campos.`);
+    if (yes('scav', true)) out.push('Busca ativa: lanças e espadas defendem e trazem recursos; tropas em busca não defendem.');
+    if (yes('hauls', false)) out.push(`Saque limitado por dia (base ${fmt(W.haulsBase)}): leves a mais ficam parados. A conta está no separador Tropas.`);
+    if (W.barbMax) out.push(`Bárbaras crescem até ${fmt(W.barbMax)} pontos${W.barbMax <= 2000 ? ': são pequenas, rendem pouco por ataque e servem de primeiros alvos de nobre' : ''}.`);
+    if (W.nightOn) out.push(`Bónus noturno das ${W.nightStart}h às ${W.nightEnd}h (defesa x${W.nightDef || 2}): não faças chegar ataques nessa janela.`);
+    if (W.moral) out.push('Moral ativa: atacar jogadores muito mais pequenos rende menos, e os grandes atacam-te com penalização.');
+    if (W.tech != null) out.push(W.tech === 2 ? 'Ferreiro simples: cada unidade pesquisa-se uma vez (os requisitos de Ferreiro continuam).' : W.tech === 1 ? 'Ferreiro com 3 níveis por unidade.' : 'Ferreiro com 10 níveis por unidade: o Ferreiro 20 é obrigatório nas aldeias militares.');
+    if (W.freeInstant) out.push('Conclusão instantânea grátis nas obras curtas: usa sempre (não gasta pontos Premium).');
+    if (W.noOtherSupport) out.push('Apoio limitado: só se apoia dentro da tribo (e aliados, conforme o mundo). Entra cedo numa tribo próxima.');
+    if (W.newbieDays) out.push(`Proteção de principiante: ${W.newbieDays} dias. A muralha e os batedores têm de estar prontos antes do fim.`);
+    return out;
+  }
   // ================= Interface =================
   const css = `
 #tbp{position:fixed;right:8px;bottom:8px;z-index:12000;width:min(440px,calc(100vw - 16px));height:min(560px,calc(100vh - 16px));min-width:280px;min-height:140px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);display:flex;flex-direction:column;margin:0;background:#f4e4bc;border:1px solid #7d510f;box-shadow:0 6px 22px rgba(0,0,0,.45);font:12px Verdana,Arial,sans-serif;resize:both;overflow:hidden}
@@ -1406,12 +1543,38 @@ ${accLine}${others}
     }
     const stepRow = (s, i) => `<tr data-i="${i}"${i === ni ? ' class="tbp-cur"' : ''}><td>${dot(stats[i] === 'feito' ? 'g' : stats[i] === 'fila' ? 'y' : 'b')}<span style="${stats[i] === 'feito' ? 'text-decoration:line-through;color:#8a7a5c' : ''}">${esc(label(s))}</span>${stats[i] === 'fila' ? ' <span class="mut">na fila</span>' : ''}${i === ni ? detail : ''}</td></tr>`;
     const doneI = steps.map((s, i) => i).filter(i => stats[i] === 'feito'), todoI = steps.map((s, i) => i).filter(i => stats[i] !== 'feito');
-    let h = `<table class="vis"><tr><th>Plano · ${doneI.length} de ${steps.length} feitos</th></tr>${todoI.map(i => stepRow(steps[i], i)).join('') || `<tr><td class="${steps.length ? 'ok' : 'mut'}">${steps.length ? 'Plano cumprido. Pede o próximo.' : 'Sem plano. Cola o JSON abaixo.'}</td></tr>`}</table>`;
+    let h = `<table class="vis"><tr><th>Plano · ${doneI.length} de ${steps.length} feitos</th></tr>${todoI.slice(0, 15).map(i => stepRow(steps[i], i)).join('') || `<tr><td class="${steps.length ? 'ok' : 'mut'}">${steps.length ? 'Plano cumprido. Pede o próximo.' : 'Sem plano. Cola o JSON abaixo.'}</td></tr>`}</table>`;
+    if (todoI.length > 15) h += `<details><summary class="mut">Seguintes (${todoI.length - 15})</summary><table class="vis">${todoI.slice(15).map(i => stepRow(steps[i], i)).join('')}</table></details>`;
     if (doneI.length) h += `<details><summary class="mut">Feitos (${doneI.length})</summary><table class="vis">${doneI.map(i => stepRow(steps[i], i)).join('')}</table></details>`;
+    h += renderPerfis();
     h += `<details><summary class="mut">Plano em JSON</summary><textarea id="tbp-json">${esc(JSON.stringify(plan, null, 1))}</textarea><button class="btn" id="tbp-save">Guardar plano</button><button class="btn" id="tbp-reset">Limpar marcas</button></details>`;
     return h;
   }
 
+
+  // ---------- Perfis: gerar o plano desta aldeia para o mundo onde está ----------
+  const profUI = { k: null, t: null, c: 0, f: null };
+  const curUnits = () => { const o = {}; allU().forEach(u => { const t = unitTot(u); if (t != null || unitQ(u)) o[u] = (t || 0) + unitQ(u); }); return o; };
+  function profOpts() {
+    if (!profUI.k) profUI.k = PROF[plan.profile] ? plan.profile : +V.buildings.snob > 0 ? 'nobre' : 'inicio';
+    return { from: V.buildings, units: curUnits(), tower: profUI.t, church: profUI.c, first: profUI.f };
+  }
+  function renderPerfis() {
+    const o = profOpts(), k = profUI.k, P = PROF[k], g = genPlan(k, o), S = g.sum;
+    const sel = (id, opts, v) => `<select id="${id}">${opts.map(([x, n]) => `<option value="${x}"${String(x) === String(v) ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+    const bl = ['main', 'barracks', 'stable', 'garage', 'smith', 'market', 'wall', 'watchtower', 'church', 'snob', 'wood', 'stone', 'iron', 'farm', 'storage'].filter(b => S.lv[b] > 0 && bOk(b)).map(b => B[b][0] + ' ' + S.lv[b]).join(', ');
+    const ar = Object.entries(S.army).filter(([u, n]) => n > 0 && U[u]).map(([u, n]) => fmt(n) + ' ' + U[u][0].toLowerCase()).join(', ');
+    let h = `<details><summary><b>Perfis de aldeia</b></summary><table class="vis"><tr><td>`;
+    h += `<div>${sel('tbp-pk', Object.entries(PROF).map(([x, p]) => [x, p.n]), k)}${plan.profile === k ? ' <span class="mut">(o teu plano atual)</span>' : ''}</div><p class="mut">${esc(P.d)}</p>`;
+    if (bOk('watchtower')) h += `<div>Torre de vigia ${sel('tbp-pt', [0, 1, 3, 5, 10, 15, 20].filter(x => x <= bMax('watchtower')).map(x => [x, x ? 'nível ' + x : 'não']), S.tower)}</div>`;
+    if (WORLD.church) h += `<div>Igreja ${sel('tbp-pc', [0, 1, 2, 3].filter(x => x <= bMax('church')).map(x => [x, x ? 'nível ' + x : 'não']), S.church)}</div>`;
+    if (HAS('knight') || WORLD.church) h += `<div><label><input type="checkbox" id="tbp-pf"${S.first ? ' checked' : ''}> Aldeia inicial (${[HAS('knight') ? 'Estátua e paladino' : '', WORLD.church ? 'primeira igreja' : ''].filter(Boolean).join(', ')})</label></div>`;
+    h += `<div style="margin-top:4px"><b>${g.steps.length} passos</b> a partir do que a aldeia já tem.</div>`;
+    h += `<div class="mut">No fim: ${esc(bl)}.</div><div class="mut">Tropas: ${esc(ar || 'nenhuma')} · população ${fmt(S.pop)} de ${fmt(S.cap)}.</div>`;
+    h += `<button class="btn" id="tbp-puse" type="button">${(plan.steps || []).length ? 'Substituir o plano por este' : 'Usar este plano'}</button></td></tr></table>`;
+    h += `<details><summary class="mut">O que este mundo tem</summary><ul style="margin:4px 0;padding-left:16px">${worldNotes().map(x => `<li>${x}</li>`).join('')}</ul></details></details>`;
+    return h;
+  }
   // ---------- Separador Envio ----------
   function renderEnvio() {
     const sv = Object.assign({ from: own.join('|'), to: '', unit: 'light', lat: 0 }, getG('tbp_sendcfg', {})); if (!sv.from) sv.from = own.join('|'); if (!sv.to) sv.to = '';
@@ -1472,22 +1635,11 @@ ${accLine}${others}
   }
 
   // ================= Separador Conta (várias aldeias) =================
-  const ROLES = { off: 'Ofensiva', def: 'Defensiva', coin: 'Cunhagem', apoio: 'Apoio e farm' };
-  // Planos-modelo por função: marcos de edifícios por ordem e, no fim, as tropas a ter. Filtrados pelo que o mundo tem.
-  function roleTemplate(role) {
-    const base = [['wood', 10], ['stone', 10], ['iron', 10], ['farm', 10], ['storage', 10], ['main', 10], ['barracks', 5], ['wall', 10], ['market', 5], ['smith', 5], ['stable', 3], ['church_f', 1],
-      ['wood', 20], ['stone', 20], ['iron', 20], ['farm', 20], ['storage', 20], ['main', 20], ['wall', 20]];
-    const T = {
-      off: { b: [['barracks', 20], ['stable', 15], ['smith', 20], ['garage', 5], ['farm', 30], ['wood', 25], ['stone', 25], ['iron', 25], ['storage', 25], ['barracks', 25], ['stable', 20]], u: [['axe', 6000], ['light', 2500], ['marcher', 500], ['ram', 300], ['spy', 50]] },
-      def: { b: [['barracks', 20], ['smith', 15], ['stable', 10], ['watchtower', 5], ['farm', 30], ['wood', 25], ['stone', 25], ['iron', 25], ['storage', 25], ['barracks', 25]], u: [['spear', 7000], ['sword', 6000], ['archer', 3000], ['heavy', 300], ['spy', 100]] },
-      coin: { b: [['smith', 20], ['market', 10], ['snob', 1], ['storage', 25], ['wood', 30], ['stone', 30], ['iron', 30], ['storage', 30], ['market', 20], ['farm', 30]], u: [['spear', 1000], ['sword', 1000], ['spy', 50]] },
-      apoio: { b: [['stable', 10], ['barracks', 15], ['wood', 25], ['stone', 25], ['iron', 25], ['farm', 25], ['storage', 25]], u: [['spear', 2000], ['sword', 2000], ['light', 1000], ['spy', 50]] }
-    }[role];
-    if (!T) return null;
-    const ok = b => B[b] && HASB(b) && !(b === 'church_f' && !WORLD.church) && !(b === 'watchtower' && !WORLD.watchtower);
-    const steps = base.concat(T.b).filter(([b]) => ok(b)).map(([b, l]) => ({ t: 'build', b, lvl: Math.min(l, B[b][3] || l) }))
-      .concat(T.u.filter(([u]) => U[u] && HAS(u)).map(([u, n]) => ({ t: 'unit', u, n })));
-    return { steps };
+  // Funções das aldeias = perfis (33-perfis.js). As chaves antigas (off, def, coin, apoio) continuam válidas.
+  const ROLES = Object.fromEntries(Object.entries(PROF).map(([k, p]) => [k, p.n]));
+  function roleTemplate(role, v) {
+    const p = genPlan(role, v ? { from: isObj(v.L) ? v.L : {}, units: isObj(v.total) ? v.total : isObj(v.own) ? v.own : {} } : {});
+    return p ? { profile: role, steps: p.steps } : null;
   }
   // Função sugerida: a aldeia com mais pontos cunha; as mais afastadas do centro da conta são fronteira (defesa); o resto ataca
   function suggestRoles(vs) {
@@ -1919,7 +2071,7 @@ ${accLine}${others}
     // Conta: função de cada aldeia, plano-modelo e operação
     box.querySelectorAll('#tbp-body [data-role]').forEach(s => s.addEventListener('change', () => { const r = getG('tbp_roles', {}); r[s.dataset.role] = s.value; setG('tbp_roles', r); render(); }));
     box.querySelectorAll('#tbp-body [data-tpl]').forEach(b => b.addEventListener('click', () => {
-      const id = +b.dataset.tpl, p = roleTemplate(roleOf(id)); if (!p) return;
+      const id = +b.dataset.tpl, p = roleTemplate(roleOf(id), accList().find(x => +x.id === id)); if (!p) return;
       const old = getOf(id, 'plan', { steps: [] }); if ((old.steps || []).length && !confirmTwice(b)) return;
       p.sleep = old.sleep || plan.sleep; setOf(id, 'plan', p); if (+id === +vid) { plan = p; }
       toast('Plano de ' + ROLES[roleOf(id)].toLowerCase() + ' criado: ' + p.steps.length + ' passos.'); render();
@@ -1954,6 +2106,13 @@ ${accLine}${others}
     on('tbp-save', 'click', () => { try { const p = JSON.parse($('tbp-json').value); if (!Array.isArray(p.steps)) throw new Error('falta "steps"');
       const bad = p.steps.findIndex(x => !x || (x.t === 'build' ? !(B[x.b] && +x.lvl > 0) : x.t === 'unit' ? !(U[x.u] && +x.n > 0) : x.t !== 'note'));
       if (bad >= 0) throw new Error('passo ' + (bad + 1) + ' inválido'); plan = p; manual = {}; set('plan', plan); set('manual', manual); toast('Plano guardado: ' + plan.steps.length + ' passos.'); render(); } catch (e) { toast('JSON inválido: ' + e.message, false); } });
+    on('tbp-pk', 'change', e => { profUI.k = e.target.value; profUI.t = null; profUI.f = null; render(); });
+    on('tbp-pt', 'change', e => { profUI.t = +e.target.value; render(); });
+    on('tbp-pc', 'change', e => { profUI.c = +e.target.value; render(); });
+    on('tbp-pf', 'change', e => { profUI.f = e.target.checked; render(); });
+    on('tbp-puse', 'click', e => { if ((plan.steps || []).length && !confirmTwice(e.target)) return;
+      const g = genPlan(profUI.k, profOpts()); if (!g) return; plan = { sleep: plan.sleep, profile: g.profile, steps: g.steps }; manual = {}; set('plan', plan); set('manual', manual);
+      toast('Plano ' + PROF[g.profile].n + ': ' + g.steps.length + ' passos.'); render(); });
     on('tbp-reset', 'click', () => { manual = {}; set('manual', manual); render(); });
     on('tbp-done', 'click', () => { const n = nextStep(); if (n) { manual[n.i] = true; set('manual', manual); render(); } });
     box.querySelectorAll('#tbp-body tr[data-i]').forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('a, button')) return; const i = +tr.dataset.i, s = (plan.steps || [])[i]; if (s && (s.t === 'note' || (s.t === 'unit' && unitTot(s.u) == null))) { manual[i] = !manual[i]; set('manual', manual); render(); } }));
@@ -2090,6 +2249,6 @@ ${accLine}${others}
   setInterval(() => { if (document.hidden) return; if (getG('tbp_auto', true)) refresh(false); else if (tab === 'agora' || tab === 'evol') safeRender(); }, 30000);
   try { if (W.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
   // Gancho para os testes automáticos (não é usado no jogo)
-  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, recommend, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
+  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { genPlan, worldNotes, PROF, bPopAt, farmCap, storCap, parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, recommend, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
   }
 })();

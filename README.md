@@ -96,3 +96,8 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 - Interface blindada: no computador o painel inteiro fica sempre dentro da janela (posição e tamanho guardados noutro ecrã voltam para dentro); no telemóvel nunca cresce para lá do ecrã quando a página está afastada; o menu "Ecrãs" abre sempre dentro da parte visível, com zoom e sem doctype.
 - Estilos de reserva para os botões e o título do painel quando o estilo do jogo falta.
 - Testes: `npm run browser` corre todas as verificações em Chrome real; `ui` cobre 84 combinações de ecrã.
+
+## 6.1.0
+- Perfis de aldeia (Plano > Perfis de aldeia e separador Conta): início até ao 1.º nobre, ofensiva, defensiva, apoio rápido, batedores, saque, moedas e nobres. O plano gera-se para o mundo onde se está: só edifícios e unidades que existem (arqueiros, paladino, igreja, torre de vigia), níveis máximos e moedas ou pacotes do próprio mundo, requisitos antes de cada edifício e unidade, Fazenda e Armazém quando a população ou o custo o exigem, e tropas finais a encher a fazenda pela proporção do perfil. Começa nos níveis que a aldeia já tem.
+- "O que este mundo tem": resumo prático das definições do mundo (velocidade, paladino, igreja, torre, nobres, lealdade, busca, saque limitado, bónus noturno, moral, ferreiro, apoio).
+- Plano: mostra os 15 passos seguintes e o resto recolhido.
