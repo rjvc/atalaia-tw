@@ -1,5 +1,6 @@
   // ================= Perfis de aldeia =================
   Object.assign(EN, {
+    'Bónus noturno escolhido por cada jogador (defesa x{0}): o Atalaia usa o teu horário das Opções, {1}h às {2}h. Os alvos podem ter escolhido outro.': 'Night bonus chosen by each player (defence x{0}): Atalaia uses your hours from Options, {1}:00 to {2}:00. Targets may have chosen other hours.',
     'Início até ao 1.º nobre': 'Start to the 1st nobleman',
     'Ofensiva (full)': 'Offensive (full)',
     'Defensiva': 'Defensive',
@@ -175,7 +176,8 @@
     if (yes('scav', true)) out.push(T('Busca ativa: lanças e espadas defendem e trazem recursos; tropas em busca não defendem.'));
     if (yes('hauls', false)) out.push(T('Saque limitado por dia (base {0}): leves a mais ficam parados. A conta está no separador Tropas.', fmt(W.haulsBase)));
     if (W.barbMax) out.push(T('Bárbaras crescem até {0} pontos{1}.', fmt(W.barbMax), W.barbMax <= 2000 ? T(': são pequenas, rendem pouco por ataque e servem de primeiros alvos de nobre') : ''));
-    if (W.nightOn) out.push(T('Bónus noturno das {0}h às {1}h (defesa x{2}): não faças chegar ataques nessa janela.', W.nightStart, W.nightEnd, W.nightDef || 2));
+    if (W.nightOn && nightPick()) out.push(T('Bónus noturno escolhido por cada jogador (defesa x{0}): o Atalaia usa o teu horário das Opções, {1}h às {2}h. Os alvos podem ter escolhido outro.', W.nightDef || 2, sleepWin()[0], sleepWin()[1]));
+    else if (W.nightOn) out.push(T('Bónus noturno das {0}h às {1}h (defesa x{2}): não faças chegar ataques nessa janela.', W.nightStart, W.nightEnd, W.nightDef || 2));
     if (W.moral) out.push(T('Moral ativa: atacar jogadores muito mais pequenos rende menos, e os grandes atacam-te com penalização.'));
     if (W.tech != null) out.push(W.tech === 2 ? T('Ferreiro simples: cada unidade pesquisa-se uma vez (os requisitos de Ferreiro continuam).') : W.tech === 1 ? T('Ferreiro com 3 níveis por unidade.') : T('Ferreiro com 10 níveis por unidade: o Ferreiro 20 é obrigatório nas aldeias militares.'));
     if (W.freeInstant) out.push(T('Conclusão instantânea grátis nas obras curtas: usa sempre (não gasta pontos Premium).'));

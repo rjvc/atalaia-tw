@@ -111,3 +111,8 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 - Mercado: as ofertas abertas passam a ser lidas também pela sincronização (separador Criar ofertas), e uma página sem ofertas limpa as antigas, em vez de continuar a contar ofertas já aceites ou retiradas durante 6 horas.
 - Mercado: a sugestão respeita os mercadores livres (lidos no mercado, ou os do nível do Mercado menos os presos nas ofertas abertas). Antes usava o nível do Mercado até 10.
 - A sugestão diz quantas ofertas abertas já está a contar.
+
+## 6.2.2
+- Dia e noite passam a ser o bónus noturno do mundo (PT119: 23h às 8h), em vez do sono 01h às 10h gravado no plano: de manhã já não aparecem a busca da noite, a fila noturna nem os avisos "antes de dormir".
+- Mundos em que cada jogador escolhe a hora do bónus noturno, ou sem bónus: horário escolhido em Opções > Noite, 23h às 8h por omissão.
+- Avisos de bónus noturno: na contagem do Envio, na Operação (separador Conta) e nos ataques reais a chegar (a tua defesa conta x2).

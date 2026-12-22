@@ -12,7 +12,16 @@
   let plan = get('plan', { steps: [] }), manual = get('manual', {});
   if (!plan || !Array.isArray(plan.steps)) plan = { steps: [] };
   plan.steps = plan.steps.filter(x => x && (x.t === 'build' ? B[x.b] : x.t === 'unit' ? U[x.u] : x.t === 'note'));
-  const sleepWin = () => Array.isArray(plan.sleep) && plan.sleep.length === 2 && plan.sleep.every(h => Number.isInteger(h) && h >= 0 && h <= 23) && plan.sleep[0] !== plan.sleep[1] ? plan.sleep : [1, 10];
+  // Dia e noite = bónus noturno do mundo. Horas fixas do mundo quando as tem; onde cada jogador escolhe a hora
+  // (night.active 2) ou sem bónus noturno, a escolha das Opções, 23h às 8h por omissão.
+  const nightPick = () => !WORLD.nightOn || WORLD.nightMode >= 2;
+  const okH = h => Number.isInteger(h) && h >= 0 && h <= 23;
+  const sleepWin = () => {
+    if (!nightPick() && okH(WORLD.nightStart) && okH(WORLD.nightEnd) && WORLD.nightStart !== WORLD.nightEnd) return [WORLD.nightStart, WORLD.nightEnd];
+    const n = getG('night', null); return n && okH(n.s) && okH(n.e) && n.s !== n.e ? [n.s, n.e] : [23, 8];
+  };
+  // Uma hora cai no bónus noturno? (a defesa de quem é atacado conta x nightDef)
+  const inNight = ts => { if (!WORLD.nightOn) return false; const [s, e] = sleepWin(), h = new Date(ts).getHours(); return s < e ? h >= s && h < e : h >= s || h < e; };
   const unitTot = u => {
     const s = get('d_scav', null), now = Date.now();
     const known = s && s.home ? (s.home[u] || 0) + (s.opts || []).reduce((a, o) => a + (o.ret && o.ret > now && o.units ? (o.units[u] || 0) : 0), 0) : null;

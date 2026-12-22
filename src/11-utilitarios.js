@@ -19,7 +19,7 @@
     tbp_villages: d => isObj(d) && Object.values(d).every(x => isObj(x) && isNum(x.x) && isNum(x.y)),
     tbp_pos: d => isObj(d) && isNum(d.x) && isNum(d.y), tbp_size: d => isObj(d) && isNum(d.w) && isNum(d.h) && d.w > 100 && d.h > 60,
     tbp_rec: d => isObj(d) && isNum(d.spy) && isNum(d.light) && /^\d+:\d+$/.test(d.mix),
-    tbp_scav_cfg: d => isObj(d) && isObj(d.use) && /^(max|alvo)$/.test(d.mode), tbp_every: isNum, tbp_lang: x => x === 'pt' || x === 'en',
+    tbp_scav_cfg: d => isObj(d) && isObj(d.use) && /^(max|alvo)$/.test(d.mode), tbp_every: isNum, tbp_lang: x => x === 'pt' || x === 'en', night: d => isObj(d) && isNum(d.s) && isNum(d.e),
     tbp_auto: x => typeof x === 'boolean', tbp_min: x => typeof x === 'boolean', tbp_tab: x => typeof x === 'string',
     acc: d => isObj(d) && isNum(d.t) && isObj(d.v) && Object.values(d.v).every(x => isObj(x) && isNum(x.x) && isNum(x.y)),
     tbp_roles: isObj, d_offers: d => isObj(d) && isNum(d.t) && arrOf(x => isObj(x) && [x.from, x.to, x.n, x.q].every(isNum) && x.from >= 0 && x.from < 3 && x.to >= 0 && x.to < 3)(d.list), tbp_mkoffer: d => d === null || (isObj(d) && isNum(d.n) && isNum(d.t)), tbp_ops: d => Array.isArray(d) && d.every(o => isObj(o) && isNum(o.x) && isNum(o.y) && isNum(o.arr)), acc_tr: arrOf(t => isObj(t) && isNum(t.from) && isNum(t.to) && isNum(t.tx) && isNum(t.ty) && Array.isArray(t.a) && t.a.length === 3 && t.a.every(isNum)),

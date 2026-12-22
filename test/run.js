@@ -178,17 +178,39 @@ console.log('Regras');
   const sit = api.situation(); eq([sit.level, sit.threats.length, sit.wallTarget], [0, 0, 0], 'vizinhos: 995 pontos não é ameaça para quem tem 437');
 }
 
+console.log('Noite');
+{ // Dia e noite pelo bónus noturno do mundo, não pelo sono gravado no plano
+  const store = { plan_50001: { steps: [], sleep: [1, 10] } };
+  const { api } = load({ store });
+  eq(api.sleepWin(), [23, 8], 'noite: PT119 usa o bónus noturno do mundo (23h às 8h), não o sono antigo do plano');
+  const at = h => { const d = new Date(); d.setHours(h, 33, 0, 0); return d.getTime(); };
+  eq([api.inNight(at(9)), api.inNight(at(23)), api.inNight(at(3)), api.inNight(at(8)), api.inNight(at(22))], [false, true, true, false, false], 'noite: 9h33 é dia, 23h e 3h são noite');
+  api.WORLD.nightMode = 2; eq(api.sleepWin(), [23, 8], 'noite: mundo com escolha, sem escolha guardada = 23h às 8h');
+  const { api: a2 } = load({ store: { night: { s: 0, e: 7 } } }); a2.WORLD.nightMode = 2; eq(a2.sleepWin(), [0, 7], 'noite: escolha das Opções');
+  a2.WORLD.nightMode = 1; eq(a2.sleepWin(), [23, 8], 'noite: mundo com horas fixas ignora a escolha');
+  a2.WORLD.nightOn = false; eq([a2.sleepWin(), a2.inNight(at(3))], [[0, 7], false], 'noite: mundo sem bónus usa a escolha e não marca bónus');
+  const cfg = fx('get_config.xml').replace('<active>1</active>', '<active>2</active>'), { api: a3 } = load({});
+  a3.applyWorld(a3.parseWorldXml(cfg, null, null)); eq([a3.WORLD.nightOn, a3.WORLD.nightMode], [true, 2], 'noite: night.active 2 lido como escolha do jogador');
+}
+{ // Às 9h33, com o mundo 23h às 8h: nada de "antes de dormir" nem busca da noite
+  const store = { plan_50001: { steps: [], sleep: [1, 10] }, d_scav_50001: { t: NOW, home: { spear: 40, light: 3 }, opts: [{ locked: false }, { locked: false }, { locked: true }, { locked: true }] } };
+  const { api } = load({ store, village: { wood: 6000, stone: 6000, iron: 6000 } });
+  const h = new Date().getHours(), w = api.wakeWindow();
+  ok(w.inside === (h >= 23 || h < 8), 'noite: dentro da noite só entre as 23h e as 8h', w);
+}
+
 console.log('Novidades 5.6');
 { // Antes de dormir: bloco único, sem as linhas soltas da noite
   const h = new Date().getHours(), sl = [(h + 1) % 24, (h + 9) % 24];
-  const store = { plan_50001: { steps: [], sleep: sl }, d_scav_50001: { t: NOW, home: { spear: 40, light: 3 }, opts: [{ locked: false }, { locked: false }, { locked: true }, { locked: true }] } };
+  const store = { plan_50001: { steps: [] }, night: { s: sl[0], e: sl[1] }, d_scav_50001: { t: NOW, home: { spear: 40, light: 3 }, opts: [{ locked: false }, { locked: false }, { locked: true }, { locked: true }] } };
   const { api, d, errs } = load({ store, village: { wood: 6000, stone: 6000, iron: 6000 } });
+  api.WORLD.nightMode = 2; // mundo em que cada jogador escolhe a hora do bónus noturno
   eq(errs, [], 'noite: sem erros');
   const nq = api.nightQueue(); ok(nq.need > 0 && nq.n > 0 && nq.n <= nq.need, 'noite: fila noturna calculada', nq);
   const rows = api.rowsAgora(), night = rows.filter(r => r.sev === 2).map(r => r.html).join(' | ');
   ok(/Busca até às/.test(night) && /Fila noturna/.test(night), 'noite: busca e fila dentro do bloco', night);
   ok(!rows.some(r => r.sev <= 1 && /Noite:|Antes de dormir, gasta/.test(r.html || r.label || '')), 'noite: sem linhas soltas repetidas');
-  ok(/Antes de dormir/.test(d.querySelector('#tbp-body').textContent), 'noite: bloco visível no resumo');
+  d.querySelector('[data-tab="agora"]').click(); ok(/Antes de dormir/.test(d.querySelector('#tbp-body').textContent), 'noite: bloco visível no resumo');
 }
 { // Mercado: só aconselha quando antecipa a obra
   const store = { plan_50001: { steps: [{ t: 'build', b: 'wall', L: 11 }] } };

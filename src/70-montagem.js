@@ -1,4 +1,5 @@
   Object.assign(EN, {
+    'A noite tem de começar e acabar a horas diferentes.': 'The night must start and end at different hours.',
     "Snipe por cancelamento": "Snipe by cancelling",
     "Hora de regresso: 1 s antes do ataque. Indica a saída do teu comando.": "Return time: 1 s before the attack. Enter the departure time of your command.",
     "Plano de {0} criado: {1} passos.": "{0} plan created: {1} steps.",
@@ -79,6 +80,8 @@
     });
     on('tbp-auto', 'change', e => setG('tbp_auto', e.target.checked));
     on('tbp-every', 'change', e => setG('tbp_every', +e.target.value));
+    const setNight = () => { const s = +$('tbp-ns').value, e = +$('tbp-ne').value; if (s === e) { toast(T('A noite tem de começar e acabar a horas diferentes.'), false); return; } setG('night', { s, e }); render(); };
+    on('tbp-ns', 'change', setNight); on('tbp-ne', 'change', setNight);
     on('tbp-lang', 'change', e => { setG('tbp_lang', e.target.value); location.reload(); });
     on('tbp-mgo', 'click', async () => { const R = Math.min(30, Math.max(5, +$('tbp-mr').value || 15)); $('tbp-mgo').disabled = true; toast(T('A ler o mapa...')); try { await analyseMap(R); } catch (e) { toast(T('Não consegui ler o mapa.'), false); } render(); });
     on('tbp-save', 'click', () => { try { const p = JSON.parse($('tbp-json').value); if (!Array.isArray(p.steps)) throw new Error(T('falta "steps"'));

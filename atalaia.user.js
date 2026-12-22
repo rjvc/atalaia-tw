@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.2.1
+// @version      6.2.2
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -160,7 +160,7 @@
     tbp_villages: d => isObj(d) && Object.values(d).every(x => isObj(x) && isNum(x.x) && isNum(x.y)),
     tbp_pos: d => isObj(d) && isNum(d.x) && isNum(d.y), tbp_size: d => isObj(d) && isNum(d.w) && isNum(d.h) && d.w > 100 && d.h > 60,
     tbp_rec: d => isObj(d) && isNum(d.spy) && isNum(d.light) && /^\d+:\d+$/.test(d.mix),
-    tbp_scav_cfg: d => isObj(d) && isObj(d.use) && /^(max|alvo)$/.test(d.mode), tbp_every: isNum, tbp_lang: x => x === 'pt' || x === 'en',
+    tbp_scav_cfg: d => isObj(d) && isObj(d.use) && /^(max|alvo)$/.test(d.mode), tbp_every: isNum, tbp_lang: x => x === 'pt' || x === 'en', night: d => isObj(d) && isNum(d.s) && isNum(d.e),
     tbp_auto: x => typeof x === 'boolean', tbp_min: x => typeof x === 'boolean', tbp_tab: x => typeof x === 'string',
     acc: d => isObj(d) && isNum(d.t) && isObj(d.v) && Object.values(d.v).every(x => isObj(x) && isNum(x.x) && isNum(x.y)),
     tbp_roles: isObj, d_offers: d => isObj(d) && isNum(d.t) && arrOf(x => isObj(x) && [x.from, x.to, x.n, x.q].every(isNum) && x.from >= 0 && x.from < 3 && x.to >= 0 && x.to < 3)(d.list), tbp_mkoffer: d => d === null || (isObj(d) && isNum(d.n) && isNum(d.t)), tbp_ops: d => Array.isArray(d) && d.every(o => isObj(o) && isNum(o.x) && isNum(o.y) && isNum(o.arr)), acc_tr: arrOf(t => isObj(t) && isNum(t.from) && isNum(t.to) && isNum(t.tx) && isNum(t.ty) && Array.isArray(t.a) && t.a.length === 3 && t.a.every(isNum)),
@@ -230,7 +230,7 @@
 
   // ================= Configurações do mundo =================
   // Lidas do próprio mundo (ficheiros públicos) e guardadas 7 dias. Os valores acima (PT119) ficam só como recurso.
-  const WORLD = { scav: 1, gold: 1, knight: 3, archer: 0, church: 0, watchtower: 1, tech: 2, moral: 1, moodMin: 20, moodMax: 35, barbMax: 1000, autoMint: 1, freeInstant: 1, noOtherSupport: 2, nightDef: 2, speed: 1.5, unitSpeed: 0.6, nightOn: true, nightStart: 23, nightEnd: 8, newbieDays: 5, snobDist: 100, cancelSec: 600, coin: [28000, 30000, 25000], hauls: true, haulsBase: 1000, haulsMax: 100000, src: 'PT119 (valores de recurso)' };
+  const WORLD = { scav: 1, gold: 1, knight: 3, archer: 0, church: 0, watchtower: 1, tech: 2, moral: 1, moodMin: 20, moodMax: 35, barbMax: 1000, autoMint: 1, freeInstant: 1, noOtherSupport: 2, nightDef: 2, nightMode: 1, speed: 1.5, unitSpeed: 0.6, nightOn: true, nightStart: 23, nightEnd: 8, newbieDays: 5, snobDist: 100, cancelSec: 600, coin: [28000, 30000, 25000], hauls: true, haulsBase: 1000, haulsMax: 100000, src: 'PT119 (valores de recurso)' };
   const WKEY = 'tbp_world_' + location.host;
   // O que este mundo tem. Antes de ler o mundo assume-se o clássico (sem arqueiros).
   const HAS = u => WORLD.units ? WORLD.units.includes(u) : !/^(archer|marcher)$/.test(u);
@@ -252,7 +252,7 @@
     if (!w) return;
     const c = w.cfg || {};
     ['speed', 'unitSpeed', 'nightStart', 'nightEnd', 'newbieDays', 'snobDist', 'cancelSec', 'haulsBase', 'haulsMax'].forEach(k => { if (c[k] != null) WORLD[k] = c[k]; });
-    if (c.nightOn != null) WORLD.nightOn = !!c.nightOn;
+    if (c.nightOn != null) { WORLD.nightOn = !!c.nightOn; WORLD.nightMode = c.nightOn; }
     if (c.hauls != null) WORLD.hauls = !!c.hauls;
     if (c.coin && c.coin.every(x => x > 0)) WORLD.coin = c.coin;
     ['archer', 'knight', 'church', 'watchtower', 'tech', 'scav', 'gold', 'moral', 'nightDef', 'farmLimit', 'barbMax', 'moodMin', 'moodMax', 'fakeLimit', 'autoMint', 'noOtherSupport', 'freeInstant', 'relics', 'winCheck'].forEach(k => { if (c[k] != null) WORLD[k] = c[k]; });
@@ -659,7 +659,16 @@
   let plan = get('plan', { steps: [] }), manual = get('manual', {});
   if (!plan || !Array.isArray(plan.steps)) plan = { steps: [] };
   plan.steps = plan.steps.filter(x => x && (x.t === 'build' ? B[x.b] : x.t === 'unit' ? U[x.u] : x.t === 'note'));
-  const sleepWin = () => Array.isArray(plan.sleep) && plan.sleep.length === 2 && plan.sleep.every(h => Number.isInteger(h) && h >= 0 && h <= 23) && plan.sleep[0] !== plan.sleep[1] ? plan.sleep : [1, 10];
+  // Dia e noite = bónus noturno do mundo. Horas fixas do mundo quando as tem; onde cada jogador escolhe a hora
+  // (night.active 2) ou sem bónus noturno, a escolha das Opções, 23h às 8h por omissão.
+  const nightPick = () => !WORLD.nightOn || WORLD.nightMode >= 2;
+  const okH = h => Number.isInteger(h) && h >= 0 && h <= 23;
+  const sleepWin = () => {
+    if (!nightPick() && okH(WORLD.nightStart) && okH(WORLD.nightEnd) && WORLD.nightStart !== WORLD.nightEnd) return [WORLD.nightStart, WORLD.nightEnd];
+    const n = getG('night', null); return n && okH(n.s) && okH(n.e) && n.s !== n.e ? [n.s, n.e] : [23, 8];
+  };
+  // Uma hora cai no bónus noturno? (a defesa de quem é atacado conta x nightDef)
+  const inNight = ts => { if (!WORLD.nightOn) return false; const [s, e] = sleepWin(), h = new Date(ts).getHours(); return s < e ? h >= s && h < e : h >= s || h < e; };
   const unitTot = u => {
     const s = get('d_scav', null), now = Date.now();
     const known = s && s.home ? (s.home[u] || 0) + (s.opts || []).reduce((a, o) => a + (o.ret && o.ret > now && o.units ? (o.units[u] || 0) : 0), 0) : null;
@@ -892,6 +901,7 @@
 
   // ================= Perfis de aldeia =================
   Object.assign(EN, {
+    'Bónus noturno escolhido por cada jogador (defesa x{0}): o Atalaia usa o teu horário das Opções, {1}h às {2}h. Os alvos podem ter escolhido outro.': 'Night bonus chosen by each player (defence x{0}): Atalaia uses your hours from Options, {1}:00 to {2}:00. Targets may have chosen other hours.',
     'Início até ao 1.º nobre': 'Start to the 1st nobleman',
     'Ofensiva (full)': 'Offensive (full)',
     'Defensiva': 'Defensive',
@@ -1067,7 +1077,8 @@
     if (yes('scav', true)) out.push(T('Busca ativa: lanças e espadas defendem e trazem recursos; tropas em busca não defendem.'));
     if (yes('hauls', false)) out.push(T('Saque limitado por dia (base {0}): leves a mais ficam parados. A conta está no separador Tropas.', fmt(W.haulsBase)));
     if (W.barbMax) out.push(T('Bárbaras crescem até {0} pontos{1}.', fmt(W.barbMax), W.barbMax <= 2000 ? T(': são pequenas, rendem pouco por ataque e servem de primeiros alvos de nobre') : ''));
-    if (W.nightOn) out.push(T('Bónus noturno das {0}h às {1}h (defesa x{2}): não faças chegar ataques nessa janela.', W.nightStart, W.nightEnd, W.nightDef || 2));
+    if (W.nightOn && nightPick()) out.push(T('Bónus noturno escolhido por cada jogador (defesa x{0}): o Atalaia usa o teu horário das Opções, {1}h às {2}h. Os alvos podem ter escolhido outro.', W.nightDef || 2, sleepWin()[0], sleepWin()[1]));
+    else if (W.nightOn) out.push(T('Bónus noturno das {0}h às {1}h (defesa x{2}): não faças chegar ataques nessa janela.', W.nightStart, W.nightEnd, W.nightDef || 2));
     if (W.moral) out.push(T('Moral ativa: atacar jogadores muito mais pequenos rende menos, e os grandes atacam-te com penalização.'));
     if (W.tech != null) out.push(W.tech === 2 ? T('Ferreiro simples: cada unidade pesquisa-se uma vez (os requisitos de Ferreiro continuam).') : W.tech === 1 ? T('Ferreiro com 3 níveis por unidade.') : T('Ferreiro com 10 níveis por unidade: o Ferreiro 20 é obrigatório nas aldeias militares.'));
     if (W.freeInstant) out.push(T('Conclusão instantânea grátis nas obras curtas: usa sempre (não gasta pontos Premium).'));
@@ -1439,6 +1450,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
   const ctxName = () => ({ am_farm: T('Saque'), train: T('Recrutar'), barracks: T('Quartel'), stable: T('Estábulo'), main: T('Principal'), smith: T('Ferreiro'), overview: T('Aldeia'), market: T('Mercado') })[screen] || (screen === 'place' ? (mode === 'scavenge' ? T('Busca') : T('Praça')) : T('Este ecrã'));
 
   Object.assign(EN, {
+    'Noite: {0}h às {1}h (bónus noturno do mundo)': 'Night: {0}:00 to {1}:00 (world night bonus)', 'Noite': 'Night', 'das {0} às {1}': 'from {0} to {1}', 'o bónus noturno que escolheste no jogo': 'the night bonus you chose in the game', 'o mundo não tem bónus noturno': 'this world has no night bonus', ' · bónus noturno: a tua defesa conta x{0}': ' · night bonus: your defence counts x{0}',
     '(já conta {0} ofertas abertas)': '(already counts {0} open offers)',
     '{0} ataques reais às {1}': '{0} real attacks at {1}', '{0} ataque real às {1}': '{0} real attack at {1}', 'defesa em busca até às {0}': 'defence out scavenging until {0}',
     '{0} por analisar': '{0} to analyse', '{0} ataques a outras aldeias': '{0} attacks on other villages', '{0} ataque a outras aldeias': '{0} attack on other villages',
@@ -1485,6 +1497,13 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     'bloqueada': 'locked', 'bloqueada (desbloqueia antes a anterior)': 'locked (unlock the previous one first)', '{0} · demora {1}': '{0} · takes {1}',
     'bloqueada · ganho +{0}/h, paga-se em {1}': 'locked · gain +{0}/h, pays back in {1}', '{0} dias': '{0} days', 'bloqueada · ainda não compensa': 'locked · not worth it yet'
   });
+  // Opções: horário da noite (escolhido só onde o mundo deixa escolher ou não tem bónus noturno)
+  function nightOpt() {
+    const [s0, e0] = sleepWin();
+    if (!nightPick()) return T('Noite: {0}h às {1}h (bónus noturno do mundo)', s0, e0);
+    const hs = (id, v) => `<select id="${id}">${[...Array(24).keys()].map(h => `<option value="${h}"${h === v ? ' selected' : ''}>${h}h</option>`).join('')}</select>`;
+    return `${T('Noite')}: ${T('das {0} às {1}', hs('tbp-ns', s0), hs('tbp-ne', e0))} <span class="mut">${WORLD.nightOn ? T('o bónus noturno que escolheste no jogo') : T('o mundo não tem bónus noturno')}</span>`;
+  }
   // ---------- Situação: ataques a chegar, vizinhança e nível de risco ----------
   const INC_URL = () => link('overview_villages') + '&mode=incomings&subtype=attacks';
   function situation() {
@@ -1533,7 +1552,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     const night = (html, href, attrs) => rows.push({ sev: 2, html: href ? `<a href="${href}"${attrs || ''}>${html}</a>` : html });
     const q = get('queue', {}), lvl = b => Math.max(+(V.buildings[b] || 0), q[b] || 0);
     const sit = situation(), first = sit.first;
-    if (sit.real.length) act(0, dot('r') + (sit.real.length > 1 ? T('<b>{0} ataques reais</b>: o primeiro chega às {1}', sit.real.length, clock(first.end)) : T('<b>{0} ataque real</b>: o primeiro chega às {1}', sit.real.length, clock(first.end))), INC_URL());
+    if (sit.real.length) act(0, dot('r') + (sit.real.length > 1 ? T('<b>{0} ataques reais</b>: o primeiro chega às {1}', sit.real.length, clock(first.end)) : T('<b>{0} ataque real</b>: o primeiro chega às {1}', sit.real.length, clock(first.end))) + (inNight(first.end) ? T(' · bónus noturno: a tua defesa conta x{0}', WORLD.nightDef || 2) : ''), INC_URL());
     else if (sit.unread) act(0, dot('r') + T('<b>{0} ataque(s) a chegar</b>: abre para o Atalaia os analisar', sit.unread), INC_URL());
     const full = r.map((x, k) => p[k] ? Math.max(0, (cap - x) / p[k]) : Infinity), fm = Math.min(...full), fk = full.indexOf(fm);
     if (fm < 1800) act(0, dot('r') + T('Gasta recursos: {0} enche em {1}', RN[fk].toLowerCase(), cd(now + fm * 1000)), link('main'));
@@ -1648,7 +1667,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
 ${runs.length ? `<table class="vis"><tr><th colspan="2">${T('A decorrer')}</th></tr>${runs.map(r => `<tr><td>${r.href ? `<a href="${r.href}">${esc(r.label)}</a>` : esc(r.label)}</td><td style="text-align:right;white-space:nowrap">${cd(r.end)} <span class="mut">${clock(r.end)}</span></td></tr>`).join('')}</table>` : ''}
 ${accLine}${others}
 <div class="mut" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${T('Atualizado')} ${last ? clock(last) : T('nunca')} <button class="btn" id="tbp-ref" style="padding:1px 6px">${T('Atualizar')}</button>
-<details style="display:inline"><summary>${T('Opções')}</summary><label><input type="checkbox" id="tbp-auto" ${getG('tbp_auto', true) ? 'checked' : ''}> ${T('ler as páginas sozinho; no máximo a cada')}</label> <select id="tbp-every">${[5, 10, 15, 30].map(x => `<option value="${x}" ${x === getG('tbp_every', 15) ? 'selected' : ''}>${T('{0} min', x)}</option>`).join('')}</select><div style="margin-top:6px"><button class="btn" id="tbp-diag" type="button">${T('Copiar esta página para diagnóstico')}</button> <span class="mut">${T('sem dados de sessão')}</span></div><div style="margin-top:6px"><label>${T('Língua')} <select id="tbp-lang"><option value="pt"${LANG === 'pt' ? ' selected' : ''}>Português</option><option value="en"${LANG === 'en' ? ' selected' : ''}>English</option></select></label></div></details></div>${mapNote}`;
+<details style="display:inline"><summary>${T('Opções')}</summary><label><input type="checkbox" id="tbp-auto" ${getG('tbp_auto', true) ? 'checked' : ''}> ${T('ler as páginas sozinho; no máximo a cada')}</label> <select id="tbp-every">${[5, 10, 15, 30].map(x => `<option value="${x}" ${x === getG('tbp_every', 15) ? 'selected' : ''}>${T('{0} min', x)}</option>`).join('')}</select><div style="margin-top:6px"><button class="btn" id="tbp-diag" type="button">${T('Copiar esta página para diagnóstico')}</button> <span class="mut">${T('sem dados de sessão')}</span></div><div style="margin-top:6px">${nightOpt()}</div><div style="margin-top:6px"><label>${T('Língua')} <select id="tbp-lang"><option value="pt"${LANG === 'pt' ? ' selected' : ''}>Português</option><option value="en"${LANG === 'en' ? ' selected' : ''}>English</option></select></label></div></details></div>${mapNote}`;
   }
 
   // Desbloquear opção de busca: custo, ganho e retorno
@@ -1950,6 +1969,7 @@ ${accLine}${others}
 
   // ================= Separador Conta (várias aldeias) =================
   Object.assign(EN, {
+    'Chega no bónus noturno: a defesa de um jogador conta x{0}. Muda a hora se puderes.': 'Lands in the night bonus: a player\'s defence counts x{0}. Change the time if you can.',
     'ataques': 'attacks',
     '1.º às {0}': '1st at {0}',
     'comboio': 'train',
@@ -2111,8 +2131,9 @@ ${accLine}${others}
     h += `<details><summary><b>${T('Recursos entre aldeias')}</b></summary>${tr.length ? `<table class="vis">${tr.map(t => `<tr><td><a href="${vlink(t.from, 'market')}&mode=send&target=${t.to}">${esc(t.fromN)} → ${esc(t.toN)}</a> <span class="mut">${T('{0} campos', t.d)}</span><div>${t.a.map((n, k) => n ? rIco(k) + fmt(n) : '').join(' ')}</div></td></tr>`).join('')}</table><p class="mut">${T('No mercado da aldeia de origem, o Atalaia preenche as quantidades.')}</p>` : `<p class="mut">${T('Nada a enviar: nenhuma aldeia tem excedente para as que precisam.')}</p>`}</details>`;
     // 4. Operação
     const op = (getG('tbp_ops', []) || [])[0] || null, opR = op ? opPlan(op) : [];
+    const opNight = op && op.kind !== 'apoio' && inNight(op.arr) ? `<tr><td class="warn">${T('Chega no bónus noturno: a defesa de um jogador conta x{0}. Muda a hora se puderes.', WORLD.nightDef || 2)}</td></tr>` : '';
     h += `<details${op ? ' open' : ''}><summary><b>${T('Operação')}</b></summary><table class="vis"><tr><td>${T('Alvo')} <input id="tbp-ox" size="7" placeholder="500|500" value="${op ? op.x + '|' + op.y : ''}"> ${T('chega')} <input id="tbp-ot" size="8" placeholder="08:00:00" value="${op ? new Date(op.arr).toLocaleTimeString(LOC) : ''}"> <select id="tbp-ok">${Object.entries(OPK).map(([k, v]) => `<option value="${k}"${op && op.kind === k ? ' selected' : ''}>${v[0]}</option>`).join('')}</select> <button class="btn" id="tbp-og" type="button">${T('Calcular')}</button>${op ? ` <button class="btn" id="tbp-oc" type="button">${T('Limpar')}</button>` : ''}</td></tr>
-      ${op ? (opR.length ? opR.map(x => `<tr${x.leave < now ? ' style="opacity:.5"' : ''}><td><a href="${vlink(x.v.id, 'place')}">${esc(x.v.name)}</a> <span class="mut">${T('{0} campos', (x.t / 60000 / (SPD[(OPK[op.kind] || OPK.ataque)[1]] || SPD.ram)[1]).toFixed(1))}</span><div>${T('sai às <b>{0}</b>', fullClock(x.leave).slice(0, 8))} ${x.leave > now ? cd(x.leave, T('faltam ')) : `<span class="warn">${T('já passou')}</span>`}</div></td></tr>`).join('') : `<tr><td class="mut">${T('Nenhuma aldeia tem estas tropas em casa.')}</td></tr>`) : ''}</table></details>`;
+      ${opNight}${op ? (opR.length ? opR.map(x => `<tr${x.leave < now ? ' style="opacity:.5"' : ''}><td><a href="${vlink(x.v.id, 'place')}">${esc(x.v.name)}</a> <span class="mut">${T('{0} campos', (x.t / 60000 / (SPD[(OPK[op.kind] || OPK.ataque)[1]] || SPD.ram)[1]).toFixed(1))}</span><div>${T('sai às <b>{0}</b>', fullClock(x.leave).slice(0, 8))} ${x.leave > now ? cd(x.leave, T('faltam ')) : `<span class="warn">${T('já passou')}</span>`}</div></td></tr>`).join('') : `<tr><td class="mut">${T('Nenhuma aldeia tem estas tropas em casa.')}</td></tr>`) : ''}</table></details>`;
     // 5. Funções
     const sug = suggestRoles(vs), rl = getG('tbp_roles', {});
     h += `<details><summary><b>${T('Funções das aldeias')}</b></summary><table class="vis">${vs.sort((x, y) => (y.pts || 0) - (x.pts || 0)).map(v => { const r = roleOf(v.id), hasPlan = (getOf(v.id, 'plan', { steps: [] }).steps || []).length; return `<tr><td>${esc(v.name)} <span class="mut">${v.x}|${v.y} · ${fmt(v.pts)} ${T('pts')}</span><div><select data-role="${v.id}">${Object.entries(ROLES).map(([k, n]) => `<option value="${k}"${r === k ? ' selected' : ''}>${n}${!rl[v.id] && sug[v.id] === k ? ' ' + T('(sugerida)') : ''}</option>`).join('')}</select> <button class="btn" type="button" data-tpl="${v.id}">${hasPlan ? T('Substituir plano') : T('Criar plano')}</button></div></td></tr>`; }).join('')}</table><p class="mut">${T('Sugestão: a de mais pontos cunha, as mais afastadas do centro defendem, as outras atacam.')}</p></details>`;
@@ -2469,6 +2490,7 @@ Object.assign(EN, {
   }
 
   Object.assign(EN, {
+    'A noite tem de começar e acabar a horas diferentes.': 'The night must start and end at different hours.',
     "Snipe por cancelamento": "Snipe by cancelling",
     "Hora de regresso: 1 s antes do ataque. Indica a saída do teu comando.": "Return time: 1 s before the attack. Enter the departure time of your command.",
     "Plano de {0} criado: {1} passos.": "{0} plan created: {1} steps.",
@@ -2549,6 +2571,8 @@ Object.assign(EN, {
     });
     on('tbp-auto', 'change', e => setG('tbp_auto', e.target.checked));
     on('tbp-every', 'change', e => setG('tbp_every', +e.target.value));
+    const setNight = () => { const s = +$('tbp-ns').value, e = +$('tbp-ne').value; if (s === e) { toast(T('A noite tem de começar e acabar a horas diferentes.'), false); return; } setG('night', { s, e }); render(); };
+    on('tbp-ns', 'change', setNight); on('tbp-ne', 'change', setNight);
     on('tbp-lang', 'change', e => { setG('tbp_lang', e.target.value); location.reload(); });
     on('tbp-mgo', 'click', async () => { const R = Math.min(30, Math.max(5, +$('tbp-mr').value || 15)); $('tbp-mgo').disabled = true; toast(T('A ler o mapa...')); try { await analyseMap(R); } catch (e) { toast(T('Não consegui ler o mapa.'), false); } render(); });
     on('tbp-save', 'click', () => { try { const p = JSON.parse($('tbp-json').value); if (!Array.isArray(p.steps)) throw new Error(T('falta "steps"'));
@@ -2622,6 +2646,7 @@ Object.assign(EN, {
   }
 
   Object.assign(EN, {
+    ' · no bónus noturno (defesa x{0} se o alvo for um jogador)': ' · in the night bonus (defence x{0} if the target is a player)',
     " · duração {0}": " · duration {0}",
     "Cancela em {0}": "Cancel in {0}",
     "Envia em {0}": "Send in {0}",
@@ -2648,7 +2673,7 @@ Object.assign(EN, {
     $('tbp-cdlab').textContent = sendC.label + (sendC.dur ? T(' · duração {0}', hm(sendC.dur)) : '');
     $('tbp-cdbig').textContent = left >= 0 ? (sendC.kind === 'cancel' ? T('Cancela em {0}', hms(left, true)) : T('Envia em {0}', hms(left, true))) : T('Passou há {0}', hms(-left, true));
     $('tbp-cdbig').style.color = left < 10000 ? '#c0392b' : '';
-    $('tbp-cdsub').textContent = sendC.kind === 'cancel' ? T('Cancela às {0}', fullClock(send)) : T('Clica às {0} · chega às {1}', fullClock(send), fullClock(sendC.arr));
+    $('tbp-cdsub').textContent = sendC.kind === 'cancel' ? T('Cancela às {0}', fullClock(send)) : T('Clica às {0} · chega às {1}', fullClock(send), fullClock(sendC.arr)) + (inNight(sendC.arr) ? T(' · no bónus noturno (defesa x{0} se o alvo for um jogador)', WORLD.nightDef || 2) : '');
     $('tbp-cdh').textContent = left >= 0 && left < 3600000 ? hms(left, false) + ' ' : '';
     const sec = Math.ceil(left / 1000); if (left > 0 && sec <= 3 && sec !== lastBeep) { lastBeep = sec; beep(sec === 1 ? 990 : 660); }
   }, 47);
@@ -2715,6 +2740,6 @@ Object.assign(EN, {
   setInterval(() => { if (document.hidden) return; if (getG('tbp_auto', true)) refresh(false); else if (tab === 'agora' || tab === 'evol') safeRender(); }, 30000);
   try { if (W.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
   // Gancho para os testes automáticos (não é usado no jogo)
-  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { refresh, parseOffers, TMISS, T, LANG, GLANG, genPlan, worldNotes, PROF, bPopAt, farmCap, storCap, parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, recommend, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
+  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { sleepWin, inNight, wakeWindow, refresh, parseOffers, TMISS, T, LANG, GLANG, genPlan, worldNotes, PROF, bPopAt, farmCap, storCap, parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, recommend, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
   }
 })();

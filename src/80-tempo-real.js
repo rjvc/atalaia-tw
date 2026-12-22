@@ -1,4 +1,5 @@
   Object.assign(EN, {
+    ' · no bónus noturno (defesa x{0} se o alvo for um jogador)': ' · in the night bonus (defence x{0} if the target is a player)',
     " · duração {0}": " · duration {0}",
     "Cancela em {0}": "Cancel in {0}",
     "Envia em {0}": "Send in {0}",
@@ -25,7 +26,7 @@
     $('tbp-cdlab').textContent = sendC.label + (sendC.dur ? T(' · duração {0}', hm(sendC.dur)) : '');
     $('tbp-cdbig').textContent = left >= 0 ? (sendC.kind === 'cancel' ? T('Cancela em {0}', hms(left, true)) : T('Envia em {0}', hms(left, true))) : T('Passou há {0}', hms(-left, true));
     $('tbp-cdbig').style.color = left < 10000 ? '#c0392b' : '';
-    $('tbp-cdsub').textContent = sendC.kind === 'cancel' ? T('Cancela às {0}', fullClock(send)) : T('Clica às {0} · chega às {1}', fullClock(send), fullClock(sendC.arr));
+    $('tbp-cdsub').textContent = sendC.kind === 'cancel' ? T('Cancela às {0}', fullClock(send)) : T('Clica às {0} · chega às {1}', fullClock(send), fullClock(sendC.arr)) + (inNight(sendC.arr) ? T(' · no bónus noturno (defesa x{0} se o alvo for um jogador)', WORLD.nightDef || 2) : '');
     $('tbp-cdh').textContent = left >= 0 && left < 3600000 ? hms(left, false) + ' ' : '';
     const sec = Math.ceil(left / 1000); if (left > 0 && sec <= 3 && sec !== lastBeep) { lastBeep = sec; beep(sec === 1 ? 990 : 660); }
   }, 47);

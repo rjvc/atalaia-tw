@@ -1,6 +1,6 @@
   // ================= Configurações do mundo =================
   // Lidas do próprio mundo (ficheiros públicos) e guardadas 7 dias. Os valores acima (PT119) ficam só como recurso.
-  const WORLD = { scav: 1, gold: 1, knight: 3, archer: 0, church: 0, watchtower: 1, tech: 2, moral: 1, moodMin: 20, moodMax: 35, barbMax: 1000, autoMint: 1, freeInstant: 1, noOtherSupport: 2, nightDef: 2, speed: 1.5, unitSpeed: 0.6, nightOn: true, nightStart: 23, nightEnd: 8, newbieDays: 5, snobDist: 100, cancelSec: 600, coin: [28000, 30000, 25000], hauls: true, haulsBase: 1000, haulsMax: 100000, src: 'PT119 (valores de recurso)' };
+  const WORLD = { scav: 1, gold: 1, knight: 3, archer: 0, church: 0, watchtower: 1, tech: 2, moral: 1, moodMin: 20, moodMax: 35, barbMax: 1000, autoMint: 1, freeInstant: 1, noOtherSupport: 2, nightDef: 2, nightMode: 1, speed: 1.5, unitSpeed: 0.6, nightOn: true, nightStart: 23, nightEnd: 8, newbieDays: 5, snobDist: 100, cancelSec: 600, coin: [28000, 30000, 25000], hauls: true, haulsBase: 1000, haulsMax: 100000, src: 'PT119 (valores de recurso)' };
   const WKEY = 'tbp_world_' + location.host;
   // O que este mundo tem. Antes de ler o mundo assume-se o clássico (sem arqueiros).
   const HAS = u => WORLD.units ? WORLD.units.includes(u) : !/^(archer|marcher)$/.test(u);
@@ -22,7 +22,7 @@
     if (!w) return;
     const c = w.cfg || {};
     ['speed', 'unitSpeed', 'nightStart', 'nightEnd', 'newbieDays', 'snobDist', 'cancelSec', 'haulsBase', 'haulsMax'].forEach(k => { if (c[k] != null) WORLD[k] = c[k]; });
-    if (c.nightOn != null) WORLD.nightOn = !!c.nightOn;
+    if (c.nightOn != null) { WORLD.nightOn = !!c.nightOn; WORLD.nightMode = c.nightOn; }
     if (c.hauls != null) WORLD.hauls = !!c.hauls;
     if (c.coin && c.coin.every(x => x > 0)) WORLD.coin = c.coin;
     ['archer', 'knight', 'church', 'watchtower', 'tech', 'scav', 'gold', 'moral', 'nightDef', 'farmLimit', 'barbMax', 'moodMin', 'moodMax', 'fakeLimit', 'autoMint', 'noOtherSupport', 'freeInstant', 'relics', 'winCheck'].forEach(k => { if (c[k] != null) WORLD[k] = c[k]; });

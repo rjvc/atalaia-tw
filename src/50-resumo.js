@@ -1,4 +1,5 @@
   Object.assign(EN, {
+    'Noite: {0}h às {1}h (bónus noturno do mundo)': 'Night: {0}:00 to {1}:00 (world night bonus)', 'Noite': 'Night', 'das {0} às {1}': 'from {0} to {1}', 'o bónus noturno que escolheste no jogo': 'the night bonus you chose in the game', 'o mundo não tem bónus noturno': 'this world has no night bonus', ' · bónus noturno: a tua defesa conta x{0}': ' · night bonus: your defence counts x{0}',
     '(já conta {0} ofertas abertas)': '(already counts {0} open offers)',
     '{0} ataques reais às {1}': '{0} real attacks at {1}', '{0} ataque real às {1}': '{0} real attack at {1}', 'defesa em busca até às {0}': 'defence out scavenging until {0}',
     '{0} por analisar': '{0} to analyse', '{0} ataques a outras aldeias': '{0} attacks on other villages', '{0} ataque a outras aldeias': '{0} attack on other villages',
@@ -45,6 +46,13 @@
     'bloqueada': 'locked', 'bloqueada (desbloqueia antes a anterior)': 'locked (unlock the previous one first)', '{0} · demora {1}': '{0} · takes {1}',
     'bloqueada · ganho +{0}/h, paga-se em {1}': 'locked · gain +{0}/h, pays back in {1}', '{0} dias': '{0} days', 'bloqueada · ainda não compensa': 'locked · not worth it yet'
   });
+  // Opções: horário da noite (escolhido só onde o mundo deixa escolher ou não tem bónus noturno)
+  function nightOpt() {
+    const [s0, e0] = sleepWin();
+    if (!nightPick()) return T('Noite: {0}h às {1}h (bónus noturno do mundo)', s0, e0);
+    const hs = (id, v) => `<select id="${id}">${[...Array(24).keys()].map(h => `<option value="${h}"${h === v ? ' selected' : ''}>${h}h</option>`).join('')}</select>`;
+    return `${T('Noite')}: ${T('das {0} às {1}', hs('tbp-ns', s0), hs('tbp-ne', e0))} <span class="mut">${WORLD.nightOn ? T('o bónus noturno que escolheste no jogo') : T('o mundo não tem bónus noturno')}</span>`;
+  }
   // ---------- Situação: ataques a chegar, vizinhança e nível de risco ----------
   const INC_URL = () => link('overview_villages') + '&mode=incomings&subtype=attacks';
   function situation() {
@@ -93,7 +101,7 @@
     const night = (html, href, attrs) => rows.push({ sev: 2, html: href ? `<a href="${href}"${attrs || ''}>${html}</a>` : html });
     const q = get('queue', {}), lvl = b => Math.max(+(V.buildings[b] || 0), q[b] || 0);
     const sit = situation(), first = sit.first;
-    if (sit.real.length) act(0, dot('r') + (sit.real.length > 1 ? T('<b>{0} ataques reais</b>: o primeiro chega às {1}', sit.real.length, clock(first.end)) : T('<b>{0} ataque real</b>: o primeiro chega às {1}', sit.real.length, clock(first.end))), INC_URL());
+    if (sit.real.length) act(0, dot('r') + (sit.real.length > 1 ? T('<b>{0} ataques reais</b>: o primeiro chega às {1}', sit.real.length, clock(first.end)) : T('<b>{0} ataque real</b>: o primeiro chega às {1}', sit.real.length, clock(first.end))) + (inNight(first.end) ? T(' · bónus noturno: a tua defesa conta x{0}', WORLD.nightDef || 2) : ''), INC_URL());
     else if (sit.unread) act(0, dot('r') + T('<b>{0} ataque(s) a chegar</b>: abre para o Atalaia os analisar', sit.unread), INC_URL());
     const full = r.map((x, k) => p[k] ? Math.max(0, (cap - x) / p[k]) : Infinity), fm = Math.min(...full), fk = full.indexOf(fm);
     if (fm < 1800) act(0, dot('r') + T('Gasta recursos: {0} enche em {1}', RN[fk].toLowerCase(), cd(now + fm * 1000)), link('main'));
@@ -208,7 +216,7 @@
 ${runs.length ? `<table class="vis"><tr><th colspan="2">${T('A decorrer')}</th></tr>${runs.map(r => `<tr><td>${r.href ? `<a href="${r.href}">${esc(r.label)}</a>` : esc(r.label)}</td><td style="text-align:right;white-space:nowrap">${cd(r.end)} <span class="mut">${clock(r.end)}</span></td></tr>`).join('')}</table>` : ''}
 ${accLine}${others}
 <div class="mut" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${T('Atualizado')} ${last ? clock(last) : T('nunca')} <button class="btn" id="tbp-ref" style="padding:1px 6px">${T('Atualizar')}</button>
-<details style="display:inline"><summary>${T('Opções')}</summary><label><input type="checkbox" id="tbp-auto" ${getG('tbp_auto', true) ? 'checked' : ''}> ${T('ler as páginas sozinho; no máximo a cada')}</label> <select id="tbp-every">${[5, 10, 15, 30].map(x => `<option value="${x}" ${x === getG('tbp_every', 15) ? 'selected' : ''}>${T('{0} min', x)}</option>`).join('')}</select><div style="margin-top:6px"><button class="btn" id="tbp-diag" type="button">${T('Copiar esta página para diagnóstico')}</button> <span class="mut">${T('sem dados de sessão')}</span></div><div style="margin-top:6px"><label>${T('Língua')} <select id="tbp-lang"><option value="pt"${LANG === 'pt' ? ' selected' : ''}>Português</option><option value="en"${LANG === 'en' ? ' selected' : ''}>English</option></select></label></div></details></div>${mapNote}`;
+<details style="display:inline"><summary>${T('Opções')}</summary><label><input type="checkbox" id="tbp-auto" ${getG('tbp_auto', true) ? 'checked' : ''}> ${T('ler as páginas sozinho; no máximo a cada')}</label> <select id="tbp-every">${[5, 10, 15, 30].map(x => `<option value="${x}" ${x === getG('tbp_every', 15) ? 'selected' : ''}>${T('{0} min', x)}</option>`).join('')}</select><div style="margin-top:6px"><button class="btn" id="tbp-diag" type="button">${T('Copiar esta página para diagnóstico')}</button> <span class="mut">${T('sem dados de sessão')}</span></div><div style="margin-top:6px">${nightOpt()}</div><div style="margin-top:6px"><label>${T('Língua')} <select id="tbp-lang"><option value="pt"${LANG === 'pt' ? ' selected' : ''}>Português</option><option value="en"${LANG === 'en' ? ' selected' : ''}>English</option></select></label></div></details></div>${mapNote}`;
   }
 
   // Desbloquear opção de busca: custo, ganho e retorno
