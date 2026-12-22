@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.2.2
+// @version      6.2.3
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -485,7 +485,11 @@
   // Ecrã atual: volta a ler sempre que a página muda (obras, recrutamento, busca), sem pedir nada ao servidor
   {
     const live = { train: () => { const v = parseTrainSplit(document); if (v) { set('d_barracks', v.barracks); if (+V.buildings.stable > 0) set('d_stable', v.stable); } }, main: () => { const v = parseMain(document); if (v) { set('d_main', v); set('queue', v.q); } }, barracks: () => { const v = parseTrain(document); if (v) set('d_barracks', v); }, stable: () => { const v = parseTrain(document); if (v) set('d_stable', v); }, smith: () => { const v = parseSmith(document.documentElement.innerHTML, document); if (v) set('d_smith', v); }, overview: () => set('d_cmds', parseCmds(document)) };
-    const fn = screen === 'place' && mode === 'scavenge' ? () => { const v = parseScav(document.documentElement.innerHTML); if (v) set('d_scav', v); } : live[screen];
+    // Busca: os dados vêm no código da página e mostram o estado de quando a página abriu. Lê-se só ao abrir;
+    // os envios seguintes atualizam pela resposta do jogo (abaixo), senão regravava dados velhos como se fossem novos.
+    const scavPage = screen === 'place' && mode === 'scavenge';
+    if (scavPage) { try { const v = parseScav(document.documentElement.innerHTML); if (v) set('d_scav', v); } catch (e) {} }
+    const fn = scavPage ? null : live[screen];
     const target = document.querySelector('#content_value');
     const keyOf = screen === 'place' && mode === 'scavenge' ? 'd_scav' : screen === 'overview' ? 'd_cmds' : screen === 'train' ? 'd_barracks' : 'd_' + screen;
     const sig = () => { const d = get(keyOf, null); if (!d) return ''; const c = Object.assign({}, d); delete c.t; return JSON.stringify(c); };
@@ -517,7 +521,7 @@
       if (sc === 'smith') return ['smith'];
       return [];
     };
-    const mine = screen === 'place' && mode === 'scavenge' ? 'scav' : screen === 'overview' ? 'cmds' : screen;
+    const mine = screen === 'overview' ? 'cmds' : screen;
     let pend = new Set(), tm = null;
     const run = async () => {
       tm = null; syncGD();
@@ -532,8 +536,30 @@
     };
     // Junta ações seguidas (ex.: vários envios no assistente) numa só leitura, no máximo uma a cada 8 s
     let lastRun = 0;
-    const onAjax = url => { affects(String(url || '')).forEach(k => pend.add(k)); clearTimeout(tm); tm = setTimeout(() => { lastRun = Date.now(); run(); }, Math.max(1500, lastRun + 8000 - Date.now())); };
-    try { const jq = W.jQuery || W.$; if (jq) jq(W.document).ajaxComplete(toPage(function (ev, xhr, o) { onAjax(o && o.url); })); } catch (e) {}
+    // Envio de buscas: lê o que foi pedido e o que o jogo respondeu e atualiza logo, sem pedir nada ao servidor.
+    // Se a resposta não se deixar ler, cai no caminho normal: uma só leitura da página da busca, pouco depois.
+    const scavSent = (url, data, xhr) => {
+      if (!/screen=scavenge_api/.test(url) || !xhr || xhr.status !== 200) return false;
+      const txt = String(xhr.responseText || ''); let js = null; try { js = JSON.parse(txt); } catch (e) {}
+      if (!js || js.error) return false;
+      const full = parseScav(txt); if (full) { set('d_scav', full); return true; }
+      let q = data; try { if (q && typeof q === 'object') q = (W.jQuery || W.$).param(q); } catch (e) { q = ''; }
+      const reqs = [];
+      String(q || '').split('&').forEach(kv => {
+        const [k0, v0] = kv.split('='); let k = '', v = ''; try { k = decodeURIComponent((k0 || '').replace(/\+/g, ' ')); v = decodeURIComponent((v0 || '').replace(/\+/g, ' ')); } catch (e) { return; }
+        const m = k.match(/^squad_requests\[(\d+)\]\[(.+)\]$/); if (!m) return;
+        const r = reqs[+m[1]] = reqs[+m[1]] || { units: {} }, f = m[2];
+        if (f === 'option_id') r.i = +v - 1; else if (f === 'village_id') r.v = +v;
+        else { const u = f.match(/^candidate_squad\]\[unit_counts\]\[(\w+)$/); if (u && U[u[1]] && +v > 0) r.units[u[1]] = +v; }
+      });
+      const res3 = Array.isArray(js.squad_responses) ? js.squad_responses : null;
+      const ok = reqs.filter((r, k) => r && r.i >= 0 && r.i <= 3 && (!r.v || r.v === +vid) && Object.keys(r.units).length && !(res3 && res3[k] && res3[k].success === false));
+      const n = scavAfterSend(get('d_scav', null), ok, scavConst(document.documentElement.innerHTML), Date.now());
+      if (n) { set('d_scav', n); return true; }
+      return false;
+    };
+    const onAjax = (url, data, xhr) => { url = String(url || ''); let done = false; try { done = scavSent(url, data, xhr); } catch (e) { console.error('[Atalaia]', e); } if (done) { safeRender(); return; } affects(url).forEach(k => pend.add(k)); clearTimeout(tm); tm = setTimeout(() => { lastRun = Date.now(); run(); }, Math.max(1500, lastRun + 8000 - Date.now())); };
+    try { const jq = W.jQuery || W.$; if (jq) jq(W.document).ajaxComplete(toPage(function (ev, xhr, o) { onAjax(o && o.url, o && o.data, xhr); })); } catch (e) {}
   }
 
   // ================= Conta (Visualizações da Conta Premium) =================
@@ -818,6 +844,20 @@
   }
   // O jogo só aceita uma busca com 10 ou mais de população: opções abaixo disso saem do plano (as tropas vão para as outras)
   const SCAV_MIN_POP = 10;
+  // Duração (s) de uma busca com estas tropas na opção i (0 a 3), pela fórmula do jogo
+  const scavDur = (units, i, c) => { const ci = scavU().reduce((a, u) => a + (units[u] || 0) * U[u][3], 0), R = Math.floor(ci * LF[i]); return ci ? ((R * R * 100) ** c.d1 + c.d2) * c.d3 : 0; };
+  // Depois de um envio aceite pelo jogo: as tropas saem de casa e a opção fica ocupada, sem pedir a página outra vez.
+  // reqs: [{ i: opção 0 a 3, units }]. Devolve os dados novos da busca, ou null.
+  function scavAfterSend(d, reqs, c, now) {
+    if (!d || !Array.isArray(d.opts) || !d.home || !reqs.length) return null;
+    const n = { t: now, opts: d.opts.map(o => Object.assign({}, o)), home: Object.assign({}, d.home), loc: 1 };
+    reqs.forEach(({ i, units }) => {
+      const o = n.opts[i]; if (!o) return;
+      o.units = Object.assign({}, units); o.ret = now + Math.round(scavDur(units, i, c)) * 1000;
+      Object.keys(units).forEach(u => { n.home[u] = Math.max(0, (n.home[u] || 0) - (units[u] || 0)); });
+    });
+    return n;
+  }
   const scavPop = units => scavU().reduce((a, u) => a + (units[u] || 0) * U[u][2], 0);
   function scavPlan(home, free, c, modeS, targetH) {
     if (scavPop(home) < SCAV_MIN_POP) return null;
@@ -2236,7 +2276,7 @@ Object.assign(EN, {
             const ok = [...document.querySelectorAll('.candidate-squad-widget input.unitsInput, #scavenge_screen input.unitsInput')].every(inp => (+inp.value || 0) === (o.units[inp.name] || 0));
             if (!ok) { toast(T('Não consegui preencher os campos. Usa Preencher e Começar.'), false); return res2(false); }
             if (gameClick(go)) toast(T('Opção {0} lançada.', o.i + 1));
-            setTimeout(() => { const d = parseScav(document.documentElement.innerHTML); if (d) set('d_scav', d); res2(true); }, 1200);
+            setTimeout(() => res2(true), 1200); // os dados da busca atualizam-se pela resposta do jogo ao envio
           }, 200);
         });
         out.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', async () => {
@@ -2740,6 +2780,6 @@ Object.assign(EN, {
   setInterval(() => { if (document.hidden) return; if (getG('tbp_auto', true)) refresh(false); else if (tab === 'agora' || tab === 'evol') safeRender(); }, 30000);
   try { if (W.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
   // Gancho para os testes automáticos (não é usado no jogo)
-  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { sleepWin, inNight, wakeWindow, refresh, parseOffers, TMISS, T, LANG, GLANG, genPlan, worldNotes, PROF, bPopAt, farmCap, storCap, parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, recommend, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
+  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { scavAfterSend, scavDur, sleepWin, inNight, wakeWindow, refresh, parseOffers, TMISS, T, LANG, GLANG, genPlan, worldNotes, PROF, bPopAt, farmCap, storCap, parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, recommend, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
   }
 })();

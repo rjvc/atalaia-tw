@@ -5,6 +5,20 @@
   }
   // O jogo só aceita uma busca com 10 ou mais de população: opções abaixo disso saem do plano (as tropas vão para as outras)
   const SCAV_MIN_POP = 10;
+  // Duração (s) de uma busca com estas tropas na opção i (0 a 3), pela fórmula do jogo
+  const scavDur = (units, i, c) => { const ci = scavU().reduce((a, u) => a + (units[u] || 0) * U[u][3], 0), R = Math.floor(ci * LF[i]); return ci ? ((R * R * 100) ** c.d1 + c.d2) * c.d3 : 0; };
+  // Depois de um envio aceite pelo jogo: as tropas saem de casa e a opção fica ocupada, sem pedir a página outra vez.
+  // reqs: [{ i: opção 0 a 3, units }]. Devolve os dados novos da busca, ou null.
+  function scavAfterSend(d, reqs, c, now) {
+    if (!d || !Array.isArray(d.opts) || !d.home || !reqs.length) return null;
+    const n = { t: now, opts: d.opts.map(o => Object.assign({}, o)), home: Object.assign({}, d.home), loc: 1 };
+    reqs.forEach(({ i, units }) => {
+      const o = n.opts[i]; if (!o) return;
+      o.units = Object.assign({}, units); o.ret = now + Math.round(scavDur(units, i, c)) * 1000;
+      Object.keys(units).forEach(u => { n.home[u] = Math.max(0, (n.home[u] || 0) - (units[u] || 0)); });
+    });
+    return n;
+  }
   const scavPop = units => scavU().reduce((a, u) => a + (units[u] || 0) * U[u][2], 0);
   function scavPlan(home, free, c, modeS, targetH) {
     if (scavPop(home) < SCAV_MIN_POP) return null;

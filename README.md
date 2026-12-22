@@ -116,3 +116,7 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 - Dia e noite passam a ser o bónus noturno do mundo (PT119: 23h às 8h), em vez do sono 01h às 10h gravado no plano: de manhã já não aparecem a busca da noite, a fila noturna nem os avisos "antes de dormir".
 - Mundos em que cada jogador escolhe a hora do bónus noturno, ou sem bónus: horário escolhido em Opções > Noite, 23h às 8h por omissão.
 - Avisos de bónus noturno: na contagem do Envio, na Operação (separador Conta) e nos ataques reais a chegar (a tua defesa conta x2).
+
+## 6.2.3
+- Busca: depois de lançares, o aviso "Lançar busca" some na hora. O Atalaia lê o que foi pedido e a resposta do jogo ao envio e atualiza as tropas em casa e as opções ocupadas, sem pedir nada ao servidor.
+- Corrigido: a página da busca, aberta num separador, regravava a cada segundo os dados de quando abriu, e o aviso voltava mesmo depois de Atualizar.

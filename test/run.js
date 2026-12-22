@@ -178,6 +178,15 @@ console.log('Regras');
   const sit = api.situation(); eq([sit.level, sit.threats.length, sit.wallTarget], [0, 0, 0], 'vizinhos: 995 pontos não é ameaça para quem tem 437');
 }
 
+console.log('Busca enviada');
+{ // Depois de um envio aceite: tropas saem de casa e a opção fica ocupada, pela fórmula do jogo
+  const { api } = load({});
+  const d = { t: NOW - 60000, home: { spear: 300, sword: 10 }, opts: [{ locked: false }, { locked: false }, { locked: true }, { locked: true }] };
+  const c = { d1: 0.45, d2: 1800, d3: 0.8 }, n = api.scavAfterSend(d, [{ i: 0, units: { spear: 120 } }, { i: 1, units: { spear: 180, sword: 10 } }], c, NOW);
+  eq([n.home.spear, n.home.sword, n.opts[0].units, n.opts[2].locked, d.home.spear], [0, 0, { spear: 120 }, true, 300], 'busca enviada: tropas fora, original intacto');
+  const t0 = Math.round(api.scavDur({ spear: 120 }, 0, c)); ok(t0 > 1800 && n.opts[0].ret === NOW + t0 * 1000, 'busca enviada: regresso pela fórmula do jogo', [t0, n.opts[0].ret - NOW]);
+  eq(api.scavAfterSend(d, [], c, NOW), null, 'busca enviada: sem pedidos não mexe');
+}
 console.log('Noite');
 { // Dia e noite pelo bónus noturno do mundo, não pelo sono gravado no plano
   const store = { plan_50001: { steps: [], sleep: [1, 10] } };

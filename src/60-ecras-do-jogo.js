@@ -95,7 +95,7 @@ Object.assign(EN, {
             const ok = [...document.querySelectorAll('.candidate-squad-widget input.unitsInput, #scavenge_screen input.unitsInput')].every(inp => (+inp.value || 0) === (o.units[inp.name] || 0));
             if (!ok) { toast(T('Não consegui preencher os campos. Usa Preencher e Começar.'), false); return res2(false); }
             if (gameClick(go)) toast(T('Opção {0} lançada.', o.i + 1));
-            setTimeout(() => { const d = parseScav(document.documentElement.innerHTML); if (d) set('d_scav', d); res2(true); }, 1200);
+            setTimeout(() => res2(true), 1200); // os dados da busca atualizam-se pela resposta do jogo ao envio
           }, 200);
         });
         out.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', async () => {
