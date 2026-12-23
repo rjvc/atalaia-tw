@@ -486,6 +486,14 @@ console.log('Perfis de aldeia');
   eq(errs, [], 'perfis: arranca sem erros');
   for (const k of Object.keys(api.PROF)) check(api, k, api.genPlan(k, {}), 'perfis ' + k);
   const off = api.genPlan('off', {}), def = api.genPlan('def', {}), coin = api.genPlan('coin', {}), ini = api.genPlan('inicio', {});
+  { // Speed: leves cedo (antes das minas passarem do 10), minas baixas, Academia e nobres
+    const sp = api.genPlan('speed', {}), st = sp.steps, iOf2 = f => st.findIndex(f);
+    const lc1 = iOf2(x => x.t === 'unit' && x.u === 'light'), mine10 = iOf2(x => x.t === 'build' && /^(wood|stone|iron)$/.test(x.b) && x.lvl > 5);
+    ok(lc1 > 0 && (mine10 < 0 || lc1 < mine10), 'perfis speed: leves a farmar antes de subir as minas', [lc1, mine10]);
+    ok(sp.sum.lv.wood <= 12 && sp.sum.lv.stone <= 12 && sp.sum.lv.iron <= 12 && sp.sum.lv.snob === 1 && sp.sum.army.snob >= 1 && sp.sum.army.light >= 300, 'perfis speed: minas baixas, Academia, nobres e muitos leves', [sp.sum.lv, sp.sum.army]);
+    const W0 = api.WORLD.speed; api.WORLD.speed = 250; const nt = api.worldNotes().join(' '); api.WORLD.speed = W0;
+    ok(/Ronda speed \(velocidade 250\)/.test(nt) && !/Ronda speed/.test(api.worldNotes().join(' ')), 'perfis speed: nota só em mundos speed', nt.slice(0, 200));
+  }
   ok(off.sum.army.axe > 5000 && off.sum.army.light > 2000 && off.sum.army.ram > 0 && !off.sum.army.marcher, 'perfis: ofensiva sem arqueiros a cavalo', off.sum.army);
   ok(off.sum.pop > 0.9 * 24000 && off.sum.lv.farm === 30, 'perfis: ofensiva enche a fazenda 30', off.sum.pop);
   ok(def.sum.lv.watchtower === 5 && !def.sum.army.archer && def.sum.army.spear > def.sum.army.heavy, 'perfis: defensiva com torre e sem arqueiros', [def.sum.lv.watchtower, def.sum.army]);

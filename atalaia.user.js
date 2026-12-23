@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.2.13
+// @version      6.3.0
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -1026,6 +1026,9 @@
     'Saque (farm)': 'Farming',
     'Moedas (cunhagem)': 'Coins (minting)',
     'Nobres (conquista)': 'Noblemen (conquest)',
+    'Speed (farm e nobres)': 'Speed (farming and noblemen)',
+    'Rondas speed: leves a farmar desde cedo e sem parar (rendem mais do que subir minas), minas só o essencial, Academia e nobres o mais depressa possível para conquistar as bárbaras próximas.': 'Speed rounds: light cavalry farming from early on and non-stop (they yield more than upgrading mines), mines only as needed, Academy and noblemen as fast as possible to conquer nearby barbarian villages.',
+    'Ronda speed (velocidade {0}): usa o perfil Speed. Farma com leves sem parar desde o início; as minas sobem só o essencial e o resto vai para a Academia e os nobres.': 'Speed round (speed {0}): use the Speed profile. Farm with light cavalry non-stop from the start; mines only as needed and the rest goes to the Academy and noblemen.',
     'Primeira aldeia: minas, defesa que também faz busca, leves para farmar, Academia e o primeiro nobre.': 'First village: mines, defence that also scavenges, light cavalry for farming, Academy and the first nobleman.',
     'Machados, leves e aríetes a encher a fazenda: limpa aldeias e abre caminho aos nobres. Fica longe da fronteira.': 'Axemen, light cavalry and rams filling the farm: clears villages and opens the way for noblemen. Stays away from the border.',
     'Lanças e espadas (e arqueiros, se o mundo os tiver) com alguma pesada: aguenta e apoia a fronteira.': 'Spear fighters and swordsmen (and archers, if the world has them) with some heavy cavalry: holds and supports the border.',
@@ -1115,7 +1118,15 @@
     nobre: { n: 'Nobres (conquista)', d: 'Academia e um trem de 4 nobres com escolta de machados e leves. Os nobres saem daqui depois da limpeza.', w: { axe: 0.45, light: 0.45, marcher: 0.1 }, fx: { spy: 50 }, ph: [
       { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 10], ['smith', 10], ['wall', 10], ['market', 5], ['stable', 5]], s: 0.1 },
       { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['smith', 20], ['market', 10], ['snob', 99], ['barracks', 15], ['stable', 15], ['wall', 15]], s: 0.4, u: { snob: 1 } },
-      { b: [...R3(26), ['farm', 30], ['storage', 25], ['barracks', 20], ['stable', 20], ['wall', 20]], s: 1, u: { snob: 4 } }] }
+      { b: [...R3(26), ['farm', 30], ['storage', 25], ['barracks', 20], ['stable', 20], ['wall', 20]], s: 1, u: { snob: 4 } }] },
+    // Rondas speed: o tempo de jogo é curto e as obras acabam depressa. O recurso vem do farm com leves (sem parar), não das
+    // minas; as minas sobem pouco e cedo, o resto vai para a Academia e para nobres que conquistam as bárbaras próximas.
+    speed: { n: 'Speed (farm e nobres)', d: 'Rondas speed: leves a farmar desde cedo e sem parar (rendem mais do que subir minas), minas só o essencial, Academia e nobres o mais depressa possível para conquistar as bárbaras próximas.', ph: [
+      { b: [...R3(5), ['farm', 6], ['storage', 8], ['main', 10], ['barracks', 3], ['smith', 5], ['stable', 3], ['market', 2], ['wall', 3]], u: { spear: 20, spy: 5, light: 40 } },
+      { b: [['farm', 12], ['storage', 15], ['stable', 10]], u: { light: 150, spy: 15 } },
+      { b: [['main', 20], ['smith', 20], ['market', 10], ...R3(10), ['farm', 18], ['storage', 20], ['wall', 10]], u: { light: 250 } },
+      { b: [['snob', 1]], u: { snob: 1, axe: 200 } },
+      { b: [['farm', 22], ['storage', 22]], u: { light: 400, snob: 3 } }] }
   };
   const towerDef = k => PROF[k] && PROF[k].tw && bOk('watchtower') ? Math.min(PROF[k].tw, bMax('watchtower')) : 0;
   // o: { from: níveis atuais, units: tropas atuais, tower, church, first (aldeia inicial: Estátua, paladino, primeira igreja) }
@@ -1123,7 +1134,7 @@
     const P = PROF[key]; if (!P) return null; o = o || {};
     const TW = Math.max(0, Math.min(o.tower == null ? towerDef(key) : +o.tower || 0, bMax('watchtower')));
     const C = WORLD.church ? Math.max(0, Math.min(+o.church || 0, bMax('church'))) : 0;
-    const first = o.first == null ? key === 'inicio' : !!o.first;
+    const first = o.first == null ? key === 'inicio' || key === 'speed' : !!o.first;
     const targets = i => { const t = P.ph[i].b.map(([b, L]) => [b, L === 'T' ? TW : L]);
       if (i === 0 && first) { t.push(['statue', 1]); t.push(['church_f', 1]); }
       if (i === Math.min(1, P.ph.length - 1) && C) t.push(['church', C]);
@@ -1183,6 +1194,7 @@
   function worldNotes() {
     const W = WORLD, out = [], yes = (k, d) => W[k] == null ? d : !!W[k];
     out.push(T('Velocidade {0}, unidades {1}{2}.', W.speed, W.unitSpeed, W.src ? ' · ' + esc(W.src) : ''));
+    if (W.speed >= 50) out.push(T('Ronda speed (velocidade {0}): usa o perfil Speed. Farma com leves sem parar desde o início; as minas sobem só o essencial e o resto vai para a Academia e os nobres.', W.speed));
     out.push(HAS('archer') ? T('Arqueiros ativos: entram na defesa (fortes contra infantaria) e os arqueiros a cavalo no ataque.') : T('Sem arqueiros: a defesa é lanças, espadas e pesada.'));
     if (HAS('knight')) out.push(W.knight >= 2 ? T('Paladino: um por conta. Estátua e paladino na aldeia inicial; as armas e as habilidades valem mais na defesa da aldeia principal.') : T('Paladino: um por conta. Estátua e paladino na aldeia inicial.'));
     out.push(W.church ? T('Igreja ativa: fora do raio de uma igreja as tropas lutam a 50%. A primeira igreja só existe na aldeia inicial; cada nível de Igreja aumenta o raio e custa muita população (nível 1: 5000).') : T('Sem igreja: nenhuma aldeia perde força pela fé.'));
@@ -1965,7 +1977,7 @@ ${accLine}${others}
   const profUI = { k: null, t: null, c: 0, f: null };
   const curUnits = () => { const o = {}; allU().forEach(u => { const t = unitTot(u); if (t != null || unitQ(u)) o[u] = (t || 0) + unitQ(u); }); return o; };
   function profOpts() {
-    if (!profUI.k) profUI.k = PROF[plan.profile] ? plan.profile : +V.buildings.snob > 0 ? 'nobre' : 'inicio';
+    if (!profUI.k) profUI.k = PROF[plan.profile] ? plan.profile : +V.buildings.snob > 0 ? 'nobre' : WORLD.speed >= 50 ? 'speed' : 'inicio'; // ronda speed: o perfil Speed por omissão
     return { from: V.buildings, units: curUnits(), tower: profUI.t, church: profUI.c, first: profUI.f };
   }
   function renderPerfis() {

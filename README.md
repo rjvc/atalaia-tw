@@ -128,6 +128,9 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.2.5
 - Assistente de Saque: o painel mostra logo os leves em casa e para quantos envios do modelo A chegam, e atualiza a cada envio. Lê a tabela de tropas do próprio jogo (no telemóvel escondida em "Gerir modelos"); sem ela, usa os dados da busca. Nada é pedido ao servidor.
 
+## 6.3.0
+- Novo perfil de aldeia Speed (farm e nobres), para rondas speed: leves a farmar desde cedo e sem parar, minas só até ao 5 e depois ao 10, corrida à Academia (Edifício principal 20, Ferreiro 20, Mercado 10) e nobres para conquistar as bárbaras próximas. Num mundo com velocidade 50 ou mais, é o perfil por omissão e as informações do mundo sugerem-no.
+
 ## 6.2.13
 - Mercado: as tuas ofertas abertas passam a ser lidas na página real (os dois recursos na mesma célula e a quantidade na linha de baixo); antes não eram lidas e a sugestão repetia-se. Os mercadores livres leem-se da barra do jogo em qualquer separador do mercado. Confirmado com cópias reais.
 

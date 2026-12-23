@@ -69,7 +69,7 @@
   const profUI = { k: null, t: null, c: 0, f: null };
   const curUnits = () => { const o = {}; allU().forEach(u => { const t = unitTot(u); if (t != null || unitQ(u)) o[u] = (t || 0) + unitQ(u); }); return o; };
   function profOpts() {
-    if (!profUI.k) profUI.k = PROF[plan.profile] ? plan.profile : +V.buildings.snob > 0 ? 'nobre' : 'inicio';
+    if (!profUI.k) profUI.k = PROF[plan.profile] ? plan.profile : +V.buildings.snob > 0 ? 'nobre' : WORLD.speed >= 50 ? 'speed' : 'inicio'; // ronda speed: o perfil Speed por omissão
     return { from: V.buildings, units: curUnits(), tower: profUI.t, church: profUI.c, first: profUI.f };
   }
   function renderPerfis() {
