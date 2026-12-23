@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.2.12
+// @version      6.2.13
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -490,7 +490,7 @@
   if (![5, 10, 15, 30].includes(getG('tbp_every', 15))) setG('tbp_every', 15); // valores antigos (1 a 3 min) eram pedidos a mais
   // Ecrã atual: volta a ler sempre que a página muda (obras, recrutamento, busca), sem pedir nada ao servidor
   {
-    const live = { market: () => { if (mode !== 'own_offer') return; const of = parseOffers(document); if (of) set('d_offers', of); }, train: () => { const v = parseTrainSplit(document); if (v) { set('d_barracks', v.barracks); if (+V.buildings.stable > 0) set('d_stable', v.stable); } }, main: () => { const v = parseMain(document); if (v) { set('d_main', v); set('queue', v.q); } }, barracks: () => { const v = parseTrain(document); if (v) set('d_barracks', v); }, stable: () => { const v = parseTrain(document); if (v) set('d_stable', v); }, smith: () => { const v = parseSmith(document.documentElement.innerHTML, document); if (v) set('d_smith', v); }, overview: () => set('d_cmds', parseCmds(document)) };
+    const live = { market: () => { if (mode === 'own_offer') { const of = parseOffers(document); if (of) { of.mt = of.t; set('d_offers', of); } return; } const m = parseMerch(document), o0 = get('d_offers', null); if (m && (!o0 || JSON.stringify(o0.m) !== JSON.stringify(m) || Date.now() - (o0.mt || 0) > 300000)) set('d_offers', Object.assign({ t: 0, list: [] }, o0 || {}, { m, mt: Date.now() })); }, train: () => { const v = parseTrainSplit(document); if (v) { set('d_barracks', v.barracks); if (+V.buildings.stable > 0) set('d_stable', v.stable); } }, main: () => { const v = parseMain(document); if (v) { set('d_main', v); set('queue', v.q); } }, barracks: () => { const v = parseTrain(document); if (v) set('d_barracks', v); }, stable: () => { const v = parseTrain(document); if (v) set('d_stable', v); }, smith: () => { const v = parseSmith(document.documentElement.innerHTML, document); if (v) set('d_smith', v); }, overview: () => set('d_cmds', parseCmds(document)) };
     // Busca: os dados vêm no código da página e mostram o estado de quando a página abriu. Lê-se só ao abrir;
     // os envios seguintes atualizam pela resposta do jogo (abaixo), senão regravava dados velhos como se fossem novos.
     // O mesmo no Ferreiro (níveis no código da página): lê-se ao abrir e, depois de uma pesquisa, uma leitura da página.
@@ -500,7 +500,7 @@
     const fn = staleHtml ? null : live[screen];
     const target = document.querySelector('#content_value');
     const keyOf = screen === 'place' && mode === 'scavenge' ? 'd_scav' : screen === 'overview' ? 'd_cmds' : screen === 'train' ? 'd_barracks' : screen === 'market' ? 'd_offers' : 'd_' + screen;
-    const sig = () => { const d = get(keyOf, null); if (!d) return ''; const c = Object.assign({}, d); delete c.t; return JSON.stringify(c); };
+    const sig = () => { const d = get(keyOf, null); if (!d) return ''; const c = Object.assign({}, d); delete c.t; delete c.mt; return JSON.stringify(c); };
     if (fn && target) { let tm = null; new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(() => { const before = sig(); fn(); if (sig() !== before) { safeRender(); ctxAgain(); } }, 700); }).observe(target, { childList: true, subtree: true }); }
     liveFn = fn || null;
     if (fn) { try { fn(); } catch (e) {} } // ler já o ecrã atual, antes de desenhar
@@ -761,16 +761,32 @@
   // "As suas ofertas" (separador Criar ofertas): recurso oferecido, pedido, quantidade por oferta e número de ofertas
   // Também lê os mercadores livres ("Comerciantes: 3/10"). Sem tabela mas com o formulário de criar ofertas = nenhuma
   // oferta aberta (lista vazia, para não ficar a contar ofertas antigas já aceites ou retiradas).
+  // Mercadores livres/total: barra do mercado (ids do jogo, confirmados numa página real) ou o texto "Mercadores: 2/4"
+  function parseMerch(doc) {
+    const a = doc.querySelector('#market_merchant_available_count'), b = doc.querySelector('#market_merchant_total_count');
+    const dg = e => +(e.textContent.replace(/\D/g, '') || 0); // sem numIn: isto corre antes de o módulo 22 o definir
+    if (a && b && /\d/.test(a.textContent) && /\d/.test(b.textContent)) return [dg(a), dg(b)];
+    const mm = (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').match(GT.merchants); return mm ? [+mm[1], +mm[2]] : null;
+  }
   function parseOffers(doc) {
-    const mm = (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').match(GT.merchants), m = mm ? [+mm[1], +mm[2]] : null;
+    const m = parseMerch(doc);
     const resOf = c => { const s = [...c.querySelectorAll('span, img')].map(e => (e.className || '') + ' ' + (e.getAttribute('src') || '')).join(' '); const k = RC.findIndex(x => new RegExp('\\b' + x + '\\b|/' + x + '\\.').test(s)); return k; };
     // pelo cabeçalho; senão, a tabela (sem campos do formulário) com linhas de dois recursos em células seguidas e quantidades
     const rowRes = tr => { const c = [...tr.cells]; return c.some((x, i) => resOf(x) >= 0 && c[i + 1] && resOf(c[i + 1]) >= 0 && numIn(x.textContent) > 0); };
-    const t = [...doc.querySelectorAll('table')].find(x => { const h = x.querySelector('tr'); return h && GT.offerHead.every(re => re.test(h.textContent)); })
+    const t = [...doc.querySelectorAll('table')].find(x => { const h = x.rows[0], th = h ? [...h.cells].filter(c => c.tagName === 'TH').map(c => c.textContent).join(' ') : ''; return th && GT.offerHead.every(re => re.test(th)); }) // a 1.ª linha da própria tabela (não a de uma tabela à volta)
       || [...doc.querySelectorAll('table')].find(x => !x.querySelector('input[type="radio"], input[name="sell"], input[name="buy"], table') && [...x.rows].some(rowRes));
     if (!t) { const form = doc.querySelector('input[name="sell"], input[name="buy"]') || [...doc.querySelectorAll('input[type="radio"]')].filter(r => RC.includes(r.value)).length >= 6; return form ? { t: Date.now(), list: [], m, tbl: 0 } : null; }
     const list = [];
-    [...t.rows].slice(1).forEach(tr => { const c = tr.cells; if (c.length < 4) return; const ci = [...c].findIndex(x => resOf(x) >= 0); if (ci < 0 || !c[ci + 1]) return;
+    // Página real (PC e telemóvel): numa só célula, o recurso oferecido por cima do pedido ("ferro 2.000 / argila 2.000"), e o
+    // número de ofertas na linha de baixo ("Quantidade: N", #offer_count_ID). Também aceita uma célula por recurso.
+    const icoRes = e => { const s = (e.className || '') + ' ' + (e.getAttribute('src') || ''); return RC.findIndex(x => new RegExp('\\b' + x + '\\b|/' + x + '\\.').test(s)); };
+    const rows = [...t.rows];
+    rows.forEach((tr, ri) => { const c = [...tr.cells]; if (c.length < 2 || tr.querySelector('th')) return;
+      const qOf = () => { const nx = rows[ri + 1], qe = nx && (nx.querySelector('[id^="offer_count_"]') || (/\d/.test(nx.textContent) && !nx.querySelector('.icon, img') ? nx : null)); return qe ? numIn(qe.textContent) || 1 : 1; };
+      const two = c.find(x => [...x.querySelectorAll('span, img')].filter(e => icoRes(e) >= 0).length >= 2);
+      if (two) { const ic = [...two.querySelectorAll('span, img')].filter(e => icoRes(e) >= 0), from = icoRes(ic[0]), to = icoRes(ic[1]);
+        const n = numIn((ic[0].closest('.nowrap') || ic[0].parentNode).textContent); if (from >= 0 && to >= 0 && from !== to && n > 0) list.push({ from, to, n, q: qOf() }); return; }
+      if (c.length < 4) return; const ci = c.findIndex(x => resOf(x) >= 0); if (ci < 0 || !c[ci + 1]) return;
       const from = resOf(c[ci]), to = resOf(c[ci + 1]), n = numIn(c[ci].textContent), q = numIn(c[ci + 2] ? c[ci + 2].textContent : '1') || 1;
       if (from >= 0 && to >= 0 && n > 0) list.push({ from, to, n, q }); });
     return { t: Date.now(), list, m, tbl: 1 };
@@ -802,7 +818,7 @@
     ol.forEach(x => { pend[x.to] += x.n * x.q; open += x.q; busy += Math.ceil(x.n / 1000) * x.q; });
     const r = res().map((x, k) => x + pend[k]), p = prod(), c = nb.c;
     // mercadores livres: lidos no mercado (já descontam as ofertas); senão, os do nível menos os presos nas ofertas
-    const lvl = Math.min(+V.buildings.market, MERCH.length - 1), merchants = fresh && Array.isArray(of.m) && isNum(of.m[0]) ? of.m[0] : Math.max(0, MERCH[lvl] - busy);
+    const lvl = Math.min(+V.buildings.market, MERCH.length - 1), mfresh = of && (Date.now() - (of.mt || of.t)) < 3600000, merchants = mfresh && Array.isArray(of.m) && isNum(of.m[0]) ? of.m[0] : Math.max(0, MERCH[lvl] - busy);
     const eta = arr => Math.max(0, ...c.map((x, k) => (x - arr[k]) / (p[k] || 1e-9)));
     // Equilíbrio pela proporção do próximo passo do plano: o total de recursos (com as ofertas a caminho) reparte-se como o
     // custo da obra reparte (muralha puxa argila, ferreiro puxa ferro). O que passa dessa parte vai para o que fica abaixo,

@@ -400,6 +400,18 @@ const ACCP = { 'mode=prod': fx('acc-prod.html'), 'mode=buildings': fx('acc-build
   const b = d.getElementById('tbp-mko'); eq(errs, [], 'oferta móvel: sem erros');
   if (b) { b.click(); ok(got && got[0] === got[1] && got[0] !== '1000' && got[2] === '1' && got[3] === '5' && got[4] === 1 && got[5] === 6, 'oferta móvel: preenchida e criada', got); } else ok(false, 'oferta móvel: botão');
 }
+{ // Página real (Criar ofertas, PC): duas ofertas ferro -> argila, 2000 cada, quantidades 1 e 3 na linha de baixo
+  const { api, store, errs } = load({ screen: 'market', mode: 'own_offer', body: fx('market-own_offer.html'), store: { plan_50001: { steps: [{ t: 'build', b: 'wood', lvl: 18 }] } }, village: { wood: 2880, stone: 2241, iron: 8234, wood_prod: 0.25, stone_prod: 0.22, iron_prod: 0.2, storage_max: 20000, buildings: { main: '15', farm: '16', storage: '18', wall: '14', stable: '3', smith: '5', barracks: '10', place: '1', wood: '17', stone: '16', iron: '15', market: '4' } } });
+  eq(errs, [], 'ofertas reais: sem erros');
+  eq(sv(store, 'd_offers_50001') && sv(store, 'd_offers_50001').list, [{ from: 2, to: 1, n: 2000, q: 1 }, { from: 2, to: 1, n: 2000, q: 3 }], 'ofertas reais: lidas (recursos na mesma célula, quantidade na linha de baixo)');
+  eq(api.marketAdvice(), null, 'ofertas reais: com a argila a caminho não volta a sugerir (caso do Bosque 18)');
+}
+{ // Página real (separador Enviar do mercado, PC): mercadores livres pela barra do jogo; 0 livres = nenhuma oferta sugerida
+  const body = fx('market-send.html');
+  const { api, store, errs } = load({ screen: 'market', mode: 'send', body, store: { plan_50001: { steps: [{ t: 'build', b: 'wall', lvl: 11 }] } }, village: { wood: 5000, stone: 100, iron: 3000, stone_prod: 0.01 } });
+  eq(errs, [], 'mercado real: sem erros'); eq(sv(store, 'd_offers_50001') && sv(store, 'd_offers_50001').m, [0, 4], 'mercado real: mercadores 0/4 lidos da barra');
+  eq(api.marketAdvice(), null, 'mercado real: sem mercadores livres não sugere oferta');
+}
 { // Ofertas abertas com cabeçalhos diferentes dos conhecidos: a tabela lê-se pelas linhas (dois recursos seguidos)
   const offers = '<table class="vis"><tr><th>Oferta</th><th>Pedido</th><th>Nº</th><th>Data</th></tr><tr><td><span class="icon header wood"></span>1.100</td><td><span class="icon header stone"></span>1.100</td><td>2</td><td>hoje às 02:52:45</td></tr></table>';
   const { store } = load({ screen: 'market', mode: 'own_offer', body: '<div id="content_value">' + offers + '</div>', store: { plan_50001: { steps: [{ t: 'build', b: 'wall', lvl: 11 }] } }, village: { wood: 5000, stone: 100, iron: 3000, stone_prod: 0.01 } });

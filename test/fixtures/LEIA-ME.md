@@ -10,6 +10,8 @@ nada que permita encontrar a conta ou a aldeia no mapa.
 - `train.html`, `main.html`, `overview.html`, `am_farm.html`, `scavenge.html`, `smith.html`: estrutura do jogo.
 - `get_unit_info.xml`, `get_building_info.xml`, `get_config.xml`: respostas do jogo (config reduzida aos campos usados).
 - `incomings.html`: SINTÉTICO. Substituir por um fragmento real assim que houver ataques a chegar.
+- `market-own_offer.html`: REAL (PC, Criar ofertas): tabela "As suas ofertas" com os dois recursos na mesma célula e a quantidade na linha de baixo. Ids das ofertas trocados e gráfico de tendências cortado; a 2.ª quantidade passou a 3 para o teste.
+- `market-send.html`: REAL (PC, separador Enviar do mercado): barra dos mercadores (`#market_merchant_available_count`/`_total_count`). Sem dados da conta.
 - `train-fila.html`: SINTÉTICO (fila de recrutamento).
 - `train-fila-movel.html`: SINTÉTICO, fila em blocos só com a duração e um X (como a fila de obras no telemóvel). Substituir por uma cópia real.
 - `main-movel.html`: SINTÉTICO, edifícios em blocos em vez de linhas de tabela (como pode ser na versão móvel).

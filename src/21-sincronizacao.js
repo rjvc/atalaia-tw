@@ -55,7 +55,7 @@
   if (![5, 10, 15, 30].includes(getG('tbp_every', 15))) setG('tbp_every', 15); // valores antigos (1 a 3 min) eram pedidos a mais
   // Ecrã atual: volta a ler sempre que a página muda (obras, recrutamento, busca), sem pedir nada ao servidor
   {
-    const live = { market: () => { if (mode !== 'own_offer') return; const of = parseOffers(document); if (of) set('d_offers', of); }, train: () => { const v = parseTrainSplit(document); if (v) { set('d_barracks', v.barracks); if (+V.buildings.stable > 0) set('d_stable', v.stable); } }, main: () => { const v = parseMain(document); if (v) { set('d_main', v); set('queue', v.q); } }, barracks: () => { const v = parseTrain(document); if (v) set('d_barracks', v); }, stable: () => { const v = parseTrain(document); if (v) set('d_stable', v); }, smith: () => { const v = parseSmith(document.documentElement.innerHTML, document); if (v) set('d_smith', v); }, overview: () => set('d_cmds', parseCmds(document)) };
+    const live = { market: () => { if (mode === 'own_offer') { const of = parseOffers(document); if (of) { of.mt = of.t; set('d_offers', of); } return; } const m = parseMerch(document), o0 = get('d_offers', null); if (m && (!o0 || JSON.stringify(o0.m) !== JSON.stringify(m) || Date.now() - (o0.mt || 0) > 300000)) set('d_offers', Object.assign({ t: 0, list: [] }, o0 || {}, { m, mt: Date.now() })); }, train: () => { const v = parseTrainSplit(document); if (v) { set('d_barracks', v.barracks); if (+V.buildings.stable > 0) set('d_stable', v.stable); } }, main: () => { const v = parseMain(document); if (v) { set('d_main', v); set('queue', v.q); } }, barracks: () => { const v = parseTrain(document); if (v) set('d_barracks', v); }, stable: () => { const v = parseTrain(document); if (v) set('d_stable', v); }, smith: () => { const v = parseSmith(document.documentElement.innerHTML, document); if (v) set('d_smith', v); }, overview: () => set('d_cmds', parseCmds(document)) };
     // Busca: os dados vêm no código da página e mostram o estado de quando a página abriu. Lê-se só ao abrir;
     // os envios seguintes atualizam pela resposta do jogo (abaixo), senão regravava dados velhos como se fossem novos.
     // O mesmo no Ferreiro (níveis no código da página): lê-se ao abrir e, depois de uma pesquisa, uma leitura da página.
@@ -65,7 +65,7 @@
     const fn = staleHtml ? null : live[screen];
     const target = document.querySelector('#content_value');
     const keyOf = screen === 'place' && mode === 'scavenge' ? 'd_scav' : screen === 'overview' ? 'd_cmds' : screen === 'train' ? 'd_barracks' : screen === 'market' ? 'd_offers' : 'd_' + screen;
-    const sig = () => { const d = get(keyOf, null); if (!d) return ''; const c = Object.assign({}, d); delete c.t; return JSON.stringify(c); };
+    const sig = () => { const d = get(keyOf, null); if (!d) return ''; const c = Object.assign({}, d); delete c.t; delete c.mt; return JSON.stringify(c); };
     if (fn && target) { let tm = null; new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(() => { const before = sig(); fn(); if (sig() !== before) { safeRender(); ctxAgain(); } }, 700); }).observe(target, { childList: true, subtree: true }); }
     liveFn = fn || null;
     if (fn) { try { fn(); } catch (e) {} } // ler já o ecrã atual, antes de desenhar
