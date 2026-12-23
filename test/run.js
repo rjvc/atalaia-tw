@@ -373,11 +373,22 @@ const ACCP = { 'mode=prod': fx('acc-prod.html'), 'mode=buildings': fx('acc-build
   const rad = n => ['wood', 'stone', 'iron'].map(v => `<input type="radio" name="${n}" value="${v}">`).join('');
   const body = `<div id="content_value"><table><tr><td>Comércio</td><td><form id="f"><table><tr><td>Estou a oferecer:</td><td><input name="sell" type="text" value="1000"></td><td>${rad('res_sell')}</td></tr><tr><td>Quero:</td><td><input name="buy" type="text" value="1000"></td><td>${rad('res_buy')}</td></tr></table><table><tr><td>Quantas ofertas:</td><td><input name="multi" type="text" value="2"></td></tr><tr><td>Tempo máximo de viagem:</td><td><input name="max_time" type="text" value="5"></td></tr></table><input type="submit" value="Criar"></form></td></tr></table></div>`;
   const store = { plan_50001: { steps: [{ t: 'build', b: 'wall', lvl: 11 }] } };
-  const { d, errs } = load({ screen: 'market', mode: 'own_offer', body, store, village: { wood: 5000, stone: 100, iron: 3000, stone_prod: 0.01 } });
+  const { d, errs, api, store: st1 } = load({ screen: 'market', mode: 'own_offer', body, store, village: { wood: 5000, stone: 100, iron: 3000, stone_prod: 0.01 } });
   let got = null; d.addEventListener('submit', e => { e.preventDefault(); const f = e.target; const q = n => f.querySelector(`[name=${n}]`).value; got = [q('sell'), q('buy'), q('multi'), [...f.querySelectorAll('input[name=res_sell]')].find(r => r.checked).value, [...f.querySelectorAll('input[name=res_buy]')].find(r => r.checked).value]; }, true);
   eq(errs, [], 'oferta: sem erros');
   const b = d.getElementById('tbp-mko'); ok(b, 'oferta: botão Criar oferta no mercado');
   if (b) { b.click(); ok(got && got[2] === '1' && got[3] === 'wood' && got[4] === 'stone' && got[0] === got[1], 'oferta: preenchida e criada', got); }
+  if (b) {
+    const same = m => m && m.list.some(o => o.from === 0 && o.to === 1 && o.n === +got[0]);
+    ok(same(api.marketAdvice()), 'oferta: sem confirmação (madeira igual) a sugestão fica', api.marketAdvice());
+    // página seguinte do jogo: a madeira desceu o que se ofereceu -> confirmada, a sugestão sai (sem tabela de ofertas lida)
+    const st2 = JSON.parse(JSON.stringify(st1)); const { api: a2 } = load({ screen: 'market', mode: 'own_offer', body, store: st2, village: { wood: 5000 - +got[0], stone: 100, iron: 3000, stone_prod: 0.01 } });
+    ok(!same(a2.marketAdvice()), 'oferta: confirmada pela descida do recurso, deixa de ser sugerida', a2.marketAdvice());
+    // o jogo recusou (madeira igual) e passou mais de 1 minuto: a sugestão volta
+    const st3 = JSON.parse(JSON.stringify(st1)); Object.keys(st3).filter(k => /mk_pend/.test(k)).forEach(k => { st3[k].t -= 120000; });
+    const { api: a3 } = load({ screen: 'market', mode: 'own_offer', body, store: st3, village: { wood: 5000, stone: 100, iron: 3000, stone_prod: 0.01 } });
+    ok(same(a3.marketAdvice()), 'oferta: recusada pelo jogo, a sugestão volta', a3.marketAdvice());
+  }
   const a = [...d.querySelectorAll('#tbp-body a')].find(x => /Mercado: oferece/.test(x.textContent));
   ok(a && /mode=own_offer/.test(a.getAttribute('href')) && !a.dataset.mkoffer, 'oferta: o texto do Resumo só abre o mercado');
 }
@@ -388,6 +399,11 @@ const ACCP = { 'mode=prod': fx('acc-prod.html'), 'mode=buildings': fx('acc-build
   let got = null; d.addEventListener('submit', e => { e.preventDefault(); const ins = [...d.querySelectorAll('#content_value input')]; got = [ins[0].value, ins[4].value, ins[8].value, ins[9].value, ins.findIndex(i => i.checked), ins.slice(4).findIndex(i => i.checked) + 4]; }, true);
   const b = d.getElementById('tbp-mko'); eq(errs, [], 'oferta móvel: sem erros');
   if (b) { b.click(); ok(got && got[0] === got[1] && got[0] !== '1000' && got[2] === '1' && got[3] === '5' && got[4] === 1 && got[5] === 6, 'oferta móvel: preenchida e criada', got); } else ok(false, 'oferta móvel: botão');
+}
+{ // Ofertas abertas com cabeçalhos diferentes dos conhecidos: a tabela lê-se pelas linhas (dois recursos seguidos)
+  const offers = '<table class="vis"><tr><th>Oferta</th><th>Pedido</th><th>Nº</th><th>Data</th></tr><tr><td><span class="icon header wood"></span>1.100</td><td><span class="icon header stone"></span>1.100</td><td>2</td><td>hoje às 02:52:45</td></tr></table>';
+  const { store } = load({ screen: 'market', mode: 'own_offer', body: '<div id="content_value">' + offers + '</div>', store: { plan_50001: { steps: [{ t: 'build', b: 'wall', lvl: 11 }] } }, village: { wood: 5000, stone: 100, iron: 3000, stone_prod: 0.01 } });
+  eq(sv(store, 'd_offers_50001') && sv(store, 'd_offers_50001').list, [{ from: 0, to: 1, n: 1100, q: 2 }], 'ofertas: tabela lida mesmo com outros cabeçalhos');
 }
 { // Ofertas abertas: não volta a sugerir a mesma oferta
   const offers = '<h3>As suas ofertas</h3><table class="vis"><tr><th>Ofereço</th><th>Procuro</th><th>Quantidade</th><th>Ajustado</th><th>Tempo máximo de viagem</th><th>Tipo</th></tr><tr><td><input type="checkbox"> <span class="icon header wood"></span>1.100</td><td><img src="/graphic/holz.png"><span class="icon header stone"></span>1.100</td><td>1</td><td>hoje às 02:52:45</td><td>5 horas</td><td>Público</td></tr></table>';

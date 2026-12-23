@@ -363,7 +363,7 @@ Object.assign(EN, {
       if (mk) {
         // uma linha e um botão por oferta (1 toque = 1 oferta); depois de criar, a página recarrega e a lista é refeita
         el.innerHTML = `<table class="vis"><tr><th>${mk.list.length > 1 ? T('Ofertas sugeridas') : T('Oferta sugerida')} <span class="mut">${T('{0} {1} {2} mais cedo', esc(bName(mk.nb.b)), mk.nb.L, hm(mk.saves))}${mk.open ? ' ' + T('(já conta {0} ofertas abertas)', mk.open) : ''}</span></th></tr>${mk.list.map((o, k) => `<tr><td>${T('{0} {1} por {2} {3}', rIco(o.from), fmt(o.n), rIco(o.to), fmt(o.n))} <button class="btn btn-confirm-yes" type="button" data-mko="${k}"${k ? '' : ' id="tbp-mko"'}>${T('Criar oferta')}</button></td></tr>`).join('')}</table>`;
-        el.querySelectorAll('[data-mko]').forEach(b2 => b2.addEventListener('click', () => marketOffer(mk.list[+b2.dataset.mko])));
+        el.querySelectorAll('[data-mko]').forEach(b2 => b2.addEventListener('click', () => { const o = mk.list[+b2.dataset.mko]; set('mk_pend', { from: o.from, to: o.to, n: o.n, t: Date.now(), r: res()[o.from] }); if (!marketOffer(o)) set('mk_pend', null); }));
       }
     } else if (screen === 'market' && (mode === 'send' || !mode)) {
       // Envio planeado no separador Conta a partir desta aldeia: preenche quantidades e destino (tu carregas em OK)

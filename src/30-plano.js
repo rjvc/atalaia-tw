@@ -68,26 +68,43 @@
   // oferta aberta (lista vazia, para não ficar a contar ofertas antigas já aceites ou retiradas).
   function parseOffers(doc) {
     const mm = (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').match(GT.merchants), m = mm ? [+mm[1], +mm[2]] : null;
-    const t = [...doc.querySelectorAll('table')].find(x => { const h = x.querySelector('tr'); return h && GT.offerHead.every(re => re.test(h.textContent)); });
-    if (!t) { const form = doc.querySelector('input[name="sell"], input[name="buy"]') || [...doc.querySelectorAll('input[type="radio"]')].filter(r => RC.includes(r.value)).length >= 6; return form ? { t: Date.now(), list: [], m } : null; }
     const resOf = c => { const s = [...c.querySelectorAll('span, img')].map(e => (e.className || '') + ' ' + (e.getAttribute('src') || '')).join(' '); const k = RC.findIndex(x => new RegExp('\\b' + x + '\\b|/' + x + '\\.').test(s)); return k; };
+    // pelo cabeçalho; senão, a tabela (sem campos do formulário) com linhas de dois recursos em células seguidas e quantidades
+    const rowRes = tr => { const c = [...tr.cells]; return c.some((x, i) => resOf(x) >= 0 && c[i + 1] && resOf(c[i + 1]) >= 0 && numIn(x.textContent) > 0); };
+    const t = [...doc.querySelectorAll('table')].find(x => { const h = x.querySelector('tr'); return h && GT.offerHead.every(re => re.test(h.textContent)); })
+      || [...doc.querySelectorAll('table')].find(x => !x.querySelector('input[type="radio"], input[name="sell"], input[name="buy"], table') && [...x.rows].some(rowRes));
+    if (!t) { const form = doc.querySelector('input[name="sell"], input[name="buy"]') || [...doc.querySelectorAll('input[type="radio"]')].filter(r => RC.includes(r.value)).length >= 6; return form ? { t: Date.now(), list: [], m, tbl: 0 } : null; }
     const list = [];
     [...t.rows].slice(1).forEach(tr => { const c = tr.cells; if (c.length < 4) return; const ci = [...c].findIndex(x => resOf(x) >= 0); if (ci < 0 || !c[ci + 1]) return;
       const from = resOf(c[ci]), to = resOf(c[ci + 1]), n = numIn(c[ci].textContent), q = numIn(c[ci + 2] ? c[ci + 2].textContent : '1') || 1;
       if (from >= 0 && to >= 0 && n > 0) list.push({ from, to, n, q }); });
-    return { t: Date.now(), list, m };
+    return { t: Date.now(), list, m, tbl: 1 };
   }
   // Mercadores por nível do Mercado (tabela do jogo) e mercadores presos nas ofertas abertas (1 por cada 1000)
   const MERCH = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 19, 26, 35, 46, 59, 74, 91, 110, 131, 154, 179, 206, 235];
+  // Oferta criada pelo botão do Atalaia: fica pendente até se confirmar que saiu do armazém. A confirmação vem dos recursos
+  // que o próprio jogo mostra depois de criar (página nova ou resposta), sem pedir nada ao servidor: o recurso oferecido
+  // desceu pelo menos o que se ofereceu. Sem essa descida em 1 minuto, a criação conta como falhada e a sugestão volta.
+  function mkCheck() {
+    const p = get('mk_pend', null); if (!isObj(p) || !isNum(p.t)) return;
+    const cur = res()[p.from], age = Date.now() - p.t;
+    if (isNum(cur) && cur <= p.r - p.n * 0.95 + 5) { const mine = (get('mk_mine', []) || []).filter(x => Date.now() - x.t < 7200000); mine.push({ from: p.from, to: p.to, n: p.n, t: p.t }); set('mk_mine', mine); set('mk_pend', null); }
+    else if (age > 60000 || age < 0) set('mk_pend', null);
+  }
   function marketAdvice() {
     if (!(+V.buildings.market > 0)) return null;
+    try { mkCheck(); } catch (e) {}
     const nb = nextBuildCost(); if (!nb) return null;
     // ofertas tuas ainda abertas: o recurso pedido conta como se já tivesse chegado (não se sugere outra igual)
     // Ofertas abertas (lidas no separador Criar ofertas e pela sincronização): o pedido conta como já recebido, para não
     // sugerir outra igual. Os mercadores livres lidos só valem se a leitura for recente (menos de 1 h).
     const of = get('d_offers', null), age = of ? Date.now() - of.t : Infinity, fresh = age < 3600000, pend = [0, 0, 0];
     let open = 0, busy = 0;
-    if (age < 6 * 3600000) of.list.forEach(x => { pend[x.to] += x.n * x.q; open += x.q; busy += Math.ceil(x.n / 1000) * x.q; });
+    const ol = age < 6 * 3600000 ? of.list.slice() : [];
+    // Ofertas criadas pelo botão do Atalaia: contam até a página do mercado as mostrar numa tabela lida (no máximo 2 h).
+    // Se a tabela não se deixar ler, a sugestão não volta a pedir a mesma oferta.
+    (get('mk_mine', []) || []).forEach(x => { if (Date.now() - x.t < 7200000 && !(of && of.tbl && of.t > x.t + 2000)) ol.push({ from: x.from, to: x.to, n: x.n, q: 1 }); });
+    ol.forEach(x => { pend[x.to] += x.n * x.q; open += x.q; busy += Math.ceil(x.n / 1000) * x.q; });
     const r = res().map((x, k) => x + pend[k]), p = prod(), c = nb.c;
     // mercadores livres: lidos no mercado (já descontam as ofertas); senão, os do nível menos os presos nas ofertas
     const lvl = Math.min(+V.buildings.market, MERCH.length - 1), merchants = fresh && Array.isArray(of.m) && isNum(of.m[0]) ? of.m[0] : Math.max(0, MERCH[lvl] - busy);

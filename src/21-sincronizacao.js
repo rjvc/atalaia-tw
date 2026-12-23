@@ -47,15 +47,15 @@
     if (force) render(); else if (['agora', 'evol', 'tropas'].includes(tab) || (accOk && tab === 'conta')) safeRender();
   }
   let liveFn = null;
-  // Painel do ecrã atual que mostra dados da própria página (Principal: próxima obra do plano; Recrutar: o que recrutar): volta a desenhar-se
+  // Painel do ecrã atual que mostra dados da própria página (Principal: próxima obra do plano; Recrutar: o que recrutar; Mercado: ofertas sugeridas): volta a desenhar-se
   // quando a página muda. Os outros (Assistente, Busca, Recrutar) têm estado próprio e não se redesenham daqui.
   // Só redesenha quando a sugestão muda (o botão não é trocado debaixo do dedo sem razão).
   let ctxKey = null;
-  const ctxAgain = () => { const rec = screen === 'train' || screen === 'barracks' || screen === 'stable'; if (screen !== 'main' && !rec) return; let k = ''; try { k = JSON.stringify(rec ? [recommend().out, nightQueue().n] : [nextBuildCost(), get('queue', {})]); } catch (e) {} if (ctxKey === null) { ctxKey = k; return; } if (k === ctxKey) return; const a = document.activeElement, el = $('tbp-ctx'); if (!el || (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) return; ctxKey = k; try { renderCtx(); } catch (e) { console.error('[Atalaia]', e); } };
+  const ctxAgain = () => { const rec = screen === 'train' || screen === 'barracks' || screen === 'stable', mko = screen === 'market' && mode === 'own_offer'; if (screen !== 'main' && !rec && !mko) return; let k = ''; try { k = JSON.stringify(rec ? [recommend().out, nightQueue().n] : mko ? marketAdvice() && marketAdvice().list : [nextBuildCost(), get('queue', {})]); } catch (e) {} if (ctxKey === null) { ctxKey = k; return; } if (k === ctxKey) return; const a = document.activeElement, el = $('tbp-ctx'); if (!el || (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) return; ctxKey = k; try { renderCtx(); } catch (e) { console.error('[Atalaia]', e); } };
   if (![5, 10, 15, 30].includes(getG('tbp_every', 15))) setG('tbp_every', 15); // valores antigos (1 a 3 min) eram pedidos a mais
   // Ecrã atual: volta a ler sempre que a página muda (obras, recrutamento, busca), sem pedir nada ao servidor
   {
-    const live = { train: () => { const v = parseTrainSplit(document); if (v) { set('d_barracks', v.barracks); if (+V.buildings.stable > 0) set('d_stable', v.stable); } }, main: () => { const v = parseMain(document); if (v) { set('d_main', v); set('queue', v.q); } }, barracks: () => { const v = parseTrain(document); if (v) set('d_barracks', v); }, stable: () => { const v = parseTrain(document); if (v) set('d_stable', v); }, smith: () => { const v = parseSmith(document.documentElement.innerHTML, document); if (v) set('d_smith', v); }, overview: () => set('d_cmds', parseCmds(document)) };
+    const live = { market: () => { if (mode !== 'own_offer') return; const of = parseOffers(document); if (of) set('d_offers', of); }, train: () => { const v = parseTrainSplit(document); if (v) { set('d_barracks', v.barracks); if (+V.buildings.stable > 0) set('d_stable', v.stable); } }, main: () => { const v = parseMain(document); if (v) { set('d_main', v); set('queue', v.q); } }, barracks: () => { const v = parseTrain(document); if (v) set('d_barracks', v); }, stable: () => { const v = parseTrain(document); if (v) set('d_stable', v); }, smith: () => { const v = parseSmith(document.documentElement.innerHTML, document); if (v) set('d_smith', v); }, overview: () => set('d_cmds', parseCmds(document)) };
     // Busca: os dados vêm no código da página e mostram o estado de quando a página abriu. Lê-se só ao abrir;
     // os envios seguintes atualizam pela resposta do jogo (abaixo), senão regravava dados velhos como se fossem novos.
     // O mesmo no Ferreiro (níveis no código da página): lê-se ao abrir e, depois de uma pesquisa, uma leitura da página.
@@ -64,7 +64,7 @@
     if (screen === 'smith' && live.smith) { try { live.smith(); } catch (e) {} }
     const fn = staleHtml ? null : live[screen];
     const target = document.querySelector('#content_value');
-    const keyOf = screen === 'place' && mode === 'scavenge' ? 'd_scav' : screen === 'overview' ? 'd_cmds' : screen === 'train' ? 'd_barracks' : 'd_' + screen;
+    const keyOf = screen === 'place' && mode === 'scavenge' ? 'd_scav' : screen === 'overview' ? 'd_cmds' : screen === 'train' ? 'd_barracks' : screen === 'market' ? 'd_offers' : 'd_' + screen;
     const sig = () => { const d = get(keyOf, null); if (!d) return ''; const c = Object.assign({}, d); delete c.t; return JSON.stringify(c); };
     if (fn && target) { let tm = null; new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(() => { const before = sig(); fn(); if (sig() !== before) { safeRender(); ctxAgain(); } }, 700); }).observe(target, { childList: true, subtree: true }); }
     liveFn = fn || null;

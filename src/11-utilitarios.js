@@ -9,7 +9,7 @@
     d_barracks: d => isObj(d) && isObj(d.tot), d_stable: d => isObj(d) && isObj(d.tot),
     d_smith: d => isObj(d) && isObj(d.lv),
     d_cmds: d => isObj(d) && arrOf(isObj)(d.out), d_inc: d => isObj(d) && arrOf(isObj)(d.out),
-    queue: isObj, manual: isObj, fa_hist: d => isObj(d) && Object.values(d).every(isObj), fa_tpl: isObj, fa_lc: isObj, fa_units: d => isObj(d) && Object.values(d).every(isObj), fa_ids: Array.isArray, barbs: Array.isArray,
+    queue: isObj, manual: isObj, fa_hist: d => isObj(d) && Object.values(d).every(isObj), fa_tpl: isObj, fa_lc: isObj, fa_units: d => isObj(d) && Object.values(d).every(isObj), mk_mine: Array.isArray, mk_pend: d => d === null || isObj(d), fa_ids: Array.isArray, barbs: Array.isArray,
     plan: d => isObj(d) && Array.isArray(d.steps),
     rewards: d => isObj(d) && Array.isArray(d.r) && d.r.length === 3 && d.r.every(isNum),
     map: d => isObj(d) && isNum(d.t) && ['ring', 'big', 'players', 'tribes'].every(k => Array.isArray(d[k])),
