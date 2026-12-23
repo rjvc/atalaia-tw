@@ -40,6 +40,9 @@ const body=fs.readFileSync(root+'/test/fixtures/main.html','utf8');
   await p.waitForTimeout(400);const after=await big();
   const hl=await p.evaluate(()=>[...document.querySelectorAll('.tbp-buildhl')].map(r=>r.id));const ok1=/12/.test(before)&&/10/.test(after)&&after!==before&&!hl.includes('main_buildrow_stone')&&hl.length<=1;console.log('marca verde',JSON.stringify(hl));
   console.log((ok1&&!bad?'ok   ':'FALHOU ')+'principal: obra adicionada pelo jogo passa logo à seguinte do plano',JSON.stringify([before,after,hits.length]));
-  await ctx.close();if(!ok1||bad){await b.close();process.exit(1);}
+  await p.evaluate(()=>{const q=document.getElementById('buildqueue');const tr=document.createElement('tr');tr.className='sortable_row buildorder_farm';tr.innerHTML='<td> Fazenda<br> Nível 10 </td><td></td><td></td><td></td><td></td>';q.appendChild(tr);});
+  await p.waitForTimeout(1300);const t3=await p.evaluate(()=>document.getElementById('tbp-ctx').innerText.replace(/\s+/g,' '));const ok2=/Sem obras pendentes/.test(t3);
+  console.log((ok2?'ok   ':'FALHOU ')+'principal: fila mudada na página (sem ajax) também atualiza o painel',t3.slice(0,120));
+  await ctx.close();if(!ok1||!ok2||bad){await b.close();process.exit(1);}
  }
  await b.close();})();

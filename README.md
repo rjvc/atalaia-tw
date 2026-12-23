@@ -128,6 +128,9 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.2.5
 - Assistente de Saque: o painel mostra logo os leves em casa e para quantos envios do modelo A chegam, e atualiza a cada envio. Lê a tabela de tropas do próprio jogo (no telemóvel escondida em "Gerir modelos"); sem ela, usa os dados da busca. Nada é pedido ao servidor.
 
+## 6.2.9
+- Edifício principal: o painel da próxima obra acompanha a fila sempre (também no Atualizar e quando o jogo muda a fila sem pedido).
+
 ## 6.2.8
 - O paladino nunca vai à busca (fora da aldeia, os bónus dele deixam de contar): sai da calculadora, do Resumo e do lançamento.
 - Assistente de Saque: teclas de atalho ativas por omissão.

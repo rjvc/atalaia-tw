@@ -152,5 +152,6 @@
     restoreDet();
     $('tbp-badge').innerHTML = urg ? `<span class="tbp-cnt">${urg}</span>` : '';
     bind();
+    ctxAgain(); // Principal: a próxima obra do plano acompanha a fila (também no Atualizar)
   }
 

@@ -49,7 +49,9 @@
   let liveFn = null;
   // Painel do ecrã atual que mostra dados da própria página (Principal: próxima obra do plano): volta a desenhar-se
   // quando a página muda. Os outros (Assistente, Busca, Recrutar) têm estado próprio e não se redesenham daqui.
-  const ctxAgain = () => { if (screen !== 'main') return; const a = document.activeElement, el = $('tbp-ctx'); if (!el || (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) return; try { renderCtx(); } catch (e) { console.error('[Atalaia]', e); } };
+  // Só redesenha quando a obra seguinte muda (o botão não é trocado debaixo do dedo sem razão).
+  let ctxKey = null;
+  const ctxAgain = () => { if (screen !== 'main') return; let k = ''; try { k = JSON.stringify([nextBuildCost(), get('queue', {})]); } catch (e) {} if (ctxKey === null) { ctxKey = k; return; } if (k === ctxKey) return; const a = document.activeElement, el = $('tbp-ctx'); if (!el || (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) return; ctxKey = k; try { renderCtx(); } catch (e) { console.error('[Atalaia]', e); } };
   if (![5, 10, 15, 30].includes(getG('tbp_every', 15))) setG('tbp_every', 15); // valores antigos (1 a 3 min) eram pedidos a mais
   // Ecrã atual: volta a ler sempre que a página muda (obras, recrutamento, busca), sem pedir nada ao servidor
   {
