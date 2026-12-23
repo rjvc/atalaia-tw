@@ -245,6 +245,19 @@ console.log('Novidades 5.6');
   const mk = api.marketAdvice(); ok(mk && mk.to === 1 && mk.n > 0 && mk.n <= 4000, 'mercado: troca madeira por argila', mk);
   const { api: a2 } = load({ store, village: { buildings: { main: '10', market: '0', wall: '10' } } });
   eq(a2.marketAdvice(), null, 'mercado: sem mercado não aconselha');
+  // Falta madeira e argila, sobra ferro: duas ofertas (ferro por madeira e ferro por argila), não só a da maior falta
+  const st3 = { plan_50001: { steps: [{ t: 'build', b: 'wood', lvl: 18 }] } };
+  const { api: a3 } = load({ store: st3, village: { wood: 610, stone: 170, iron: 8075, wood_prod: 0.01, stone_prod: 0.01, iron_prod: 0.01, storage_max: 20000, buildings: { main: '15', farm: '16', storage: '18', wall: '10', stable: '3', smith: '5', barracks: '10', place: '1', wood: '17', stone: '16', iron: '15', market: '10' } } });
+  const m3 = a3.marketAdvice(), pairs = m3 ? m3.list.map(o => o.from + '>' + o.to).sort() : [];
+  eq(pairs, ['2>0', '2>1'], 'mercado: ferro a mais dividido em madeira e argila', m3);
+  const c3 = m3 && m3.nb.c; ok(m3 && m3.list.every(o => o.n >= 300) && m3.list.reduce((a, o) => a + o.n, 0) <= 8075 - c3[2] + 100, 'mercado: não oferece o ferro que a obra precisa', m3);
+  { const { d } = load({ store: st3, village: { wood: 610, stone: 170, iron: 8075, wood_prod: 0.01, stone_prod: 0.01, iron_prod: 0.01, storage_max: 20000, buildings: { main: '15', farm: '16', storage: '18', wall: '10', stable: '3', smith: '5', barracks: '10', place: '1', wood: '17', stone: '16', iron: '15', market: '10' } } });
+    d.querySelector('[data-tab="agora"]').click(); const t = d.querySelector('#tbp-body').textContent; ok(/Mercado: oferece .* e /.test(t), 'mercado: o Resumo mostra as duas ofertas', t.slice(0, 300)); }
+  // Muralha puxa argila: com os três iguais, a argila recebe de madeira e de ferro, na proporção do custo da obra
+  { const { api: a4 } = load({ store: { plan_50001: { steps: [{ t: 'build', b: 'wall', lvl: 15 }] } }, village: { wood: 1500, stone: 1500, iron: 1500, wood_prod: 0.01, stone_prod: 0.01, iron_prod: 0.01, storage_max: 20000, buildings: { main: '15', farm: '16', storage: '18', wall: '14', stable: '3', smith: '5', barracks: '10', place: '1', wood: '17', stone: '16', iron: '15', market: '10' } } });
+    const m4 = a4.marketAdvice(), c4 = m4 && m4.nb.c, after = [1500, 1500, 1500]; if (m4) m4.list.forEach(o => { after[o.to] += o.n; after[o.from] -= o.n; });
+    const ratio = c4 ? c4.map(x => x / c4.reduce((a, y) => a + y, 0)) : [], got = after.map(x => x / 4500);
+    ok(m4 && m4.list.every(o => o.to === 1) && ratio.every((x, k) => Math.abs(x - got[k]) < 0.05), 'mercado: muralha, recursos repartidos pela proporção do custo (argila)', [m4 && m4.list, ratio, got]); }
 }
 { // Comboio de nobres e atalho para o snipe
   const store = { d_inc_50001: { t: NOW, out: [{ id: '1', end: NOW + 3600000, from: [362, 615], to: [355, 612], player: 'X' }, { id: '2', end: NOW + 3600400, from: [362, 615], to: [355, 612], player: 'X' }] },

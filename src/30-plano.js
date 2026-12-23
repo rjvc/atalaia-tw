@@ -88,16 +88,27 @@
     const of = get('d_offers', null), age = of ? Date.now() - of.t : Infinity, fresh = age < 3600000, pend = [0, 0, 0];
     let open = 0, busy = 0;
     if (age < 6 * 3600000) of.list.forEach(x => { pend[x.to] += x.n * x.q; open += x.q; busy += Math.ceil(x.n / 1000) * x.q; });
-    const r = res().map((x, k) => x + pend[k]), p = prod(), c = nb.c, def = c.map((x, k) => x - r[k]), sur = c.map((x, k) => r[k] - pend[k] - x);
-    const to = def.indexOf(Math.max(...def)), from = sur.indexOf(Math.max(...sur));
-    if (def[to] <= 0 || sur[from] <= 0 || to === from) return null;
+    const r = res().map((x, k) => x + pend[k]), p = prod(), c = nb.c;
     // mercadores livres: lidos no mercado (já descontam as ofertas); senão, os do nível menos os presos nas ofertas
     const lvl = Math.min(+V.buildings.market, MERCH.length - 1), merchants = fresh && Array.isArray(of.m) && isNum(of.m[0]) ? of.m[0] : Math.max(0, MERCH[lvl] - busy);
-    const n = Math.min(def[to], sur[from], merchants * 1000);
     const eta = arr => Math.max(0, ...c.map((x, k) => (x - arr[k]) / (p[k] || 1e-9)));
-    const after = r.slice(); after[to] += n; after[from] -= n;
-    if (n < 300 || eta(r) - eta(after) < 900) return null;
-    return { from, to, n: Math.min(Math.ceil(n / 100) * 100, merchants * 1000), nb, saves: eta(r) - eta(after), open, merchants };
+    // Equilíbrio pela proporção do próximo passo do plano: o total de recursos (com as ofertas a caminho) reparte-se como o
+    // custo da obra reparte (muralha puxa argila, ferreiro puxa ferro). O que passa dessa parte vai para o que fica abaixo,
+    // uma oferta por par, a maior falta primeiro. Só se oferece o que está mesmo no armazém.
+    const tot = r.reduce((a, x) => a + x, 0), cs = c.reduce((a, x) => a + x, 0) || 1, tgt = c.map(x => tot * x / cs), r0 = res();
+    const d2 = tgt.map((x, k) => x - r[k]), s2 = tgt.map((x, k) => Math.min(r[k] - x, r0[k])), list = []; let left = merchants * 1000;
+    for (let guard = 0; guard < 4 && left >= 300; guard++) {
+      const to = d2.indexOf(Math.max(...d2)), from = s2.indexOf(Math.max(...s2));
+      if (d2[to] < 300 || s2[from] < 300 || to === from) break;
+      let n = Math.min(d2[to], s2[from], left); n = Math.min(Math.ceil(n / 100) * 100, Math.floor(left / 100) * 100, Math.floor(s2[from] / 100) * 100 || 0);
+      if (n < 300) break;
+      const same = list.find(o => o.from === from && o.to === to); if (same) same.n += n; else list.push({ from, to, n });
+      d2[to] -= n; s2[from] -= n; left -= n;
+    }
+    if (!list.length) return null;
+    const after = r.slice(); list.forEach(o => { after[o.to] += o.n; after[o.from] -= o.n; });
+    if (eta(r) - eta(after) < 900) return null;
+    return { from: list[0].from, to: list[0].to, n: list[0].n, list, nb, saves: eta(r) - eta(after), open, merchants };
   }
 
   // Criar oferta no mercado (separador "Criar ofertas"): oferece n de um recurso por n de outro, 1 oferta, e carrega em Criar.

@@ -128,6 +128,9 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.2.5
 - Assistente de Saque: o painel mostra logo os leves em casa e para quantos envios do modelo A chegam, e atualiza a cada envio. Lê a tabela de tropas do próprio jogo (no telemóvel escondida em "Gerir modelos"); sem ela, usa os dados da busca. Nada é pedido ao servidor.
 
+## 6.2.11
+- Mercado: as ofertas sugeridas equilibram os três recursos na proporção do custo do próximo passo do plano (muralha puxa argila, ferreiro puxa ferro) e podem ser várias (ex.: ferro por madeira e ferro por argila). No mercado, um botão por oferta.
+
 ## 6.2.10
 - Recrutar: depois de recrutar, a sugestão do painel muda logo (antes só mudava ao recarregar a página).
 - Leves parados: no telemóvel, a tabela de tropas do assistente (parada depois dos envios) já não repõe os leves enviados; o aviso do Resumo desaparece.

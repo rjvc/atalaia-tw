@@ -25,7 +25,7 @@
     'Fila noturna: {0} <span class="mut">{1} enche às {2}</span>': 'Night queue: {0} <span class="mut">{1} fills at {2}</span>', 'não chega': 'not enough',
     'Recompensas: deixa para depois de acordar, não cabem no armazém': 'Rewards: leave until you wake up, they do not fit in the warehouse',
     'O armazém aguenta até às {0}h.': 'The warehouse holds until {0}:00.', 'Antes de dormir, gasta {0}': 'Before sleeping, spend {0}',
-    'Mercado: oferece {0} {1} por {2} {3} <span class="mut">{4} {5} {6} mais cedo</span>': 'Market: offer {0} {1} for {2} {3} <span class="mut">{4} {5} {6} sooner</span>',
+    'Mercado: oferece {0} <span class="mut">{1} {2} {3} mais cedo</span>': 'Market: offer {0} <span class="mut">{1} {2} {3} sooner</span>', '{0} {1} por {2} {3}': '{0} {1} for {2} {3}', ' e ': ' and ',
     'Batedores em casa: {0} de {1} <span class="mut">os outros estão fora</span>': 'Scouts at home: {0} of {1} <span class="mut">the rest are away</span>',
     'obras paradas': 'construction idle', 'busca livre': 'scavenging free',
     'Segura': 'Safe', 'Atenção': 'Caution', 'Em risco': 'At risk', 'sem ataques nem vizinhos perigosos à vista': 'no attacks or dangerous neighbours in sight',
@@ -176,7 +176,7 @@
     } else if (!w.inside && w.tS - now < 3 * 3600000) { const exc = r.map((x, k) => Math.round(x + p[k] * w.sec - cap)); if (exc.some(x => x > 0)) act(1, dot('b') + T('Antes de dormir, gasta {0}', exc.map((x, k) => x > 0 ? rIco(k) + fmt(x) : '').join(' ')), link('train')); }
     // Mercado
     const mk = marketAdvice();
-    if (mk) act(1, dot('y') + T('Mercado: oferece {0} {1} por {2} {3} <span class="mut">{4} {5} {6} mais cedo</span>', rIco(mk.from), fmt(mk.n), rIco(mk.to), fmt(mk.n), bName(mk.nb.b), mk.nb.L, hm(mk.saves)) + (mk.open ? ' <span class="mut">' + T('(já conta {0} ofertas abertas)', mk.open) + '</span>' : ''), link('market') + '&mode=own_offer');
+    if (mk) act(1, dot('y') + T('Mercado: oferece {0} <span class="mut">{1} {2} {3} mais cedo</span>', mk.list.map(o => T('{0} {1} por {2} {3}', rIco(o.from), fmt(o.n), rIco(o.to), fmt(o.n))).join(T(' e ')), bName(mk.nb.b), mk.nb.L, hm(mk.saves)) + (mk.open ? ' <span class="mut">' + T('(já conta {0} ofertas abertas)', mk.open) + '</span>' : ''), link('market') + '&mode=own_offer');
     // Batedores em casa
     if (s && s.home) { const rcf = recommend().cfg, spH = s.home.spy || 0, spT = unitTot('spy') || 0; if (rcf.spy && spT >= rcf.spy && spH < rcf.spy) act(1, dot('y') + T('Batedores em casa: {0} de {1} <span class="mut">os outros estão fora</span>', spH, rcf.spy), link('place') + '&mode=units'); }
     return rows.sort((a, b) => a.sev - b.sev);

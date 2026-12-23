@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.2.10
+// @version      6.2.11
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -783,16 +783,27 @@
     const of = get('d_offers', null), age = of ? Date.now() - of.t : Infinity, fresh = age < 3600000, pend = [0, 0, 0];
     let open = 0, busy = 0;
     if (age < 6 * 3600000) of.list.forEach(x => { pend[x.to] += x.n * x.q; open += x.q; busy += Math.ceil(x.n / 1000) * x.q; });
-    const r = res().map((x, k) => x + pend[k]), p = prod(), c = nb.c, def = c.map((x, k) => x - r[k]), sur = c.map((x, k) => r[k] - pend[k] - x);
-    const to = def.indexOf(Math.max(...def)), from = sur.indexOf(Math.max(...sur));
-    if (def[to] <= 0 || sur[from] <= 0 || to === from) return null;
+    const r = res().map((x, k) => x + pend[k]), p = prod(), c = nb.c;
     // mercadores livres: lidos no mercado (já descontam as ofertas); senão, os do nível menos os presos nas ofertas
     const lvl = Math.min(+V.buildings.market, MERCH.length - 1), merchants = fresh && Array.isArray(of.m) && isNum(of.m[0]) ? of.m[0] : Math.max(0, MERCH[lvl] - busy);
-    const n = Math.min(def[to], sur[from], merchants * 1000);
     const eta = arr => Math.max(0, ...c.map((x, k) => (x - arr[k]) / (p[k] || 1e-9)));
-    const after = r.slice(); after[to] += n; after[from] -= n;
-    if (n < 300 || eta(r) - eta(after) < 900) return null;
-    return { from, to, n: Math.min(Math.ceil(n / 100) * 100, merchants * 1000), nb, saves: eta(r) - eta(after), open, merchants };
+    // Equilíbrio pela proporção do próximo passo do plano: o total de recursos (com as ofertas a caminho) reparte-se como o
+    // custo da obra reparte (muralha puxa argila, ferreiro puxa ferro). O que passa dessa parte vai para o que fica abaixo,
+    // uma oferta por par, a maior falta primeiro. Só se oferece o que está mesmo no armazém.
+    const tot = r.reduce((a, x) => a + x, 0), cs = c.reduce((a, x) => a + x, 0) || 1, tgt = c.map(x => tot * x / cs), r0 = res();
+    const d2 = tgt.map((x, k) => x - r[k]), s2 = tgt.map((x, k) => Math.min(r[k] - x, r0[k])), list = []; let left = merchants * 1000;
+    for (let guard = 0; guard < 4 && left >= 300; guard++) {
+      const to = d2.indexOf(Math.max(...d2)), from = s2.indexOf(Math.max(...s2));
+      if (d2[to] < 300 || s2[from] < 300 || to === from) break;
+      let n = Math.min(d2[to], s2[from], left); n = Math.min(Math.ceil(n / 100) * 100, Math.floor(left / 100) * 100, Math.floor(s2[from] / 100) * 100 || 0);
+      if (n < 300) break;
+      const same = list.find(o => o.from === from && o.to === to); if (same) same.n += n; else list.push({ from, to, n });
+      d2[to] -= n; s2[from] -= n; left -= n;
+    }
+    if (!list.length) return null;
+    const after = r.slice(); list.forEach(o => { after[o.to] += o.n; after[o.from] -= o.n; });
+    if (eta(r) - eta(after) < 900) return null;
+    return { from: list[0].from, to: list[0].to, n: list[0].n, list, nb, saves: eta(r) - eta(after), open, merchants };
   }
 
   // Criar oferta no mercado (separador "Criar ofertas"): oferece n de um recurso por n de outro, 1 oferta, e carrega em Criar.
@@ -1548,7 +1559,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     'Fila noturna: {0} <span class="mut">{1} enche às {2}</span>': 'Night queue: {0} <span class="mut">{1} fills at {2}</span>', 'não chega': 'not enough',
     'Recompensas: deixa para depois de acordar, não cabem no armazém': 'Rewards: leave until you wake up, they do not fit in the warehouse',
     'O armazém aguenta até às {0}h.': 'The warehouse holds until {0}:00.', 'Antes de dormir, gasta {0}': 'Before sleeping, spend {0}',
-    'Mercado: oferece {0} {1} por {2} {3} <span class="mut">{4} {5} {6} mais cedo</span>': 'Market: offer {0} {1} for {2} {3} <span class="mut">{4} {5} {6} sooner</span>',
+    'Mercado: oferece {0} <span class="mut">{1} {2} {3} mais cedo</span>': 'Market: offer {0} <span class="mut">{1} {2} {3} sooner</span>', '{0} {1} por {2} {3}': '{0} {1} for {2} {3}', ' e ': ' and ',
     'Batedores em casa: {0} de {1} <span class="mut">os outros estão fora</span>': 'Scouts at home: {0} of {1} <span class="mut">the rest are away</span>',
     'obras paradas': 'construction idle', 'busca livre': 'scavenging free',
     'Segura': 'Safe', 'Atenção': 'Caution', 'Em risco': 'At risk', 'sem ataques nem vizinhos perigosos à vista': 'no attacks or dangerous neighbours in sight',
@@ -1699,7 +1710,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     } else if (!w.inside && w.tS - now < 3 * 3600000) { const exc = r.map((x, k) => Math.round(x + p[k] * w.sec - cap)); if (exc.some(x => x > 0)) act(1, dot('b') + T('Antes de dormir, gasta {0}', exc.map((x, k) => x > 0 ? rIco(k) + fmt(x) : '').join(' ')), link('train')); }
     // Mercado
     const mk = marketAdvice();
-    if (mk) act(1, dot('y') + T('Mercado: oferece {0} {1} por {2} {3} <span class="mut">{4} {5} {6} mais cedo</span>', rIco(mk.from), fmt(mk.n), rIco(mk.to), fmt(mk.n), bName(mk.nb.b), mk.nb.L, hm(mk.saves)) + (mk.open ? ' <span class="mut">' + T('(já conta {0} ofertas abertas)', mk.open) + '</span>' : ''), link('market') + '&mode=own_offer');
+    if (mk) act(1, dot('y') + T('Mercado: oferece {0} <span class="mut">{1} {2} {3} mais cedo</span>', mk.list.map(o => T('{0} {1} por {2} {3}', rIco(o.from), fmt(o.n), rIco(o.to), fmt(o.n))).join(T(' e ')), bName(mk.nb.b), mk.nb.L, hm(mk.saves)) + (mk.open ? ' <span class="mut">' + T('(já conta {0} ofertas abertas)', mk.open) + '</span>' : ''), link('market') + '&mode=own_offer');
     // Batedores em casa
     if (s && s.home) { const rcf = recommend().cfg, spH = s.home.spy || 0, spT = unitTot('spy') || 0; if (rcf.spy && spT >= rcf.spy && spH < rcf.spy) act(1, dot('y') + T('Batedores em casa: {0} de {1} <span class="mut">os outros estão fora</span>', spH, rcf.spy), link('place') + '&mode=units'); }
     return rows.sort((a, b) => a.sev - b.sev);
@@ -2251,7 +2262,7 @@ Object.assign(EN, {
     'Só {0}% voltaram cheias: desce o modelo A para {1}.': 'Only {0}% came back full: lower template A to {1}.',
     '{0}% voltaram cheias: o modelo A ({1} {2}) está bem.': '{0}% came back full: template A ({1} {2}) is fine.', 'leves': 'light cavalry', 'leve': 'light cavalry',
     'A mostrar {0} de {1}. {2} voltaram cheias (marca vermelha).': 'Showing {0} of {1}. {2} came back full (red mark).', 'Não consegui ler o mapa.': 'Could not read the map.',
-    'Oferta sugerida': 'Suggested offer', '{0} {1} por {2} {3}': '{0} {1} for {2} {3}', '{0} {1} {2} mais cedo': '{0} {1} {2} sooner', 'Criar oferta': 'Create offer',
+    'Oferta sugerida': 'Suggested offer', 'Ofertas sugeridas': 'Suggested offers', '{0} {1} por {2} {3}': '{0} {1} for {2} {3}', '{0} {1} {2} mais cedo': '{0} {1} {2} sooner', 'Criar oferta': 'Create offer',
     'Envios planeados': 'Planned shipments', 'Enviar': 'Send', 'Preenchido. Carrega em OK.': 'Filled in. Press OK.', 'Quantidades preenchidas; escreve o destino {0}.': 'Amounts filled in; type the destination {0}.',
     'Não encontrei o formulário de envio. Abre o separador Enviar do mercado.': 'Could not find the send form. Open the Send tab of the market.',
     'Operação {0}': 'Operation {0}', 'Sai às': 'Leaves at', 'faltam ': 'in ', 'já passou': 'already passed', 'Alvo e todas as tropas': 'Target and all troops', 'Preencher alvo': 'Fill in target',
@@ -2575,8 +2586,9 @@ Object.assign(EN, {
       setG('tbp_mkoffer', null); // limpa pedidos automáticos de versões anteriores: só o botão cria ofertas
       const mk = marketAdvice();
       if (mk) {
-        el.innerHTML = `<table class="vis"><tr><th>${T('Oferta sugerida')}</th></tr><tr><td>${T('{0} {1} por {2} {3}', rIco(mk.from), fmt(mk.n), rIco(mk.to), fmt(mk.n))} <span class="mut">${T('{0} {1} {2} mais cedo', esc(bName(mk.nb.b)), mk.nb.L, hm(mk.saves))}${mk.open ? ' ' + T('(já conta {0} ofertas abertas)', mk.open) : ''}</span> <button class="btn btn-confirm-yes" type="button" id="tbp-mko">${T('Criar oferta')}</button></td></tr></table>`;
-        $('tbp-mko').addEventListener('click', () => marketOffer(mk));
+        // uma linha e um botão por oferta (1 toque = 1 oferta); depois de criar, a página recarrega e a lista é refeita
+        el.innerHTML = `<table class="vis"><tr><th>${mk.list.length > 1 ? T('Ofertas sugeridas') : T('Oferta sugerida')} <span class="mut">${T('{0} {1} {2} mais cedo', esc(bName(mk.nb.b)), mk.nb.L, hm(mk.saves))}${mk.open ? ' ' + T('(já conta {0} ofertas abertas)', mk.open) : ''}</span></th></tr>${mk.list.map((o, k) => `<tr><td>${T('{0} {1} por {2} {3}', rIco(o.from), fmt(o.n), rIco(o.to), fmt(o.n))} <button class="btn btn-confirm-yes" type="button" data-mko="${k}"${k ? '' : ' id="tbp-mko"'}>${T('Criar oferta')}</button></td></tr>`).join('')}</table>`;
+        el.querySelectorAll('[data-mko]').forEach(b2 => b2.addEventListener('click', () => marketOffer(mk.list[+b2.dataset.mko])));
       }
     } else if (screen === 'market' && (mode === 'send' || !mode)) {
       // Envio planeado no separador Conta a partir desta aldeia: preenche quantidades e destino (tu carregas em OK)
