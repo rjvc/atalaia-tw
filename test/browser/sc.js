@@ -71,4 +71,24 @@ let bad=0;const ok=(c,m,x)=>{console.log((c?'ok   ':'FALHA ')+m+(c?'':' '+JSON.s
  ok(t1.z&&/Em casa: 10 leves/.test(t1.z.t)&&t1.st.light===10,'saque/painel: atualiza quando o jogo muda a tabela',[t1.z,t1.st]);
  const t2=await fam(0);ok(t2.a&&/Em casa: 9 leves/.test(t2.a.t),'saque/painel: sem tabela usa os dados da busca',t2.a);
  ok(t2.z&&/Em casa: 7 leves/.test(t2.z.t),'saque/painel: desce a cada envio aceite',t2.z);
+ // Desconto no instante do envio: o pedido demora 1,5 s a responder, mas o painel desce logo; recusado, volta
+ const fast=async(reply)=>{
+  const ctx=await b.newContext({...devices['Pixel 7']});const p=await ctx.newPage();p.on('pageerror',e=>console.log('PAGEERR',e.message));const S=Math.floor(Date.now()/1000);
+  const body='<!doctype html><html><body><div id="content_value"><table id="plunder_list"><tr><th>x</th></tr></table></div></body></html>';
+  await p.route('**/game.php*',async r=>{const u=r.request().url();if(/am_farm.*ajaxaction/.test(u)){await new Promise(z=>setTimeout(z,1500));return r.fulfill({contentType:'application/json',body:reply});}if(/ajax/.test(u))return r.fulfill({contentType:'application/json',body:'{}'});r.fulfill({contentType:'text/html',body})});
+  await p.route('**/map/village.txt',r=>r.fulfill({body:''}));
+  await p.goto('https://pt119.tribalwars.com.pt/game.php?village=50001&screen=am_farm');
+  await p.evaluate(([src,jq,S])=>{const now=Date.now();const store={tbp_auto:false,tbp_tab:'agora',d_scav_50001:{t:now,home:{light:9},opts:[]},fa_units_50001:{77:{light:2}},fa_lc_50001:{a:2}};window.__st=store;
+   const j=document.createElement('script');j.textContent=jq;document.head.appendChild(j);window.UI={SuccessMessage:()=>{},ErrorMessage:()=>{}};
+   window.game_data={device:'mobile',screen:'am_farm',mode:null,player:{id:9,points:'600',incomings:'0',date_started:String(S-6*86400)},village:{id:50001,name:'A',x:355,y:612,wood:100,stone:100,iron:100,wood_prod:0.08,stone_prod:0.08,iron_prod:0.06,storage_max:4247,pop:440,pop_max:600,buildings:{main:'10',farm:'8',storage:'8',wall:'10',stable:'3',smith:'5',barracks:'5',place:'1'}}};
+   window.GM_getValue=(k,v)=>k in store?store[k]:v;window.GM_setValue=(k,v)=>store[k]=v;window.GM_notification=()=>{};
+   const s=document.createElement('script');s.textContent=src;document.head.appendChild(s);},[src,jq,S]);
+  await p.waitForTimeout(900);
+  const lc=()=>p.evaluate(()=>{const c=document.getElementById('tbp-flc');return c?c.innerText.replace(/\s+/g,' '):''});
+  await p.evaluate(()=>{for(let i=0;i<3;i++)$.post('game.php?village=50001&screen=am_farm&mode=farm&ajaxaction=farm&json',{target:1+i,template_id:77,source:50001});});
+  await p.waitForTimeout(120);const now=await lc();await p.waitForTimeout(2200);const end=await lc();await ctx.close();return {now,end};
+ };
+ const f1=await fast('{"response":{"success":"ok"}}');ok(/Em casa: 3 leves/.test(f1.now),'saque/painel: desce no instante do envio, antes da resposta',f1.now);
+ ok(/Em casa: 3 leves/.test(f1.end),'saque/painel: depois da resposta fica certo (sem descontar duas vezes)',f1.end);
+ const f2=await fast('{"error":"x"}');ok(/Em casa: 3 leves/.test(f2.now)&&/Em casa: 9 leves/.test(f2.end),'saque/painel: envio recusado devolve os leves',[f2.now,f2.end]);
  await b.close();console.log(bad?'FALHOU '+bad:'todas as verificações passaram');process.exit(bad?1:0);})();

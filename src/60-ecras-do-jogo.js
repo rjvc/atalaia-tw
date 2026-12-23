@@ -57,6 +57,24 @@ Object.assign(EN, {
   // um só ouvinte de teclas para todo o script; cada desenho do painel só troca a função
   document.addEventListener('keydown', e => { if (FA.key) FA.key(e); }, true);
   document.addEventListener('keyup', e => { if (FA.keyUp) FA.keyUp(e); });
+  // Leves em casa no Assistente: cada envio desconta no instante em que o pedido sai (tropas do modelo, lidas dos campos
+  // do próprio assistente); quando o jogo responde, o envio deixa de estar pendente e vale o que o jogo diz.
+  // Se o jogo recusar, o número volta sozinho. Um só temporizador e um só par de ganchos para toda a página.
+  const LC = { show: null, pend: [] };
+  const lcTick = () => { if (LC.show && !document.hidden) LC.show(); };
+  if (screen === 'am_farm') {
+    setInterval(lcTick, 1000);
+    const isFarm = o => { const u = String((o && o.url) || ''); return /screen=am_farm/.test(u) && /ajaxaction=farm\b/.test(u); };
+    const tidOf = o => { const d = o && o.data; let v = null; try { v = d && typeof d === 'object' ? d.template_id : (String(d || '').match(/(?:^|&)template_id=(\d+)/) || [])[1]; } catch (e) {} return +v || 0; };
+    const unitsOf = tid => { const h = {}; document.querySelectorAll('input[name$="[' + tid + ']"]').forEach(i => { const m = i.name.match(/^(\w+)\[\d+\]$/); if (m && U[m[1]] && +i.value > 0) h[m[1]] = +i.value; }); return Object.keys(h).length ? h : ((get('fa_units', null) || {})[tid] || {}); };
+    try {
+      const jq = W.jQuery || W.$;
+      if (jq) {
+        jq(W.document).ajaxSend(toPage(function (ev, xhr, o) { try { if (!isFarm(o)) return; const tid = tidOf(o); LC.pend.push({ tid, units: unitsOf(tid), t: Date.now() }); lcTick(); } catch (e) {} }));
+        jq(W.document).ajaxComplete(toPage(function (ev, xhr, o) { try { if (!isFarm(o)) return; const tid = tidOf(o), k = LC.pend.findIndex(p => p.tid === tid); if (k >= 0) LC.pend.splice(k, 1); setTimeout(lcTick, 0); } catch (e) {} }));
+      }
+    } catch (e) {}
+  }
   function renderCtx() {
     // a repetição continua se o painel se redesenhar no Assistente (para no largar, em qualquer sítio); noutro ecrã para
     if (FA.stop && screen !== 'am_farm') FA.stop();
@@ -160,11 +178,13 @@ Object.assign(EN, {
         const cell = $('tbp-flc'); if (!cell) return;
         const dom = homeDom(), d = get('d_scav', null);
         if (dom) { const old = d && d.home ? d.home : {}; if (allU().some(u => dom[u] != null && dom[u] !== (old[u] || 0))) set('d_scav', Object.assign({ opts: [] }, d || {}, { t: Date.now(), home: Object.assign({}, old, dom), loc: 1 })); }
-        const n = dom && dom.light != null ? dom.light : d && d.home ? d.home.light || 0 : null, a = Math.max(1, +((get('fa_lc', null) || {}).a || 1));
+        LC.pend = LC.pend.filter(p => Date.now() - p.t < 20000);
+        const out = LC.pend.reduce((s, p) => s + (+(p.units || {}).light || 0), 0);
+        const base = dom && dom.light != null ? dom.light : d && d.home ? d.home.light || 0 : null, n = base == null ? null : Math.max(0, base - out), a =Math.max(1, +((get('fa_lc', null) || {}).a || 1));
         const html = n == null ? `<span class="mut">${T('Leves em casa: abre a Busca uma vez para o Atalaia os contar.')}</span>` : `${T('Em casa: {0} <b>{1}</b> leves', uImg('light'), n)} <span class="mut">${n >= a ? T('dá para {0} envios do modelo A', Math.floor(n / a)) : T('não chega para o modelo A ({0})', a)}</span>`;
         if (html !== lcLast) { lcLast = html; cell.innerHTML = html; }
       };
-      showLc(); setInterval(() => { if (!document.hidden) showLc(); }, 600);
+      LC.show = showLc; showLc();
       const faState = { pend: [], res: () => {} };
       // Cada aldeia da lista do Assistente: no computador é uma linha; na versão móvel do jogo são várias
       // (a linha com o id da aldeia e, por baixo, a linha com os botões A/B). Tratamos sempre o grupo inteiro.

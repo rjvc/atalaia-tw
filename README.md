@@ -128,5 +128,9 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.2.5
 - Assistente de Saque: o painel mostra logo os leves em casa e para quantos envios do modelo A chegam, e atualiza a cada envio. Lê a tabela de tropas do próprio jogo (no telemóvel escondida em "Gerir modelos"); sem ela, usa os dados da busca. Nada é pedido ao servidor.
 
+## 6.2.7
+- Assistente de Saque: os leves em casa descem no instante em que cada envio sai, sem esperar pela resposta do jogo. Se o jogo recusar o envio, o número volta.
+- Corrigido: o painel do Assistente criava um temporizador novo a cada redesenho.
+
 ## 6.2.6
 - Resumo: a sugestão de busca só conta as tropas que iriam mesmo (as marcadas na calculadora da busca) e só aparece quando o jogo a aceita: pelo menos uma opção com 10 ou mais de população. Antes somava tropas que não mostrava (paladino, vikings) e sugeria buscas com 9 lanceiros.
