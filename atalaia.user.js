@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.2.9
+// @version      6.2.10
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -482,11 +482,11 @@
     if (force) render(); else if (['agora', 'evol', 'tropas'].includes(tab) || (accOk && tab === 'conta')) safeRender();
   }
   let liveFn = null;
-  // Painel do ecrã atual que mostra dados da própria página (Principal: próxima obra do plano): volta a desenhar-se
+  // Painel do ecrã atual que mostra dados da própria página (Principal: próxima obra do plano; Recrutar: o que recrutar): volta a desenhar-se
   // quando a página muda. Os outros (Assistente, Busca, Recrutar) têm estado próprio e não se redesenham daqui.
-  // Só redesenha quando a obra seguinte muda (o botão não é trocado debaixo do dedo sem razão).
+  // Só redesenha quando a sugestão muda (o botão não é trocado debaixo do dedo sem razão).
   let ctxKey = null;
-  const ctxAgain = () => { if (screen !== 'main') return; let k = ''; try { k = JSON.stringify([nextBuildCost(), get('queue', {})]); } catch (e) {} if (ctxKey === null) { ctxKey = k; return; } if (k === ctxKey) return; const a = document.activeElement, el = $('tbp-ctx'); if (!el || (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) return; ctxKey = k; try { renderCtx(); } catch (e) { console.error('[Atalaia]', e); } };
+  const ctxAgain = () => { const rec = screen === 'train' || screen === 'barracks' || screen === 'stable'; if (screen !== 'main' && !rec) return; let k = ''; try { k = JSON.stringify(rec ? [recommend().out, nightQueue().n] : [nextBuildCost(), get('queue', {})]); } catch (e) {} if (ctxKey === null) { ctxKey = k; return; } if (k === ctxKey) return; const a = document.activeElement, el = $('tbp-ctx'); if (!el || (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) return; ctxKey = k; try { renderCtx(); } catch (e) { console.error('[Atalaia]', e); } };
   if (![5, 10, 15, 30].includes(getG('tbp_every', 15))) setG('tbp_every', 15); // valores antigos (1 a 3 min) eram pedidos a mais
   // Ecrã atual: volta a ler sempre que a página muda (obras, recrutamento, busca), sem pedir nada ao servidor
   {
@@ -572,7 +572,7 @@
       const js = jsOf(xhr), d = get('d_scav', null); if (!js || !d || !d.home) return false;
       const cu = (js.response && js.response.current_units) || js.current_units;
       if (isObj(cu) && Object.keys(cu).some(u => U[u])) { const home = {}; Object.keys(cu).forEach(u => { if (U[u]) home[u] = Math.max(0, +cu[u] || 0); }); set('d_scav', Object.assign({}, d, { t: Date.now(), home, loc: 1 })); return true; }
-      const q = qOf(data), tu = (get('fa_units', null) || {})[q.template_id]; if (!isObj(tu)) return false;
+      const q = Object.assign(qOf((url.split('?')[1] || '')), qOf(data)), tu = (get('fa_units', null) || {})[q.template_id]; if (!isObj(tu)) return false;
       const home = Object.assign({}, d.home); Object.keys(tu).forEach(u => { home[u] = Math.max(0, (home[u] || 0) - (+tu[u] || 0)); });
       set('d_scav', Object.assign({}, d, { t: Date.now(), home, loc: 1 })); return true;
     };
@@ -580,7 +580,7 @@
     const onAjax = (url, data, xhr) => { url = String(url || ''); let done = false, farm = false; try { done = scavSent(url, data, xhr); farm = !done && farmSent(url, data, xhr); } catch (e) { console.error('[Atalaia]', e); } if (done) { safeRender(); return; } if (farm) soonRender();
       // ação no próprio ecrã (ex.: obra adicionada no Principal): o jogo já pôs a página nova quando a resposta acaba,
       // por isso relê-se logo daqui e redesenha-se, sem esperar pela releitura agrupada nem pedir nada ao servidor
-      if (liveFn && mine && affects(url).includes(mine)) setTimeout(() => { try { syncGD(); liveFn(); } catch (e) {} safeRender(); ctxAgain(); }, 60); affects(url).filter(k => !(farm && k === 'scav')).forEach(k => pend.add(k)); clearTimeout(tm); tm = setTimeout(() => { lastRun = Date.now(); run(); }, Math.max(1500, lastRun + 8000 - Date.now())); };
+      if (liveFn && mine && affects(url).some(k => k === mine || (screen === 'train' && (k === 'barracks' || k === 'stable')))) setTimeout(() => { try { syncGD(); liveFn(); } catch (e) {} safeRender(); ctxAgain(); }, 60); affects(url).filter(k => !(farm && k === 'scav')).forEach(k => pend.add(k)); clearTimeout(tm); tm = setTimeout(() => { lastRun = Date.now(); run(); }, Math.max(1500, lastRun + 8000 - Date.now())); };
     try { const jq = W.jQuery || W.$; if (jq) jq(W.document).ajaxComplete(toPage(function (ev, xhr, o) { onAjax(o && o.url, o && o.data, xhr); })); } catch (e) {}
   }
 
@@ -2274,12 +2274,12 @@ Object.assign(EN, {
   // Leves em casa no Assistente: cada envio desconta no instante em que o pedido sai (tropas do modelo, lidas dos campos
   // do próprio assistente); quando o jogo responde, o envio deixa de estar pendente e vale o que o jogo diz.
   // Se o jogo recusar, o número volta sozinho. Um só temporizador e um só par de ganchos para toda a página.
-  const LC = { show: null, pend: [] };
+  const LC = { show: null, pend: [], dom: undefined, t0: Date.now() };
   const lcTick = () => { if (LC.show && !document.hidden) LC.show(); };
   if (screen === 'am_farm') {
     setInterval(lcTick, 1000);
     const isFarm = o => { const u = String((o && o.url) || ''); return /screen=am_farm/.test(u) && /ajaxaction=farm\b/.test(u); };
-    const tidOf = o => { const d = o && o.data; let v = null; try { v = d && typeof d === 'object' ? d.template_id : (String(d || '').match(/(?:^|&)template_id=(\d+)/) || [])[1]; } catch (e) {} return +v || 0; };
+    const tidOf = o => { const d = o && o.data; let v = null; try { v = d && typeof d === 'object' ? d.template_id : (String(d || '').match(/(?:^|&)template_id=(\d+)/) || [])[1]; if (!v) v = (String((o && o.url) || '').match(/[?&]template_id=(\d+)/) || [])[1]; } catch (e) {} return +v || 0; };
     const unitsOf = tid => { const h = {}; document.querySelectorAll('input[name$="[' + tid + ']"]').forEach(i => { const m = i.name.match(/^(\w+)\[\d+\]$/); if (m && U[m[1]] && +i.value > 0) h[m[1]] = +i.value; }); return Object.keys(h).length ? h : ((get('fa_units', null) || {})[tid] || {}); };
     try {
       const jq = W.jQuery || W.$;
@@ -2346,6 +2346,7 @@ Object.assign(EN, {
       el.querySelectorAll('input[data-u]').forEach(c => c.addEventListener('change', calc));
       setTimeout(calc, 400);
     } else if (screen === 'barracks' || screen === 'stable' || screen === 'train') {
+      document.querySelectorAll('#train_form .tbp-rec, form .tbp-rec').forEach(x => x.remove()); document.querySelectorAll('#train_form tr').forEach(r => { r.style.boxShadow = ''; });
       const rc = recommend(), here = rc.out.filter(([u]) => screen === 'train' || U[u][4] === screen);
       let h = `<table class="vis"><tr><th>${T('Recrutar')}${screen === 'train' ? '' : ` · <a href="${link('train')}">${T('todas as unidades')}</a>`}</th></tr><tr><td>`;
       if (rc.popFree < 5) h += `<span class="warn">${T('População quase cheia.')}</span> <a href="${link('main')}">${T('Sobe a Fazenda')}</a>`;
@@ -2393,10 +2394,15 @@ Object.assign(EN, {
       const showLc = () => {
         const cell = $('tbp-flc'); if (!cell) return;
         const dom = homeDom(), d = get('d_scav', null);
-        if (dom) { const old = d && d.home ? d.home : {}; if (allU().some(u => dom[u] != null && dom[u] !== (old[u] || 0))) set('d_scav', Object.assign({ opts: [] }, d || {}, { t: Date.now(), home: Object.assign({}, old, dom), loc: 1 })); }
+        // A tabela do jogo só manda quando é mais nova: ao abrir a página (se os dados guardados forem anteriores) ou quando
+        // o próprio jogo a muda. No telemóvel ela pode ficar parada depois dos envios; repô-la por cima dos descontos fazia
+        // os leves enviados voltarem a aparecer "parados" no Resumo.
+        const domK = dom ? JSON.stringify(dom) : '', first = LC.dom === undefined, changed = !first && domK !== LC.dom; LC.dom = domK;
+        if (dom && (changed || (first && !(d && d.t > LC.t0)))) { const old = d && d.home ? d.home : {}; if (allU().some(u => dom[u] != null && dom[u] !== (old[u] || 0))) set('d_scav', Object.assign({ opts: [] }, d || {}, { t: Date.now(), home: Object.assign({}, old, dom), loc: 1 })); }
+        const d2 = get('d_scav', null);
         LC.pend = LC.pend.filter(p => Date.now() - p.t < 20000);
         const out = LC.pend.reduce((s, p) => s + (+(p.units || {}).light || 0), 0);
-        const base = dom && dom.light != null ? dom.light : d && d.home ? d.home.light || 0 : null, n = base == null ? null : Math.max(0, base - out), a =Math.max(1, +((get('fa_lc', null) || {}).a || 1));
+        const base = d2 && d2.home ? d2.home.light || 0 : dom && dom.light != null ? dom.light : null, n = base == null ? null : Math.max(0, base - out), a =Math.max(1, +((get('fa_lc', null) || {}).a || 1));
         const html = n == null ? `<span class="mut">${T('Leves em casa: abre a Busca uma vez para o Atalaia os contar.')}</span>` : `${T('Em casa: {0} <b>{1}</b> leves', uImg('light'), n)} <span class="mut">${n >= a ? T('dá para {0} envios do modelo A', Math.floor(n / a)) : T('não chega para o modelo A ({0})', a)}</span>`;
         if (html !== lcLast) { lcLast = html; cell.innerHTML = html; }
       };

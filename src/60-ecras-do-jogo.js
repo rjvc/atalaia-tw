@@ -60,12 +60,12 @@ Object.assign(EN, {
   // Leves em casa no Assistente: cada envio desconta no instante em que o pedido sai (tropas do modelo, lidas dos campos
   // do próprio assistente); quando o jogo responde, o envio deixa de estar pendente e vale o que o jogo diz.
   // Se o jogo recusar, o número volta sozinho. Um só temporizador e um só par de ganchos para toda a página.
-  const LC = { show: null, pend: [] };
+  const LC = { show: null, pend: [], dom: undefined, t0: Date.now() };
   const lcTick = () => { if (LC.show && !document.hidden) LC.show(); };
   if (screen === 'am_farm') {
     setInterval(lcTick, 1000);
     const isFarm = o => { const u = String((o && o.url) || ''); return /screen=am_farm/.test(u) && /ajaxaction=farm\b/.test(u); };
-    const tidOf = o => { const d = o && o.data; let v = null; try { v = d && typeof d === 'object' ? d.template_id : (String(d || '').match(/(?:^|&)template_id=(\d+)/) || [])[1]; } catch (e) {} return +v || 0; };
+    const tidOf = o => { const d = o && o.data; let v = null; try { v = d && typeof d === 'object' ? d.template_id : (String(d || '').match(/(?:^|&)template_id=(\d+)/) || [])[1]; if (!v) v = (String((o && o.url) || '').match(/[?&]template_id=(\d+)/) || [])[1]; } catch (e) {} return +v || 0; };
     const unitsOf = tid => { const h = {}; document.querySelectorAll('input[name$="[' + tid + ']"]').forEach(i => { const m = i.name.match(/^(\w+)\[\d+\]$/); if (m && U[m[1]] && +i.value > 0) h[m[1]] = +i.value; }); return Object.keys(h).length ? h : ((get('fa_units', null) || {})[tid] || {}); };
     try {
       const jq = W.jQuery || W.$;
@@ -132,6 +132,7 @@ Object.assign(EN, {
       el.querySelectorAll('input[data-u]').forEach(c => c.addEventListener('change', calc));
       setTimeout(calc, 400);
     } else if (screen === 'barracks' || screen === 'stable' || screen === 'train') {
+      document.querySelectorAll('#train_form .tbp-rec, form .tbp-rec').forEach(x => x.remove()); document.querySelectorAll('#train_form tr').forEach(r => { r.style.boxShadow = ''; });
       const rc = recommend(), here = rc.out.filter(([u]) => screen === 'train' || U[u][4] === screen);
       let h = `<table class="vis"><tr><th>${T('Recrutar')}${screen === 'train' ? '' : ` · <a href="${link('train')}">${T('todas as unidades')}</a>`}</th></tr><tr><td>`;
       if (rc.popFree < 5) h += `<span class="warn">${T('População quase cheia.')}</span> <a href="${link('main')}">${T('Sobe a Fazenda')}</a>`;
@@ -179,10 +180,15 @@ Object.assign(EN, {
       const showLc = () => {
         const cell = $('tbp-flc'); if (!cell) return;
         const dom = homeDom(), d = get('d_scav', null);
-        if (dom) { const old = d && d.home ? d.home : {}; if (allU().some(u => dom[u] != null && dom[u] !== (old[u] || 0))) set('d_scav', Object.assign({ opts: [] }, d || {}, { t: Date.now(), home: Object.assign({}, old, dom), loc: 1 })); }
+        // A tabela do jogo só manda quando é mais nova: ao abrir a página (se os dados guardados forem anteriores) ou quando
+        // o próprio jogo a muda. No telemóvel ela pode ficar parada depois dos envios; repô-la por cima dos descontos fazia
+        // os leves enviados voltarem a aparecer "parados" no Resumo.
+        const domK = dom ? JSON.stringify(dom) : '', first = LC.dom === undefined, changed = !first && domK !== LC.dom; LC.dom = domK;
+        if (dom && (changed || (first && !(d && d.t > LC.t0)))) { const old = d && d.home ? d.home : {}; if (allU().some(u => dom[u] != null && dom[u] !== (old[u] || 0))) set('d_scav', Object.assign({ opts: [] }, d || {}, { t: Date.now(), home: Object.assign({}, old, dom), loc: 1 })); }
+        const d2 = get('d_scav', null);
         LC.pend = LC.pend.filter(p => Date.now() - p.t < 20000);
         const out = LC.pend.reduce((s, p) => s + (+(p.units || {}).light || 0), 0);
-        const base = dom && dom.light != null ? dom.light : d && d.home ? d.home.light || 0 : null, n = base == null ? null : Math.max(0, base - out), a =Math.max(1, +((get('fa_lc', null) || {}).a || 1));
+        const base = d2 && d2.home ? d2.home.light || 0 : dom && dom.light != null ? dom.light : null, n = base == null ? null : Math.max(0, base - out), a =Math.max(1, +((get('fa_lc', null) || {}).a || 1));
         const html = n == null ? `<span class="mut">${T('Leves em casa: abre a Busca uma vez para o Atalaia os contar.')}</span>` : `${T('Em casa: {0} <b>{1}</b> leves', uImg('light'), n)} <span class="mut">${n >= a ? T('dá para {0} envios do modelo A', Math.floor(n / a)) : T('não chega para o modelo A ({0})', a)}</span>`;
         if (html !== lcLast) { lcLast = html; cell.innerHTML = html; }
       };

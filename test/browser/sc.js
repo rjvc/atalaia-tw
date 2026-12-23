@@ -63,12 +63,14 @@ let bad=0;const ok=(c,m,x)=>{console.log((c?'ok   ':'FALHA ')+m+(c?'':' '+JSON.s
   await p.waitForTimeout(900);
   const lc=()=>p.evaluate(()=>{const c=document.getElementById('tbp-flc');const r=c&&c.getBoundingClientRect();return c?{t:c.innerText.replace(/\s+/g,' '),vis:r.width>0&&r.height>0}:null});
   const a=await lc();
-  if(withTable)await p.evaluate(()=>{document.querySelector('#units_home #light').textContent='10';});
+  if(withTable===2)await p.evaluate(()=>$.post('game.php?village=50001&screen=am_farm&mode=farm&ajaxaction=farm&json',{target:1,template_id:77,source:50001}));
+  else if(withTable)await p.evaluate(()=>{document.querySelector('#units_home #light').textContent='10';});
   else await p.evaluate(()=>$.post('game.php?village=50001&screen=am_farm&mode=farm&ajaxaction=farm&json',{target:1,template_id:77,source:50001}));
   await p.waitForTimeout(900);const z=await lc();const st=await p.evaluate(()=>(window.__st['pt119:d_scav_50001']||window.__st.d_scav_50001).home);await ctx.close();return {a,z,st};
  };
  const t1=await fam(1);ok(t1.a&&/Em casa: 12 leves/.test(t1.a.t)&&/6 envios/.test(t1.a.t),'saque/painel: leves da tabela do jogo (escondida no telemóvel)',t1.a);
  ok(t1.z&&/Em casa: 10 leves/.test(t1.z.t)&&t1.st.light===10,'saque/painel: atualiza quando o jogo muda a tabela',[t1.z,t1.st]);
+ const t4=await fam(2);ok(t4.z&&/Em casa: 10 leves/.test(t4.z.t)&&t4.st.light===10,'saque/painel: tabela do jogo parada (telemóvel) não repõe os leves já enviados',[t4.z,t4.st]);
  const t2=await fam(0);ok(t2.a&&/Em casa: 9 leves/.test(t2.a.t),'saque/painel: sem tabela usa os dados da busca',t2.a);
  ok(t2.z&&/Em casa: 7 leves/.test(t2.z.t),'saque/painel: desce a cada envio aceite',t2.z);
  // Desconto no instante do envio: o pedido demora 1,5 s a responder, mas o painel desce logo; recusado, volta
