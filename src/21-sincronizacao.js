@@ -47,6 +47,9 @@
     if (force) render(); else if (['agora', 'evol', 'tropas'].includes(tab) || (accOk && tab === 'conta')) safeRender();
   }
   let liveFn = null;
+  // Painel do ecrã atual que mostra dados da própria página (Principal: próxima obra do plano): volta a desenhar-se
+  // quando a página muda. Os outros (Assistente, Busca, Recrutar) têm estado próprio e não se redesenham daqui.
+  const ctxAgain = () => { if (screen !== 'main') return; const a = document.activeElement, el = $('tbp-ctx'); if (!el || (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) return; try { renderCtx(); } catch (e) { console.error('[Atalaia]', e); } };
   if (![5, 10, 15, 30].includes(getG('tbp_every', 15))) setG('tbp_every', 15); // valores antigos (1 a 3 min) eram pedidos a mais
   // Ecrã atual: volta a ler sempre que a página muda (obras, recrutamento, busca), sem pedir nada ao servidor
   {
@@ -61,7 +64,7 @@
     const target = document.querySelector('#content_value');
     const keyOf = screen === 'place' && mode === 'scavenge' ? 'd_scav' : screen === 'overview' ? 'd_cmds' : screen === 'train' ? 'd_barracks' : 'd_' + screen;
     const sig = () => { const d = get(keyOf, null); if (!d) return ''; const c = Object.assign({}, d); delete c.t; return JSON.stringify(c); };
-    if (fn && target) { let tm = null; new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(() => { const before = sig(); fn(); if (sig() !== before) safeRender(); }, 700); }).observe(target, { childList: true, subtree: true }); }
+    if (fn && target) { let tm = null; new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(() => { const before = sig(); fn(); if (sig() !== before) { safeRender(); ctxAgain(); } }, 700); }).observe(target, { childList: true, subtree: true }); }
     liveFn = fn || null;
     if (fn) { try { fn(); } catch (e) {} } // ler já o ecrã atual, antes de desenhar
   }
@@ -137,7 +140,10 @@
       set('d_scav', Object.assign({}, d, { t: Date.now(), home, loc: 1 })); return true;
     };
     let rtm = null; const soonRender = () => { clearTimeout(rtm); rtm = setTimeout(safeRender, 250); };
-    const onAjax = (url, data, xhr) => { url = String(url || ''); let done = false, farm = false; try { done = scavSent(url, data, xhr); farm = !done && farmSent(url, data, xhr); } catch (e) { console.error('[Atalaia]', e); } if (done) { safeRender(); return; } if (farm) soonRender(); affects(url).filter(k => !(farm && k === 'scav')).forEach(k => pend.add(k)); clearTimeout(tm); tm = setTimeout(() => { lastRun = Date.now(); run(); }, Math.max(1500, lastRun + 8000 - Date.now())); };
+    const onAjax = (url, data, xhr) => { url = String(url || ''); let done = false, farm = false; try { done = scavSent(url, data, xhr); farm = !done && farmSent(url, data, xhr); } catch (e) { console.error('[Atalaia]', e); } if (done) { safeRender(); return; } if (farm) soonRender();
+      // ação no próprio ecrã (ex.: obra adicionada no Principal): o jogo já pôs a página nova quando a resposta acaba,
+      // por isso relê-se logo daqui e redesenha-se, sem esperar pela releitura agrupada nem pedir nada ao servidor
+      if (liveFn && mine && affects(url).includes(mine)) setTimeout(() => { try { syncGD(); liveFn(); } catch (e) {} safeRender(); ctxAgain(); }, 60); affects(url).filter(k => !(farm && k === 'scav')).forEach(k => pend.add(k)); clearTimeout(tm); tm = setTimeout(() => { lastRun = Date.now(); run(); }, Math.max(1500, lastRun + 8000 - Date.now())); };
     try { const jq = W.jQuery || W.$; if (jq) jq(W.document).ajaxComplete(toPage(function (ev, xhr, o) { onAjax(o && o.url, o && o.data, xhr); })); } catch (e) {}
   }
 

@@ -20,7 +20,7 @@
     return n;
   }
   // Configuração da calculadora (que tropas vão na busca), a mesma no Resumo e na página da busca
-  const SCAV_CFG0 = () => ({ mode: 'max', h: 8, use: { spear: 1, sword: 1, axe: 1, archer: 1, light: 0, marcher: 0, heavy: 1, knight: 1 } });
+  const SCAV_CFG0 = () => ({ mode: 'max', h: 8, use: { spear: 1, sword: 1, axe: 1, archer: 1, light: 0, marcher: 0, heavy: 1 } });
   // Tropas em casa que iriam mesmo numa busca (as marcadas na calculadora; leves só se withLc) e se o jogo aceita:
   // pelo menos uma opção livre com 10 ou mais de população. É isto que o Resumo mostra, nada mais.
   function scavReady(home, free, withLc) {

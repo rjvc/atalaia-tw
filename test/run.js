@@ -200,8 +200,9 @@ console.log('Busca enviada');
   const sc = home => ({ d_scav_50001: { t: NOW, home, opts: [{ locked: false }, { locked: false }, { locked: true }, { locked: true }] } });
   const rows = (home, extra) => { const { api } = load({ store: Object.assign(sc(home), extra || {}) }); return api.rowsAgora().map(r => r.html || r.label || '').join(' | '); };
   ok(!/Lançar busca|Busca até|Só busca curta/.test(rows({ spear: 9 })), '9 lanceiros: sem sugestão de busca');
-  ok(!/Lançar busca|Busca até/.test(rows({ spear: 9, knight: 1 }, { tbp_scav_cfg: { mode: 'max', h: 8, use: { spear: 1, knight: 0 } } })), '9 lanceiros + paladino desmarcado: sem sugestão');
-  const r2 = rows({ spear: 9, knight: 1 }); ok(/Lançar busca/.test(r2) && /unit_knight|knight/.test(r2), '9 lanceiros + paladino: sugere e mostra o paladino', r2);
+  ok(!/Lançar busca|Busca até/.test(rows({ spear: 9, knight: 1 }, { tbp_scav_cfg: { mode: 'max', h: 8, use: { spear: 1, knight: 1 } } })), '9 lanceiros + paladino (mesmo marcado): o paladino nunca vai à busca');
+  const r2 = rows({ spear: 10, knight: 1 }); ok(/Lançar busca/.test(r2) && !/unit_knight|Paladino/.test(r2), '10 lanceiros + paladino: sugere sem o paladino', r2);
+  { const { api } = load({}); const p = api.scavPlan({ spear: 100, knight: 1 }, [0, 1], { d1: 0.45, d2: 1800, d3: 0.8 }, 'max', 8); ok(p && p.out.every(o => !(o.units.knight > 0)), 'calculadora: o paladino nunca entra na busca', p && p.out); }
   ok(/Lançar busca/.test(rows({ spear: 10 })), '10 lanceiros: sugere');
 }
 console.log('Noite');

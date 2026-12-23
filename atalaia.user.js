@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.2.7
+// @version      6.2.8
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -236,7 +236,8 @@
   const HAS = u => WORLD.units ? WORLD.units.includes(u) : !/^(archer|marcher)$/.test(u);
   const HASB = b => WORLD.builds ? WORLD.builds.includes(b) : !/^(church|church_f)$/.test(b);
   const only = list => list.filter(HAS);
-  const scavU = () => only(['spear', 'sword', 'axe', 'archer', 'light', 'marcher', 'heavy', 'knight']);
+  // O paladino nunca vai à busca: fora da aldeia, os bónus dele deixam de contar
+  const scavU = () => only(['spear', 'sword', 'axe', 'archer', 'light', 'marcher', 'heavy']);
   const defU = () => only(['spear', 'sword', 'archer', 'heavy', 'knight']);
   const allU = () => only(['spear', 'sword', 'axe', 'archer', 'spy', 'light', 'marcher', 'heavy', 'ram', 'catapult', 'knight', 'snob']);
   function parseWorldXml(cfgXml, unitXml, buildXml) {
@@ -481,6 +482,9 @@
     if (force) render(); else if (['agora', 'evol', 'tropas'].includes(tab) || (accOk && tab === 'conta')) safeRender();
   }
   let liveFn = null;
+  // Painel do ecrã atual que mostra dados da própria página (Principal: próxima obra do plano): volta a desenhar-se
+  // quando a página muda. Os outros (Assistente, Busca, Recrutar) têm estado próprio e não se redesenham daqui.
+  const ctxAgain = () => { if (screen !== 'main') return; const a = document.activeElement, el = $('tbp-ctx'); if (!el || (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) return; try { renderCtx(); } catch (e) { console.error('[Atalaia]', e); } };
   if (![5, 10, 15, 30].includes(getG('tbp_every', 15))) setG('tbp_every', 15); // valores antigos (1 a 3 min) eram pedidos a mais
   // Ecrã atual: volta a ler sempre que a página muda (obras, recrutamento, busca), sem pedir nada ao servidor
   {
@@ -495,7 +499,7 @@
     const target = document.querySelector('#content_value');
     const keyOf = screen === 'place' && mode === 'scavenge' ? 'd_scav' : screen === 'overview' ? 'd_cmds' : screen === 'train' ? 'd_barracks' : 'd_' + screen;
     const sig = () => { const d = get(keyOf, null); if (!d) return ''; const c = Object.assign({}, d); delete c.t; return JSON.stringify(c); };
-    if (fn && target) { let tm = null; new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(() => { const before = sig(); fn(); if (sig() !== before) safeRender(); }, 700); }).observe(target, { childList: true, subtree: true }); }
+    if (fn && target) { let tm = null; new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(() => { const before = sig(); fn(); if (sig() !== before) { safeRender(); ctxAgain(); } }, 700); }).observe(target, { childList: true, subtree: true }); }
     liveFn = fn || null;
     if (fn) { try { fn(); } catch (e) {} } // ler já o ecrã atual, antes de desenhar
   }
@@ -571,7 +575,10 @@
       set('d_scav', Object.assign({}, d, { t: Date.now(), home, loc: 1 })); return true;
     };
     let rtm = null; const soonRender = () => { clearTimeout(rtm); rtm = setTimeout(safeRender, 250); };
-    const onAjax = (url, data, xhr) => { url = String(url || ''); let done = false, farm = false; try { done = scavSent(url, data, xhr); farm = !done && farmSent(url, data, xhr); } catch (e) { console.error('[Atalaia]', e); } if (done) { safeRender(); return; } if (farm) soonRender(); affects(url).filter(k => !(farm && k === 'scav')).forEach(k => pend.add(k)); clearTimeout(tm); tm = setTimeout(() => { lastRun = Date.now(); run(); }, Math.max(1500, lastRun + 8000 - Date.now())); };
+    const onAjax = (url, data, xhr) => { url = String(url || ''); let done = false, farm = false; try { done = scavSent(url, data, xhr); farm = !done && farmSent(url, data, xhr); } catch (e) { console.error('[Atalaia]', e); } if (done) { safeRender(); return; } if (farm) soonRender();
+      // ação no próprio ecrã (ex.: obra adicionada no Principal): o jogo já pôs a página nova quando a resposta acaba,
+      // por isso relê-se logo daqui e redesenha-se, sem esperar pela releitura agrupada nem pedir nada ao servidor
+      if (liveFn && mine && affects(url).includes(mine)) setTimeout(() => { try { syncGD(); liveFn(); } catch (e) {} safeRender(); ctxAgain(); }, 60); affects(url).filter(k => !(farm && k === 'scav')).forEach(k => pend.add(k)); clearTimeout(tm); tm = setTimeout(() => { lastRun = Date.now(); run(); }, Math.max(1500, lastRun + 8000 - Date.now())); };
     try { const jq = W.jQuery || W.$; if (jq) jq(W.document).ajaxComplete(toPage(function (ev, xhr, o) { onAjax(o && o.url, o && o.data, xhr); })); } catch (e) {}
   }
 
@@ -872,7 +879,7 @@
     return n;
   }
   // Configuração da calculadora (que tropas vão na busca), a mesma no Resumo e na página da busca
-  const SCAV_CFG0 = () => ({ mode: 'max', h: 8, use: { spear: 1, sword: 1, axe: 1, archer: 1, light: 0, marcher: 0, heavy: 1, knight: 1 } });
+  const SCAV_CFG0 = () => ({ mode: 'max', h: 8, use: { spear: 1, sword: 1, axe: 1, archer: 1, light: 0, marcher: 0, heavy: 1 } });
   // Tropas em casa que iriam mesmo numa busca (as marcadas na calculadora; leves só se withLc) e se o jogo aceita:
   // pelo menos uma opção livre com 10 ou mais de população. É isto que o Resumo mostra, nada mais.
   function scavReady(home, free, withLc) {
@@ -2360,6 +2367,8 @@ Object.assign(EN, {
       ['tbp-rs', 'tbp-rl', 'tbp-rm'].forEach(i => $(i).addEventListener('change', saveRec));
       here.forEach(([u, n]) => { const i = document.querySelector('#train_form input[name="' + u + '"]'); if (!i || i.parentNode.querySelector('.tbp-rec')) return; const row = i.closest('tr'); if (row) row.style.boxShadow = 'inset 4px 0 0 #c0392b'; const t = document.createElement('a'); t.className = 'tbp-rec'; t.textContent = T(' recomendado: {0}', n); t.style.cssText = 'cursor:pointer;color:#c0392b;font-weight:bold;white-space:nowrap'; t.title = T('Pôr {0} neste campo', n); t.addEventListener('click', () => { i.value = String(n); ['input', 'keyup', 'change'].forEach(ev => i.dispatchEvent(new Event(ev, { bubbles: true }))); }); i.after(t); });
     } else if (screen === 'main') {
+      // ao redesenhar (obra adicionada), tira a marca verde da obra anterior
+      document.querySelectorAll('.tbp-buildhl').forEach(r => r.classList.remove('tbp-buildhl')); document.querySelectorAll('.tbp-buildbtn').forEach(x => x.classList.remove('tbp-buildbtn')); document.querySelectorAll('#content_value .tbp-rec').forEach(x => x.remove());
       const nb = nextBuildCost();
       let h = '';
       if (!nb) h = `<table class="vis"><tr><th>${T('Plano')}</th></tr><tr><td class="ok">${T('Sem obras pendentes no plano. Pede o próximo.')}</td></tr></table>`;
@@ -2406,7 +2415,8 @@ Object.assign(EN, {
       const faIcon = (g, m) => { const t = (get('fa_tpl', null) || {})[m], sel = 'a.farm_icon_' + m + (t ? `, a[onclick*="sendUnits"][onclick*=", ${t})"]` : ''); for (const r of g.rows) { const a = r.querySelector(sel); if (a) return a; } return null; };
       // Teclas A/B/C: cada tecla premida (incluindo a repetição do teclado ao manter premido) envia um ataque, com intervalo mínimo
       {
-        const kc = getG('tbp_farmkeys', { on: 0, a: 'a', b: 'b', c: 'c' });
+        // teclas ativas por omissão (uma vez também para quem já tinha a configuração guardada de versões antigas)
+        const kc = getG('tbp_farmkeys', { on: 1, a: 'a', b: 'b', c: 'c', v: 2 }); if (kc.v !== 2) { kc.on = 1; kc.v = 2; setG('tbp_farmkeys', kc); }
         el.insertAdjacentHTML('afterbegin', `<table class="vis"><tr><th>${T('Envio rápido')}</th></tr><tr><td><span class="tbp-taps">${['a', 'b', 'c'].map(x => `<button class="btn" data-tap="${x}" title="${T('Toca para enviar um ataque com o modelo {0}; mantém premido para ir enviando', x.toUpperCase())}">${T('Enviar {0}', x.toUpperCase())}</button>`).join('')}</span> <span id="tbp-kst" class="mut">${kc.on ? T('teclas prontas') : ''}</span></td></tr><tr><td><details><summary>${T('Teclas')}</summary><label><input type="checkbox" id="tbp-fk" ${kc.on ? 'checked' : ''}> ${T('ativas')}</label> &nbsp;A <input type="text" id="tbp-ka" maxlength="1" value="${esc(kc.a)}" class="tbp-key"> B <input type="text" id="tbp-kb" maxlength="1" value="${esc(kc.b)}" class="tbp-key"> C <input type="text" id="tbp-kc" maxlength="1" value="${esc(kc.c)}" class="tbp-key"><div class="mut">${T('Manter premido envia em sequência pela ordem da lista. Para se houver erro. Não uses com o FA Keypress.')}</div></details></td></tr></table>`);
         const saveK = () => { kc.on = $('tbp-fk').checked ? 1 : 0; kc.a = ($('tbp-ka').value || 'a').toLowerCase(); kc.b = ($('tbp-kb').value || 'b').toLowerCase(); kc.c = ($('tbp-kc').value || 'c').toLowerCase(); setG('tbp_farmkeys', kc); $('tbp-kst').textContent = kc.on ? T('teclas prontas') : ''; };
         ['tbp-fk', 'tbp-ka', 'tbp-kb', 'tbp-kc'].forEach(i2 => $(i2).addEventListener('change', saveK));

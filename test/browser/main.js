@@ -21,4 +21,25 @@ const body=fs.readFileSync(root+'/test/fixtures/main.html','utf8');
  console.log(mode,JSON.stringify(r));
  const row=await p.$('#main_buildrow_stone');if(row)await row.screenshot({path:path.join(out,`main_${mode}.png`)});
  await p.screenshot({path:path.join(out,`main_${mode}_full.png`)});await ctx.close();}
+ // Obra adicionada pelo jogo (ajax): o painel passa logo à obra seguinte do plano, sem esperar pela releitura agrupada
+ {
+  const jq=fs.readFileSync(require.resolve('jquery/dist/jquery.min.js'),'utf8');let bad=0;
+  const ctx=await b.newContext({viewport:{width:1400,height:900}});const p=await ctx.newPage();p.on('pageerror',e=>{bad++;console.log('PAGEERR',e.message)});const hits=[];
+  await p.route('**/game.php*',r=>{const u=r.request().url();if(/ajax/.test(u)){hits.push(u);return r.fulfill({contentType:'application/json',body:'{"success":true}'});}r.fulfill({contentType:'text/html',body:`<!doctype html><html><head><meta charset="utf-8"></head><body><div id="content_value">${body}</div></body></html>`})});
+  await p.route('**/map/village.txt',r=>r.fulfill({body:''}));
+  await p.goto('https://pt119.tribalwars.com.pt/game.php?village=50001&screen=main');
+  await p.evaluate(([src,jq])=>{const S=Math.floor(Date.now()/1000);const store={tbp_auto:false,plan_50001:{steps:[{t:'build',b:'stone',lvl:12},{t:'build',b:'farm',lvl:10}]}};window.__st=store;
+   const j=document.createElement('script');j.textContent=jq;document.head.appendChild(j);window.UI={SuccessMessage:()=>{},ErrorMessage:()=>{}};
+   window.game_data={device:'desktop',screen:'main',player:{id:9,ally:'0',points:'1400',incomings:'0',date_started:String(S-6*86400)},village:{id:50001,name:'A',x:355,y:612,wood:9000,stone:9000,iron:9000,wood_prod:0.077,stone_prod:0.075,iron_prod:0.075,storage_max:20000,pop:550,pop_max:729,buildings:{main:'10',farm:'9',storage:'9',wall:'9',stone:'11',wood:'11',iron:'11'}}};
+   window.GM_getValue=(k,v)=>k in store?store[k]:v;window.GM_setValue=(k,v)=>store[k]=v;window.GM_notification=()=>{};
+   const s=document.createElement('script');s.textContent=src;document.head.appendChild(s);},[src,jq]);
+  await p.waitForTimeout(1200);
+  const big=()=>p.evaluate(()=>{const e=document.querySelector('#tbp-ctx .big');return e?e.textContent.replace(/\s+/g,' ').trim():''});
+  const before=await big();
+  await p.evaluate(()=>$.ajax({url:'game.php?village=50001&screen=main&ajaxaction=upgrade_building&type=main',method:'POST',data:{id:'stone'},success:()=>{const q=document.getElementById('buildqueue');const tr=document.createElement('tr');tr.className='sortable_row buildorder_stone';tr.innerHTML='<td> Poço de Argila<br> Nível 12 </td><td><span class="timer">1:00:00</span></td><td></td><td>hoje</td><td></td>';q.appendChild(tr);}}));
+  await p.waitForTimeout(400);const after=await big();
+  const hl=await p.evaluate(()=>[...document.querySelectorAll('.tbp-buildhl')].map(r=>r.id));const ok1=/12/.test(before)&&/10/.test(after)&&after!==before&&!hl.includes('main_buildrow_stone')&&hl.length<=1;console.log('marca verde',JSON.stringify(hl));
+  console.log((ok1&&!bad?'ok   ':'FALHOU ')+'principal: obra adicionada pelo jogo passa logo à seguinte do plano',JSON.stringify([before,after,hits.length]));
+  await ctx.close();if(!ok1||bad){await b.close();process.exit(1);}
+ }
  await b.close();})();

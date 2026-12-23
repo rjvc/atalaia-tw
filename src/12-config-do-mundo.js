@@ -6,7 +6,8 @@
   const HAS = u => WORLD.units ? WORLD.units.includes(u) : !/^(archer|marcher)$/.test(u);
   const HASB = b => WORLD.builds ? WORLD.builds.includes(b) : !/^(church|church_f)$/.test(b);
   const only = list => list.filter(HAS);
-  const scavU = () => only(['spear', 'sword', 'axe', 'archer', 'light', 'marcher', 'heavy', 'knight']);
+  // O paladino nunca vai à busca: fora da aldeia, os bónus dele deixam de contar
+  const scavU = () => only(['spear', 'sword', 'axe', 'archer', 'light', 'marcher', 'heavy']);
   const defU = () => only(['spear', 'sword', 'archer', 'heavy', 'knight']);
   const allU = () => only(['spear', 'sword', 'axe', 'archer', 'spy', 'light', 'marcher', 'heavy', 'ram', 'catapult', 'knight', 'snob']);
   function parseWorldXml(cfgXml, unitXml, buildXml) {

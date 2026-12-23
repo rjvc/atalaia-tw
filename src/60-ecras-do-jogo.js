@@ -155,6 +155,8 @@ Object.assign(EN, {
       ['tbp-rs', 'tbp-rl', 'tbp-rm'].forEach(i => $(i).addEventListener('change', saveRec));
       here.forEach(([u, n]) => { const i = document.querySelector('#train_form input[name="' + u + '"]'); if (!i || i.parentNode.querySelector('.tbp-rec')) return; const row = i.closest('tr'); if (row) row.style.boxShadow = 'inset 4px 0 0 #c0392b'; const t = document.createElement('a'); t.className = 'tbp-rec'; t.textContent = T(' recomendado: {0}', n); t.style.cssText = 'cursor:pointer;color:#c0392b;font-weight:bold;white-space:nowrap'; t.title = T('Pôr {0} neste campo', n); t.addEventListener('click', () => { i.value = String(n); ['input', 'keyup', 'change'].forEach(ev => i.dispatchEvent(new Event(ev, { bubbles: true }))); }); i.after(t); });
     } else if (screen === 'main') {
+      // ao redesenhar (obra adicionada), tira a marca verde da obra anterior
+      document.querySelectorAll('.tbp-buildhl').forEach(r => r.classList.remove('tbp-buildhl')); document.querySelectorAll('.tbp-buildbtn').forEach(x => x.classList.remove('tbp-buildbtn')); document.querySelectorAll('#content_value .tbp-rec').forEach(x => x.remove());
       const nb = nextBuildCost();
       let h = '';
       if (!nb) h = `<table class="vis"><tr><th>${T('Plano')}</th></tr><tr><td class="ok">${T('Sem obras pendentes no plano. Pede o próximo.')}</td></tr></table>`;
@@ -201,7 +203,8 @@ Object.assign(EN, {
       const faIcon = (g, m) => { const t = (get('fa_tpl', null) || {})[m], sel = 'a.farm_icon_' + m + (t ? `, a[onclick*="sendUnits"][onclick*=", ${t})"]` : ''); for (const r of g.rows) { const a = r.querySelector(sel); if (a) return a; } return null; };
       // Teclas A/B/C: cada tecla premida (incluindo a repetição do teclado ao manter premido) envia um ataque, com intervalo mínimo
       {
-        const kc = getG('tbp_farmkeys', { on: 0, a: 'a', b: 'b', c: 'c' });
+        // teclas ativas por omissão (uma vez também para quem já tinha a configuração guardada de versões antigas)
+        const kc = getG('tbp_farmkeys', { on: 1, a: 'a', b: 'b', c: 'c', v: 2 }); if (kc.v !== 2) { kc.on = 1; kc.v = 2; setG('tbp_farmkeys', kc); }
         el.insertAdjacentHTML('afterbegin', `<table class="vis"><tr><th>${T('Envio rápido')}</th></tr><tr><td><span class="tbp-taps">${['a', 'b', 'c'].map(x => `<button class="btn" data-tap="${x}" title="${T('Toca para enviar um ataque com o modelo {0}; mantém premido para ir enviando', x.toUpperCase())}">${T('Enviar {0}', x.toUpperCase())}</button>`).join('')}</span> <span id="tbp-kst" class="mut">${kc.on ? T('teclas prontas') : ''}</span></td></tr><tr><td><details><summary>${T('Teclas')}</summary><label><input type="checkbox" id="tbp-fk" ${kc.on ? 'checked' : ''}> ${T('ativas')}</label> &nbsp;A <input type="text" id="tbp-ka" maxlength="1" value="${esc(kc.a)}" class="tbp-key"> B <input type="text" id="tbp-kb" maxlength="1" value="${esc(kc.b)}" class="tbp-key"> C <input type="text" id="tbp-kc" maxlength="1" value="${esc(kc.c)}" class="tbp-key"><div class="mut">${T('Manter premido envia em sequência pela ordem da lista. Para se houver erro. Não uses com o FA Keypress.')}</div></details></td></tr></table>`);
         const saveK = () => { kc.on = $('tbp-fk').checked ? 1 : 0; kc.a = ($('tbp-ka').value || 'a').toLowerCase(); kc.b = ($('tbp-kb').value || 'b').toLowerCase(); kc.c = ($('tbp-kc').value || 'c').toLowerCase(); setG('tbp_farmkeys', kc); $('tbp-kst').textContent = kc.on ? T('teclas prontas') : ''; };
         ['tbp-fk', 'tbp-ka', 'tbp-kb', 'tbp-kc'].forEach(i2 => $(i2).addEventListener('change', saveK));
