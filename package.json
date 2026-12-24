@@ -1,6 +1,6 @@
 {
   "name": "atalaia",
-  "version": "6.3.0",
+  "version": "6.3.1",
   "private": true,
   "description": "Atalaia: centro de controlo para o Tribos (userscript). Lê e calcula; cada ação no jogo é um clique do jogador.",
   "scripts": {

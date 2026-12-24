@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.3.0
+// @version      6.3.1
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -1469,14 +1469,11 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
       if (MOB() || getG('tbp_pos', null) || getG('tbp_size', null)) return;
       const c = ['#contentContainer', '#main_layout', '#content_value'].map(q => document.querySelector(q)).find(x => x && x.getBoundingClientRect().width > 300);
       const tb = document.querySelector('#topContainer'), top = Math.max(8, tb ? Math.round(tb.getBoundingClientRect().bottom) + 8 : 8);
-      const h = Math.min(900, innerHeight - top - 8);
-      const st = { left: '', right: '', top: '', bottom: '', width: '', height: '', maxHeight: '' };
-      if (c) {
-        const r = c.getBoundingClientRect(), gapR = Math.floor(innerWidth - r.right - 12), gapL = Math.floor(r.left - 12);
-        if (gapR >= 300) Object.assign(st, { right: '6px', top: top + 'px', bottom: 'auto', width: Math.min(440, gapR) + 'px', height: 'auto', maxHeight: h + 'px' });
-        else if (gapL >= 300) Object.assign(st, { left: '6px', right: 'auto', top: top + 'px', bottom: 'auto', width: Math.min(440, gapL) + 'px', height: 'auto', maxHeight: h + 'px' });
-      }
-      if (!st.width) Object.assign(st, { width: Math.min(360, innerWidth - 16) + 'px', height: 'auto', maxHeight: Math.min(520, Math.round(innerHeight * 0.65)) + 'px' });
+      // O canto só depende do tamanho da janela, nunca da página: as Visualizações têm tabelas mais largas e o painel
+      // saltava para a esquerda. A página só decide a largura, conforme o espaço livre à direita
+      const wide = innerWidth >= 1600, gapR = c ? Math.floor(innerWidth - c.getBoundingClientRect().right - 12) : 360;
+      const w = Math.min(innerWidth - 16, Math.max(290, Math.min(wide ? 440 : 360, gapR)));
+      const st = { left: 'auto', right: '6px', top: wide ? top + 'px' : 'auto', bottom: wide ? 'auto' : '8px', width: w + 'px', height: 'auto', maxHeight: (wide ? Math.min(900, innerHeight - top - 8) : Math.min(520, Math.round(innerHeight * 0.65))) + 'px' };
       Object.assign(box.style, st);
       autoSz = { w: parseInt(st.width, 10) }; keepIn();
     };
