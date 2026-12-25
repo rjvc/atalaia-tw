@@ -17,7 +17,7 @@ Object.assign(EN, {
     'Opções do recrutamento': 'Recruitment options', 'Batedores mín.': 'Min. scouts', 'Leves alvo': 'Light cavalry target', 'Lanças:espadas': 'Spears:swords',
     ' recomendado: {0}': ' recommended: {0}', 'Pôr {0} neste campo': 'Put {0} in this field',
     'Plano': 'Plan', 'Sem obras pendentes no plano. Pede o próximo.': 'No pending builds in the plan. Ask for the next one.', 'Próxima obra do plano': 'Next build in the plan',
-    'Construir {0} {1}': 'Build {0} {1}', 'Recursos prontos: adiciona à fila (linha marcada a verde).': 'Resources ready: add it to the queue (row marked in green).',
+    'Construir {0} {1}': 'Build {0} {1}', 'O jogo ainda não deixa construir: {0}': 'The game does not allow building yet: {0}', 'Mostrar na página': 'Show on the page', 'Recursos prontos: adiciona à fila (linha marcada a verde).': 'Resources ready: add it to the queue (row marked in green).',
     'Dá já se recolheres recompensas.': 'Affordable now if you collect rewards.', 'Recursos em {0}': 'Resources in {0}', 'próximo do plano': 'next in plan',
     'O botão de construir do jogo desapareceu: a fila pode estar cheia.': 'The game build button disappeared: the queue may be full.',
     'Filtro do farm': 'Farm filter', 'Busca': 'Scavenge', 'Raio': 'Radius', 'sem muralha': 'no wall', 'sem perdas': 'no losses', 'por distância': 'by distance', 'por rendimento': 'by yield',
@@ -47,7 +47,28 @@ Object.assign(EN, {
   // ---------- Contexto do ecrã atual ----------
   // Botão de construir do próprio jogo para um edifício (só se estiver visível e ativo)
   // Só o botão normal de construir: nunca o "mais barato" (pontos Premium) nem conclusões pagas
-  const buildBtn = b => { const row = document.getElementById('main_buildrow_' + b); if (!row) return null; const ok = a => !isPremiumEl(a) && !/disabled/.test(a.className) && a.style.display !== 'none'; const c = [...row.querySelectorAll('a.btn-build')].filter(ok); return c.find(a => a.offsetParent !== null) || c[0] || null; };
+  // Botão normal de construir do jogo para o edifício b, nível L. Procura-se na página toda (no telemóvel pode não estar
+  // na linha do edifício): id main_buildlink_<b>_<nível>, data-building, ou o endereço de upgrade. Nunca o de pontos Premium
+  // (isPremiumEl), nunca na Demolição (os botões são iguais) e só se for para o nível L.
+  const buildCands = (b, L) => {
+    if (mode === 'destroy') return [];
+    const row = document.getElementById('main_buildrow_' + b), out = [];
+    const add = a => { if (a && !box.contains(a) && !out.includes(a) && !isPremiumEl(a) && !/downgrade|destroy|cancel/i.test((a.getAttribute('href') || '') + ' ' + (a.getAttribute('onclick') || ''))) out.push(a); };
+    document.querySelectorAll(`[id^="main_buildlink_${b}_"], .btn-build[data-building="${b}"], [data-building="${b}"][data-level-next]`).forEach(add);
+    document.querySelectorAll('a[href*="upgrade_building"], a[href*="action=build"]').forEach(a => { if (new RegExp('[?&]id=' + b + '(&|$)').test(a.getAttribute('href'))) add(a); });
+    if (row) row.querySelectorAll('.btn-build').forEach(add);
+    const lvl = a => +(a.getAttribute('data-level-next') || (a.id.match(/_(\d+)$/) || [])[1] || (a.textContent.match(/\d+/) || [])[0] || 0);
+    return out.filter(a => { const n = lvl(a); return !n || !L || n === L; });
+  };
+  const buildBtn = (b, L) => { const c = buildCands(b, L).filter(a => !/disabled/.test(a.className) && !a.disabled && a.style.display !== 'none'); return c.find(a => a.offsetParent !== null) || c[0] || null; };
+  // Porque é que o jogo não deixa construir (fila cheia, população...): o texto que ele próprio mostra em vez do botão
+  const buildWhy = (b, L) => {
+    const row = document.getElementById('main_buildrow_' + b), c = buildCands(b, L)[0], w = (c && c.parentElement) || row; if (!w) return '';
+    const x = [...w.querySelectorAll('.inactive')].find(e => e.style.display !== 'none' && !(c && e.contains(c)) && e.textContent.trim());
+    return x ? x.textContent.replace(/\s+/g, ' ').trim().slice(0, 140) : '';
+  };
+  let builtAt = 0; // toque duplo: a obra seguinte aparece no mesmo sítio e não pode ir à boleia do segundo toque
+  if (screen === 'main') setInterval(() => { if (!document.hidden) ctxAgain(); }, 1000); // o botão do jogo aparece e some (recursos, fila) sem mexer na lista
   // Envio rápido: um só limitador e uma só repetição para todo o script. O painel volta a desenhar-se enquanto se
   // segura o botão; com estado por desenho ficavam dois temporizadores a enviar (até 10/s) e o antigo não parava ao largar
   const FA = { recent: [], last: 0, stop: null, key: null, keyUp: null };
@@ -163,13 +184,15 @@ Object.assign(EN, {
       if (!nb) h = `<table class="vis"><tr><th>${T('Plano')}</th></tr><tr><td class="ok">${T('Sem obras pendentes no plano. Pede o próximo.')}</td></tr></table>`;
       else {
         const e = etaFor(nb.c), rw = get('rewards', null), rr = rw ? rw.r : [0, 0, 0], r = res(), e2 = Math.max(0, ...nb.c.map((x, k) => (x - r[k] - rr[k]) / (prod()[k] || 1e-9)));
-        h = `<table class="vis"><tr><th colspan="2">${T('Próxima obra do plano')}</th></tr><tr><td class="big">${esc(bName(nb.b))} ${nb.L}</td><td>${nb.c.map((x, k) => rIco(k) + fmt(x)).join(' ')}</td></tr><tr><td colspan="2">${e <= 0 ? (buildBtn(nb.b) ? '<button class="btn btn-confirm-yes" type="button" id="tbp-bnow">' + T('Construir {0} {1}', esc(bName(nb.b)), nb.L) + '</button>' : '<span class="ok">' + T('Recursos prontos: adiciona à fila (linha marcada a verde).') + '</span>') : e2 <= 0 ? '<span class="ok">' + T('Dá já se recolheres recompensas.') + '</span>' : T('Recursos em {0}', cd(Date.now() + e * 1000))}</td></tr>`;
+        const gb = buildBtn(nb.b, nb.L), why = gb ? '' : buildWhy(nb.b, nb.L);
+        h = `<table class="vis"><tr><th colspan="2">${T('Próxima obra do plano')}</th></tr><tr><td class="big">${esc(bName(nb.b))} ${nb.L}</td><td>${nb.c.map((x, k) => rIco(k) + fmt(x)).join(' ')}</td></tr><tr><td colspan="2">${e <= 0 ? (gb ? '<button class="btn btn-confirm-yes tbp-bnow" type="button" id="tbp-bnow">' + T('Construir {0} {1}', esc(bName(nb.b)), nb.L) + '</button>' : why ? '<span class="warn">' + T('O jogo ainda não deixa construir: {0}', esc(why)) + '</span>' : '<span class="ok">' + T('Recursos prontos: adiciona à fila (linha marcada a verde).') + '</span>' + (document.getElementById('main_buildrow_' + nb.b) ? ' <button class="btn" type="button" id="tbp-bsee">' + T('Mostrar na página') + '</button>' : '')) : e2 <= 0 ? '<span class="ok">' + T('Dá já se recolheres recompensas.') + '</span>' : T('Recursos em {0}', cd(Date.now() + e * 1000))}</td></tr>`;
         h += '</table>';
         const row = document.getElementById('main_buildrow_' + nb.b);
-        if (row) { row.classList.add('tbp-buildhl'); const bb = buildBtn(nb.b); if (bb) bb.classList.add('tbp-buildbtn'); const lab = document.createElement('span'); lab.className = 'tbp-rec'; lab.textContent = T('próximo do plano'); const cell = (row.cells && row.cells[0]) || row.querySelector('.bmain_list_img, a, b, strong') && row.querySelector('.bmain_list_img, a, b, strong').parentElement || row; if (cell && !cell.querySelector('.tbp-rec')) cell.appendChild(lab); }
+        if (row) { row.classList.add('tbp-buildhl'); const bb = gb; if (bb) bb.classList.add('tbp-buildbtn'); const lab = document.createElement('span'); lab.className = 'tbp-rec'; lab.textContent = T('próximo do plano'); const cell = (row.cells && row.cells[0]) || row.querySelector('.bmain_list_img, a, b, strong') && row.querySelector('.bmain_list_img, a, b, strong').parentElement || row; if (cell && !cell.querySelector('.tbp-rec')) cell.appendChild(lab); }
       }
       el.innerHTML = h;
-      const bn = $('tbp-bnow'); if (bn) bn.addEventListener('click', () => { const a = buildBtn(nb.b); if (a) gameClick(a); else toast(T('O botão de construir do jogo desapareceu: a fila pode estar cheia.'), false); });
+      const bn = $('tbp-bnow'); if (bn) bn.addEventListener('click', () => { if (Date.now() - builtAt < 1000) return; const a = buildBtn(nb.b, nb.L); if (a) { builtAt = Date.now(); gameClick(a); } else toast(T('O botão de construir do jogo desapareceu: a fila pode estar cheia.'), false); });
+      const bs = $('tbp-bsee'); if (bs) bs.addEventListener('click', () => { const r = document.getElementById('main_buildrow_' + nb.b); if (MOB()) box.classList.add('min'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'center' }); });
         } else if (screen === 'am_farm') {
       const cfg = getG('tbp_farm', { r: 5, wall: 1, loss: 1 });
       el.innerHTML = `<table class="vis"><tr><th>${T('Filtro do farm')} · <a href="${link('place')}&mode=scavenge">${T('Busca')}</a></th></tr><tr><td>${T('Raio')} <input type="number" id="tbp-fr" min="1" step="0.5" value="${cfg.r}" style="width:46px"> <label><input type="checkbox" id="tbp-fw" ${cfg.wall ? 'checked' : ''}>${T('sem muralha')}</label> <label><input type="checkbox" id="tbp-fl" ${cfg.loss ? 'checked' : ''}>${T('sem perdas')}</label> <select id="tbp-fso"><option value="d"${cfg.sort !== 'y' ? ' selected' : ''}>${T('por distância')}</option><option value="y"${cfg.sort === 'y' ? ' selected' : ''}>${T('por rendimento')}</option></select>${Object.keys(myVillages()).length > 1 ? ` <label><input type="checkbox" id="tbp-fm" ${cfg.mine ? 'checked' : ''}>${T('só as desta aldeia')}</label>` : ''}</td></tr><tr><td id="tbp-fs" class="mut"></td></tr></table><table class="vis"><tr><td id="tbp-flc"></td></tr></table><table class="vis"><tr><th colspan="2">${T('Bárbaras por atacar')} <label class="tbp-thchk"><input type="checkbox" id="tbp-fo" ${cfg.hideOw ? 'checked' : ''}> ${T('esconder com')} <img src="${IMG}unit/att.png" alt="${T('ataques a caminho')}" class="tbp-att"></label></th></tr><tbody id="tbp-fn"><tr><td class="mut">${T('A carregar o mapa...')}</td></tr></tbody></table>`;

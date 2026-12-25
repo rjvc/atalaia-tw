@@ -131,6 +131,29 @@ console.log('Leitores (fragmentos reais do jogo)');
   ok(d.getElementById('main_buildrow_wood').classList.contains('tbp-buildhl'), 'principal móvel: linha marcada a verde');
 }
 
+{ // Botão Construir no painel: encontra o do jogo mesmo fora da linha do edifício; nunca Premium, Demolição ou outro nível
+  const V9 = { wood: 9000, stone: 9000, iron: 9000, storage_max: 20000 }, store = { plan_50001: { steps: [{ t: 'build', b: 'wood', lvl: 12 }] } };
+  const href = x => '/game.php?village=50001&amp;screen=main&amp;action=upgrade_building&amp;id=wood&amp;type=main' + (x || '');
+  const cheap = `<a id="main_buildlink_wood_cheap" class="btn btn-bcr" data-building="wood" data-level-next="12" href="${href('&amp;cheap')}">-20%</a>`;
+  const go = (extra, o) => load(Object.assign({ screen: 'main', body: fx('main-movel.html').replace(/<\/div>\s*$/, extra + '</div>'), village: V9, store: JSON.parse(JSON.stringify(store)) }, o || {}));
+  const hit = (d, sel) => { let n = 0; const a = d.querySelector(sel); a.addEventListener('click', e => { e.preventDefault(); n++; }); let c = 0; const ch = d.querySelector('#main_buildlink_wood_cheap'); if (ch) ch.addEventListener('click', e => { e.preventDefault(); c++; }); const b = d.getElementById('tbp-bnow'); if (b) b.click(); return [!!b, n, c]; };
+  for (const [nome, html, sel] of [
+    ['id', cheap + '<div><a id="main_buildlink_wood_12" class="btn" href="#">Construir</a></div>', '#main_buildlink_wood_12'],
+    ['data-building', cheap + '<div><a class="btn btn-build x" data-building="wood" href="#">Nível 12</a></div>', '.x'],
+    ['endereço', cheap + `<div><a class="btn x" href="${href()}">Nível 12</a></div>`, '.x']]) {
+    const { d, errs } = go(html); eq([hit(d, sel), errs], [[true, 1, 0], []], 'principal móvel: botão Construir no painel (' + nome + ')');
+  }
+  const no = (h, o) => !go(h, o).d.getElementById('tbp-bnow');
+  ok(no(cheap), 'principal móvel: só com o botão Premium não há Construir');
+  ok(no('<a id="main_buildlink_wood_13" class="btn btn-build" data-building="wood" data-level-next="13" href="#">Nível 13</a>'), 'principal móvel: botão de outro nível não serve');
+  ok(no('<a id="main_buildlink_wood_12" class="btn btn-build" data-building="wood" href="#">Nível 12</a>', { mode: 'destroy' }), 'principal: na Demolição nunca há Construir');
+  const { d, api } = go('<div><a id="main_buildlink_wood_12" style="display:none" class="btn btn-build" data-building="wood" href="#">Nível 12</a><div class="inactive">A fila está cheia</div></div>');
+  ok(!d.getElementById('tbp-bnow') && /não deixa construir: A fila está cheia/.test(d.getElementById('tbp-ctx').textContent), 'principal móvel: fila cheia mostra o motivo do jogo', d.getElementById('tbp-ctx').textContent);
+  // o jogo volta a mostrar o botão (só muda o estilo): o painel acompanha sozinho
+  d.getElementById('main_buildlink_wood_12').style.display = ''; d.querySelector('.inactive').style.display = 'none';
+  api.ctxAgain(); ok(d.getElementById('tbp-bnow'), 'principal móvel: o botão aparece quando o jogo o liberta');
+}
+
 { // Fila de obras noutra estrutura (sem classes buildorder_): reconhecer pelo nome; sem fila à vista, não apagar nada
   const { api, w } = load({ screen: 'main', body: fx('main.html') });
   const doc = h => new w.DOMParser().parseFromString(h, 'text/html');
@@ -362,9 +385,9 @@ const ACCP = { 'mode=prod': fx('acc-prod.html'), 'mode=buildings': fx('acc-build
   let cheap = 0; d2.querySelector('#main_buildrow_stone a.btn-bcr').addEventListener('click', e => { e.preventDefault(); cheap++; });
   if (bn) { bn.click(); eq([clicked, cheap], [1, 0], 'principal: Construir usa o botão normal, nunca o de pontos Premium'); }
   // se o jogo perguntar por pontos Premium, o Atalaia cancela e desmarca "não voltar a perguntar"
-  let cancelled = 0;
-  gb.addEventListener('click', () => { const p = d2.createElement('div'); p.className = 'popup_box'; p.innerHTML = 'Gostaria de usar 30 pontos Premium? <input type="checkbox" checked> <button class="btn">Confirmar</button><button class="btn">Cancelar</button>'; p.querySelectorAll('button')[1].addEventListener('click', () => cancelled++); d2.body.appendChild(p); });
-  if (bn) { bn.click(); pending.push(new Promise(r => setTimeout(r, 200)).then(() => eq([cancelled, d2.querySelector('.popup_box input').checked], [1, false], 'premium: pergunta do jogo cancelada'))); }
+  let cancelled = 0, ppIn = null; // como no jogo, cancelar fecha a caixa
+  gb.addEventListener('click', () => { const p = d2.createElement('div'); p.className = 'popup_box'; p.innerHTML = 'Gostaria de usar 30 pontos Premium? <input type="checkbox" checked> <button class="btn">Confirmar</button><button class="btn">Cancelar</button>'; ppIn = p.querySelector('input'); p.querySelectorAll('button')[1].addEventListener('click', () => { cancelled++; p.remove(); }); d2.body.appendChild(p); });
+  if (bn) { bn.click(); eq(clicked, 1, 'principal: toque duplo não constrói duas vezes'); pending.push(new Promise(r => setTimeout(r, 1100)).then(() => { bn.isConnected ? bn.click() : d2.getElementById('tbp-bnow').click(); return new Promise(r => setTimeout(r, 200)); }).then(() => eq([cancelled, ppIn.checked], [1, false], 'premium: pergunta do jogo cancelada'))); }
   const body2 = fx('main.html').replace('<span>Nível 11</span></td>', '<span>Nível 11</span></td><td><a class="btn btn-bcr" data-building="stone" href="#cheap">-20%</a></td>');
   const { d: d3 } = load({ screen: 'main', body: body2, village: { wood: 9000, stone: 9000, iron: 9000, storage_max: 20000 }, store: { plan_50001: { steps: [{ t: 'build', b: 'stone', lvl: 30 }] } } });
   ok(!d3.getElementById('tbp-bnow'), 'premium: sem botão normal não há Construir');

@@ -83,7 +83,20 @@ async function run(screen, mode, body, storeName, device, gdName) {
   finally { console.error = ce; console.warn = cw; try { w.close(); } catch (e) {} }
 }
 (async () => {
-  for (const [screen, mode, body] of SCREENS.filter(x => !process.env.ONLY || x[0] === process.env.ONLY)) for (const sto of Object.keys(STORES)) for (const dev of ['desktop', 'mobile']) for (const gdn of Object.keys(GD)) await run(screen, mode, body, sto, dev, gdn);
+  if (!process.env.PART && !process.env.ONLY) { // 6 processos em paralelo, resultados juntos
+    const N = 6, found = new Map(); let tot = 0, broke = 0;
+    await Promise.all([...Array(N).keys()].map(i => new Promise(done => {
+      const c = require('child_process').spawn(process.execPath, [__filename], { env: Object.assign({}, process.env, { PART: i + '/' + N }) });
+      let o = '', e = ''; c.stdout.on('data', d => o += d); c.stderr.on('data', d => e += d);
+      c.on('close', () => { const m = o.match(/(\d+) combinações testadas, (\d+) problemas/); if (!m) { broke++; console.log('parte ' + i + ' não acabou\n' + e.slice(-800)); } else tot += +m[1]; o.split('\n- ').slice(1).forEach(x => { const [k, v] = x.split('\n  em: '); found.set(k, (v || '').trim()); }); done(); });
+    })));
+    console.log(`${tot} combinações testadas, ${found.size} problemas diferentes.`);
+    for (const [k, v] of found) console.log('\n- ' + k + '\n  em: ' + v);
+    process.exit(found.size || broke ? 1 : 0);
+  }
+  // PART=i/n: só uma parte das combinações (o próprio script reparte-as por vários processos, abaixo)
+  const [pi, pn] = (process.env.PART || '0/1').split('/').map(Number); let ix = 0;
+  for (const [screen, mode, body] of SCREENS.filter(x => !process.env.ONLY || x[0] === process.env.ONLY)) for (const sto of Object.keys(STORES)) for (const dev of ['desktop', 'mobile']) for (const gdn of Object.keys(GD)) if (ix++ % pn === pi) await run(screen, mode, body, sto, dev, gdn);
   console.log(`${runs} combinações testadas, ${errors.size} problemas diferentes.`);
   for (const [k, v] of errors) console.log('\n- ' + k + '\n  em: ' + v);
   process.exit(errors.size ? 1 : 0);

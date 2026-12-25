@@ -130,6 +130,7 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
 #tbp.min>h4.head{height:40px!important;min-height:40px;padding:0 2px 0 14px!important}
 #tbp.min>h4.head .sp{flex:none}
 #tbp textarea{font-size:16px;min-height:150px}
+#tbp .btn.tbp-bnow{display:block;width:100%;min-height:44px;font-size:15px!important;box-sizing:border-box}
 #tbp details summary{list-style:none;cursor:pointer;padding:5px 0}
 #tbp .tbp-grip{display:none}
 #tbp .tbp-btn{width:40px;height:40px}
@@ -215,8 +216,28 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     if (y < f.top + m) y = f.top + m;
     if (Math.abs(x - r.left) > 0.5 || Math.abs(y - r.top) > 0.5) Object.assign(box.style, { left: Math.round(x - f.left) + 'px', top: Math.round(y - f.top) + 'px', right: 'auto', bottom: 'auto' });
   };
+  // Telemóvel: o jogo tem ícones fixos no fundo do ecrã (baú, relatórios, correio) por cima de tudo e tapavam os separadores.
+  // Os separadores sobem o que for preciso e os ícones do jogo continuam a poder tocar-se
+  const liftNav = () => {
+    const nav = document.getElementById('tbp-tabs'); if (!nav || !document.elementsFromPoint) return;
+    let need = 0;
+    if (MOB() && !box.classList.contains('min')) {
+      const r = box.getBoundingClientRect(), k = r.height / (box.offsetHeight || 1) || 1;
+      for (const dy of [3, 14, 28]) for (let x = r.left + 4; x < r.right; x += 18) {
+        for (const e of document.elementsFromPoint(x, r.bottom - dy)) {
+          if (e === box || box.contains(e)) break;
+          let f = e; while (f && f !== document.body && getComputedStyle(f).position !== 'fixed') f = f.parentElement;
+          if (!f || f === document.body || f.id === 'tbp-go') continue;
+          const q = f.getBoundingClientRect(); if (q.height > 0 && q.height <= 90) need = Math.max(need, (r.bottom - q.top) / k);
+        }
+      }
+    }
+    const v = need > 0 ? `max(calc(2px + env(safe-area-inset-bottom)), ${Math.min(90, Math.ceil(need) + 2)}px)` : '';
+    if (nav.dataset.lift !== v) { nav.dataset.lift = v; nav.style.paddingBottom = v; }
+  };
+  [700, 2500].forEach(t => setTimeout(() => pinSoon(), t)); // os ícones do jogo podem chegar depois do painel
   let pinQ = 0; const raf = window.requestAnimationFrame ? f => window.requestAnimationFrame(f) : f => setTimeout(f, 16);
-  const pinSoon = () => { if (!pinQ) pinQ = raf(() => { pinQ = 0; pin(); keepIn(); }); };
+  const pinSoon = () => { if (!pinQ) pinQ = raf(() => { pinQ = 0; pin(); keepIn(); liftNav(); }); };
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(pinSoon).observe(box);
   if (vv) { vv.addEventListener('resize', pinSoon); vv.addEventListener('scroll', pinSoon); }
   addEventListener('scroll', pinSoon, { passive: true }); addEventListener('resize', pinSoon);

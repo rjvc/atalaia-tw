@@ -128,6 +128,11 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.2.5
 - Assistente de Saque: o painel mostra logo os leves em casa e para quantos envios do modelo A chegam, e atualiza a cada envio. Lê a tabela de tropas do próprio jogo (no telemóvel escondida em "Gerir modelos"); sem ela, usa os dados da busca. Nada é pedido ao servidor.
 
+## 6.4.0
+- Edifício principal: botão "Construir" grande no painel para a próxima obra do plano, também no telemóvel. O Atalaia encontra o botão normal do jogo mesmo fora da linha do edifício; nunca usa o de pontos Premium nem os da Demolição.
+- Se o jogo não deixar construir (fila cheia, população), o painel mostra o motivo do jogo em vez de "Recursos prontos".
+- Telemóvel: os ícones fixos do jogo no fundo do ecrã deixam de tapar os separadores Plano e Envio.
+
 ## 6.3.1
 - Computador: o painel deixa de saltar para a esquerda nas páginas mais largas (Visualizações gerais, Produção). O canto só depende do tamanho da janela; a página só decide a largura do painel.
 
