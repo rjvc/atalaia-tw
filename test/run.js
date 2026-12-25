@@ -373,6 +373,14 @@ const ACCP = { 'mode=prod': fx('acc-prod.html'), 'mode=buildings': fx('acc-build
   const b = d.getElementById('tbp-rf2'); eq([errs.length, b && b.textContent], [0, 'Recrutar'], 'recrutar: botão Recrutar');
   if (b) { b.click(); ok(sub && sub.length > 0, 'recrutar: formulário submetido com as quantidades', sub); }
 }
+{ // Custo da próxima obra: só o recurso que falta fica a vermelho, e deixa de estar quando chega
+  const { d, w, api } = load({ screen: 'main', body: fx('main-movel.html'), village: { wood: 9000, stone: 10, iron: 9000, storage_max: 20000 }, store: { plan_50001: { steps: [{ t: 'build', b: 'wood', lvl: 12 }] } } });
+  const td = () => d.querySelector('#tbp-ctx td.big').nextElementSibling, red = () => [...td().querySelectorAll('.icon')].map(i => !!(i.nextElementSibling && i.nextElementSibling.matches('.warn')));
+  eq(red(), [false, true, false], 'principal: só o recurso em falta a vermelho');
+  const dn = w.Date.now; w.Date.now = () => dn() + 9e8; api.ctxAgain(); // dez dias de produção
+  eq(red(), [false, false, false], 'principal: sem vermelho quando o recurso chega');
+}
+
 { // Menu do 1.º botão e Construir direto
   const { d, errs } = load({ screen: 'overview' });
   const b = d.querySelector('[data-tab="aqui"]'); ok(b && /Ecrãs/.test(b.textContent), 'menu: botão Ecrãs sem ferramentas nesta página');
