@@ -12,6 +12,12 @@
     'Speed (farm e nobres)': 'Speed (farming and noblemen)',
     'Rondas speed: leves a farmar desde cedo e sem parar (rendem mais do que subir minas), minas só o essencial, Academia e nobres o mais depressa possível para conquistar as bárbaras próximas.': 'Speed rounds: light cavalry farming from early on and non-stop (they yield more than upgrading mines), mines only as needed, Academy and noblemen as fast as possible to conquer nearby barbarian villages.',
     'Ronda speed (velocidade {0}): usa o perfil Speed. Farma com leves sem parar desde o início; as minas sobem só o essencial e o resto vai para a Academia e os nobres.': 'Speed round (speed {0}): use the Speed profile. Farm with light cavalry non-stop from the start; mines only as needed and the rest goes to the Academy and noblemen.',
+    'pesquisa no Ferreiro': 'research in the Smithy', 'total por ler': 'total not read yet',
+    'com arqueiros a cavalo no lugar de parte das leves': 'with mounted archers replacing part of the light cavalry', 'sem arqueiros a cavalo': 'no mounted archers',
+    'com arqueiros: mais espadas e arqueiros, menos lanças': 'with archers: more swordsmen and archers, fewer spear fighters', 'sem arqueiros: lanças e espadas quase a meias': 'no archers: spear fighters and swordsmen almost half and half',
+    'saque limitado: menos leves': 'limited looting: less light cavalry', 'saque sem limite: mais leves': 'unlimited looting: more light cavalry',
+    'busca ativa: lanças e espadas para a busca': 'scavenging active: spear fighters and swordsmen for scavenging', 'sem busca: quase só leves': 'no scavenging: almost only light cavalry',
+    'ronda speed: quase só leves': 'speed round: almost only light cavalry', 'Neste mundo: {0}.': 'In this world: {0}.',
     'Primeira aldeia: minas, defesa que também faz busca, leves para farmar, Academia e o primeiro nobre.': 'First village: mines, defence that also scavenges, light cavalry for farming, Academy and the first nobleman.',
     'Machados, leves e aríetes a encher a fazenda: limpa aldeias e abre caminho aos nobres. Fica longe da fronteira.': 'Axemen, light cavalry and rams filling the farm: clears villages and opens the way for noblemen. Stays away from the border.',
     'Lanças e espadas (e arqueiros, se o mundo os tiver) com alguma pesada: aguenta e apoia a fronteira.': 'Spear fighters and swordsmen (and archers, if the world has them) with some heavy cavalry: holds and supports the border.',
@@ -66,45 +72,49 @@
   const storCap = L => Math.round(1000 * 1.2294934 ** ((L || 1) - 1));
   const bOk = b => !!B[b] && (/^church/.test(b) ? !!WORLD.church && (!WORLD.builds || WORLD.builds.includes(b)) : HASB(b)) && (b !== 'watchtower' || !!WORLD.watchtower) && (b !== 'statue' || HAS('knight'));
   const R3 = L => [['wood', L], ['stone', L], ['iron', L]];
-  // w: proporção da população das tropas finais (só as unidades que o mundo tem, normalizadas); s: parte das tropas
+  // As proporções vêm de composições publicadas por jogadores (ofensiva: cerca de 6000 machados, 3000 leves, 220 a 300
+  // aríetes, com 750 arqueiros a cavalo no lugar de leves onde existem; defesa com arqueiros: 1 lança, 2 espadas, 2 arqueiros).
+  // Sem arqueiros, lanças e espadas defendem o mesmo por população contra essa ofensiva e as lanças custam menos.
+  // m, fm: proporção e fixas do modelo de tropas do Recrutar nos perfis sem w (os outros usam w e fx).
+  // w: proporção da população das tropas finais (só as unidades que o mundo tem, normalizadas), conforme o mundo; s: parte das tropas
   // finais a ter no fim de cada fase; u: quantidades fixas; fx: fixas, pedidas na 2.ª fase; tw: torre de vigia por omissão
   const PROF = {
-    inicio: { n: 'Início até ao 1.º nobre', d: 'Primeira aldeia: minas, defesa que também faz busca, leves para farmar, Academia e o primeiro nobre.', ph: [
+    inicio: { n: 'Início até ao 1.º nobre', d: 'Primeira aldeia: minas, defesa que também faz busca, leves para farmar, Academia e o primeiro nobre.', m: () => ({ spear: 0.5, sword: 0.3, archer: 0.15, light: WORLD.hauls ? 0.12 : 0.25 }), fm: { spy: 100 }, ph: [
       { b: [...R3(10), ['farm', 8], ['storage', 10], ['main', 10], ['barracks', 5], ['wall', 10], ['smith', 5], ['market', 3], ['stable', 3]], u: { spear: 100, sword: 50, spy: 10, light: 25 } },
       { b: [...R3(16), ['farm', 15], ['storage', 15], ['main', 15], ['barracks', 10], ['wall', 15], ['stable', 5]], u: { spear: 250, sword: 150, spy: 20, light: 50 } },
       { b: [...R3(20), ['main', 20], ['smith', 20], ['market', 10], ['farm', 20], ['storage', 20], ['wall', 20]], u: { spear: 400, sword: 250, archer: 200 } },
       { b: [['snob', 1]], u: { snob: 1 } }] },
-    off: { n: 'Ofensiva (full)', d: 'Machados, leves e aríetes a encher a fazenda: limpa aldeias e abre caminho aos nobres. Fica longe da fronteira.', w: { axe: 0.35, light: 0.5, marcher: 0.1, ram: 0.07 }, fx: { spy: 100, catapult: 50 }, ph: [
+    off: { n: 'Ofensiva (full)', d: 'Machados, leves e aríetes a encher a fazenda: limpa aldeias e abre caminho aos nobres. Fica longe da fronteira.', w: () => HAS('marcher') ? { axe: 0.31, light: 0.45, marcher: 0.18, ram: 0.055 } : { axe: 0.31, light: 0.63, ram: 0.055 }, fx: { spy: 100, catapult: 50 }, ph: [
       { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 10], ['smith', 10], ['wall', 10], ['market', 5], ['stable', 5]], s: 0.1 },
       { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['barracks', 20], ['stable', 15], ['smith', 20], ['garage', 5], ['wall', 15], ['market', 10]], s: 0.4 },
       { b: [...R3(26), ['farm', 30], ['storage', 25], ['barracks', 25], ['stable', 20], ['garage', 10], ['wall', 20]], s: 1 }] },
-    def: { n: 'Defensiva', d: 'Lanças e espadas (e arqueiros, se o mundo os tiver) com alguma pesada: aguenta e apoia a fronteira.', w: { spear: 0.35, sword: 0.3, archer: 0.25, heavy: 0.1 }, fx: { spy: 200 }, tw: 5, ph: [
+    def: { n: 'Defensiva', d: 'Lanças e espadas (e arqueiros, se o mundo os tiver) com alguma pesada: aguenta e apoia a fronteira.', w: () => HAS('archer') ? { spear: 0.2, sword: 0.35, archer: 0.35, heavy: 0.1 } : { spear: 0.48, sword: 0.4, heavy: 0.12 }, fx: { spy: 200 }, tw: 5, ph: [
       { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 10], ['smith', 5], ['wall', 15], ['market', 5]], s: 0.15 },
       { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['barracks', 20], ['smith', 15], ['stable', 10], ['wall', 20], ['market', 10], ['watchtower', 'T']], s: 0.5 },
       { b: [...R3(26), ['farm', 30], ['storage', 25], ['barracks', 25], ['stable', 15]], s: 1 }] },
-    apoio: { n: 'Apoio rápido (pesada)', d: 'Cavalaria pesada com lanças e espadas: defesa que chega depressa a quem é atacado.', w: { heavy: 0.6, spear: 0.2, sword: 0.2, archer: 0.1 }, fx: { spy: 100 }, ph: [
+    apoio: { n: 'Apoio rápido (pesada)', d: 'Cavalaria pesada com lanças e espadas: defesa que chega depressa a quem é atacado.', w: () => ({ heavy: 0.6, spear: 0.2, sword: 0.2, archer: 0.1 }), fx: { spy: 100 }, ph: [
       { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 5], ['smith', 10], ['wall', 15], ['market', 5], ['stable', 5]], s: 0.1 },
       { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['stable', 15], ['smith', 20], ['barracks', 15], ['wall', 20], ['market', 10]], s: 0.45 },
       { b: [...R3(26), ['farm', 30], ['storage', 25], ['stable', 20]], s: 1 }] },
-    spy: { n: 'Batedores', d: 'Muitos batedores: espia o inimigo, mata os batedores dele e vigia a fronteira. Leva defesa para se aguentar.', w: { spy: 0.55, spear: 0.25, sword: 0.2, archer: 0.1 }, tw: 10, ph: [
+    spy: { n: 'Batedores', d: 'Muitos batedores: espia o inimigo, mata os batedores dele e vigia a fronteira. Leva defesa para se aguentar.', w: () => ({ spy: 0.55, spear: 0.25, sword: 0.2, archer: 0.1 }), tw: 10, ph: [
       { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 5], ['smith', 5], ['wall', 15], ['market', 5], ['stable', 5]], s: 0.15 },
       { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['stable', 15], ['wall', 20], ['market', 10], ['watchtower', 'T']], s: 0.5 },
       { b: [...R3(26), ['farm', 30], ['storage', 25], ['stable', 20], ['barracks', 15]], s: 1 }] },
-    farm: { n: 'Saque (farm)', d: 'Leves para o Assistente de Saque e lanças e espadas para a busca: recursos para as outras aldeias.', w: { light: 0.5, spear: 0.25, sword: 0.2, marcher: 0.05, archer: 0.05 }, fx: { spy: 50 }, ph: [
+    farm: { n: 'Saque (farm)', d: 'Leves para o Assistente de Saque e lanças e espadas para a busca: recursos para as outras aldeias.', w: () => !WORLD.scav ? { light: 0.8, spear: 0.1, sword: 0.1 } : WORLD.hauls ? { light: 0.3, spear: 0.4, sword: 0.3 } : { light: 0.6, spear: 0.22, sword: 0.18 }, fx: { spy: 50 }, ph: [
       { b: [...R3(12), ['farm', 8], ['storage', 12], ['main', 10], ['barracks', 5], ['smith', 5], ['stable', 5], ['wall', 10], ['market', 3]], s: 0.15 },
       { b: [...R3(20), ['farm', 20], ['storage', 20], ['main', 15], ['stable', 15], ['barracks', 15], ['wall', 20], ['market', 10]], s: 0.5 },
       { b: [...R3(25), ['farm', 30], ['storage', 25], ['stable', 20], ['main', 20]], s: 1 }] },
-    coin: { n: 'Moedas (cunhagem)', d: 'Minas e Armazém no máximo, Mercado alto para receber recursos e Academia para cunhar. Pouca tropa, só defesa.', ph: [
+    coin: { n: 'Moedas (cunhagem)', d: 'Minas e Armazém no máximo, Mercado alto para receber recursos e Academia para cunhar. Pouca tropa, só defesa.', m: () => HAS('archer') ? { spear: 0.25, sword: 0.35, archer: 0.4 } : { spear: 0.55, sword: 0.45 }, fm: { spy: 100 }, ph: [
       { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 5], ['smith', 5], ['wall', 15], ['market', 5]], u: { spear: 200, sword: 200, spy: 20 } },
       { b: [...R3(22), ['main', 20], ['smith', 20], ['market', 10], ['storage', 25], ['farm', 20], ['wall', 20], ['snob', 99]], u: { spear: 600, sword: 600, archer: 300 } },
       { b: [...R3(30), ['storage', 30], ['market', 25], ['farm', 25]], u: { spear: 1000, sword: 1000, archer: 500, spy: 50 } }] },
-    nobre: { n: 'Nobres (conquista)', d: 'Academia e um trem de 4 nobres com escolta de machados e leves. Os nobres saem daqui depois da limpeza.', w: { axe: 0.45, light: 0.45, marcher: 0.1 }, fx: { spy: 50 }, ph: [
+    nobre: { n: 'Nobres (conquista)', d: 'Academia e um trem de 4 nobres com escolta de machados e leves. Os nobres saem daqui depois da limpeza.', w: () => HAS('marcher') ? { axe: 0.35, light: 0.5, marcher: 0.15 } : { axe: 0.35, light: 0.65 }, fx: { spy: 50 }, ph: [
       { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 10], ['smith', 10], ['wall', 10], ['market', 5], ['stable', 5]], s: 0.1 },
       { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['smith', 20], ['market', 10], ['snob', 99], ['barracks', 15], ['stable', 15], ['wall', 15]], s: 0.4, u: { snob: 1 } },
       { b: [...R3(26), ['farm', 30], ['storage', 25], ['barracks', 20], ['stable', 20], ['wall', 20]], s: 1, u: { snob: 4 } }] },
     // Rondas speed: o tempo de jogo é curto e as obras acabam depressa. O recurso vem do farm com leves (sem parar), não das
     // minas; as minas sobem pouco e cedo, o resto vai para a Academia e para nobres que conquistam as bárbaras próximas.
-    speed: { n: 'Speed (farm e nobres)', d: 'Rondas speed: leves a farmar desde cedo e sem parar (rendem mais do que subir minas), minas só o essencial, Academia e nobres o mais depressa possível para conquistar as bárbaras próximas.', ph: [
+    speed: { n: 'Speed (farm e nobres)', d: 'Rondas speed: leves a farmar desde cedo e sem parar (rendem mais do que subir minas), minas só o essencial, Academia e nobres o mais depressa possível para conquistar as bárbaras próximas.', m: () => ({ light: 0.8, axe: 0.12, spear: 0.08 }), fm: { spy: 50 }, ph: [
       { b: [...R3(5), ['farm', 6], ['storage', 8], ['main', 10], ['barracks', 3], ['smith', 5], ['stable', 3], ['market', 2], ['wall', 3]], u: { spear: 20, spy: 5, light: 40 } },
       { b: [['farm', 12], ['storage', 15], ['stable', 10]], u: { light: 150, spy: 15 } },
       { b: [['main', 20], ['smith', 20], ['market', 10], ...R3(10), ['farm', 18], ['storage', 20], ['wall', 10]], u: { light: 250 } },
@@ -166,12 +176,46 @@
     };
     let fin = null;
     if (P.w) { // tropas finais: a população livre da fazenda máxima, repartida pela proporção do perfil
-      const r0 = run(null), ws = Object.entries(P.w).filter(([u]) => U[u] && HAS(u) && Object.keys(REQU[u] || {}).every(bOk)), tw = ws.reduce((a, [, x]) => a + x, 0);
+      const r0 = run(null), ws = Object.entries(P.w()).filter(([u]) => U[u] && HAS(u) && Object.keys(REQU[u] || {}).every(bOk)), tw = ws.reduce((a, [, x]) => a + x, 0);
       const free = farmCap(bMax('farm')) * 0.95 - r0.pop + ws.reduce((a, [u]) => a + (r0.army[u] || 0) * U[u][2], 0);
       fin = {}; ws.forEach(([u, x]) => { const n = Math.floor(free * x / tw / U[u][2] / 10) * 10; if (n > 0) fin[u] = n; });
     }
     const r = run(fin);
     return { profile: key, steps: r.steps, sum: { lv: r.lv, army: r.army, pop: r.pop, cap: r.cap, tower: TW, church: C, first } };
+  }
+  // ================= Modelos de tropas (Recrutar) =================
+  // Um modelo por perfil: a parte de cada unidade na população livre para tropas. O alvo acompanha a Fazenda atual, por isso
+  // as proporções estão certas em qualquer fase. Escolha por aldeia; 'meu' = as quantidades escritas pelo jogador.
+  const modelBase = () => PROF[plan.profile] ? plan.profile : WORLD.speed >= 50 ? 'speed' : 'inicio';
+  const modelKey = () => { const k = get('rec_model', null); return k === 'meu' || PROF[k] ? k : getG('tbp_rec', null) ? 'meu' : modelBase(); };
+  const modelList = () => Object.keys(PROF).filter(k => k !== 'speed' || WORLD.speed >= 50 || modelKey() === 'speed' || modelBase() === 'speed');
+  const modelW = k => { const P = PROF[k], w = Object.entries((P.w || P.m)()).filter(([u, x]) => x > 0 && U[u] && HAS(u)), t = w.reduce((a, [, x]) => a + x, 0); return w.map(([u, x]) => [u, x / t]); };
+  // O que falta para recrutar uma unidade: edifícios, pesquisa ou a leitura do total. '' = já se pode
+  function unitMiss(u) {
+    const nd = Object.entries(REQU[u] || {}).filter(([b, L]) => (+V.buildings[b] || 0) < L); if (nd.length) return nd.map(([b, L]) => bName(b) + ' ' + L).join(', ');
+    const d = get('d_' + U[u][4], null);
+    if (researched(u) === false || (d && (U[u][4] === 'garage' || Object.keys(d.tot).length) && !isNum(d.tot[u]))) return T('pesquisa no Ferreiro');
+    return !d && U[u][4] === 'garage' ? T('total por ler') : '';
+  }
+  const modelMax = {};
+  function modelGoals(k) {
+    const P = PROF[k], W0 = modelW(k), F = Object.entries((P.w ? P.fx : P.fm) || {}).filter(([u]) => U[u] && HAS(u) && !W0.some(x => x[0] === u));
+    const have = u => (unitTot(u) || 0) + unitQ(u), us = [...W0.map(x => x[0]), ...F.map(x => x[0])], fc = farmCap(bMax('farm'));
+    const split = (free, cap) => { const o = {}; F.forEach(([u, n]) => { o[u] = Math.max(u === 'spy' ? 15 : 0, Math.round(n * Math.min(1, cap / fc))); free -= o[u] * U[u][2]; }); W0.forEach(([u, x]) => { o[u] = Math.max(0, Math.floor(free * x / U[u][2])); }); return o; };
+    // população livre para tropas: a da Fazenda menos 5% de folga e tudo o que não é tropa do modelo (edifícios, outras unidades)
+    const cap = +V.pop_max, now = split(Math.max(0, cap * 0.95 - +V.pop + us.reduce((a, u) => a + have(u) * U[u][2], 0)), cap);
+    if (!modelMax[k]) { const lv = genPlan(k, {}).sum.lv; modelMax[k] = split(fc * 0.95 - Object.entries(lv).reduce((a, [b, L]) => a + bPopAt(b, L), 0), fc); }
+    return us.map(u => ({ u, have: have(u), goal: now[u], max: modelMax[k][u], miss: unitMiss(u) }));
+  }
+  // O que este mundo muda no modelo
+  function modelNote(k) {
+    const o = [];
+    if (/^(off|nobre)$/.test(k)) o.push(HAS('marcher') ? T('com arqueiros a cavalo no lugar de parte das leves') : T('sem arqueiros a cavalo'));
+    if (/^(def|coin)$/.test(k)) o.push(HAS('archer') ? T('com arqueiros: mais espadas e arqueiros, menos lanças') : T('sem arqueiros: lanças e espadas quase a meias'));
+    if (/^(farm|inicio)$/.test(k)) o.push(WORLD.hauls ? T('saque limitado: menos leves') : T('saque sem limite: mais leves'));
+    if (k === 'farm') o.push(WORLD.scav ? T('busca ativa: lanças e espadas para a busca') : T('sem busca: quase só leves'));
+    if (k === 'speed') o.push(T('ronda speed: quase só leves'));
+    return o.length ? T('Neste mundo: {0}.', o.join('; ')) : '';
   }
   // O que o mundo tem e o que isso muda no jogo. Só frases com efeito prático.
   function worldNotes() {

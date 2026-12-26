@@ -14,7 +14,7 @@ Object.assign(EN, {
     'Recrutar': 'Recruit', 'todas as unidades': 'all units', 'População quase cheia.': 'Population almost full.', 'Sobe a Fazenda': 'Upgrade the Farm',
     'Nada a recrutar agora': 'Nothing to recruit now', ': reserva para {0} {1}': ': saving for {0} {1}', '; cavalaria leve em pesquisa': '; light cavalry being researched',
     'Fila noturna até às {0}h': 'Night queue until {0}:00', 'não chega: falta população ou recursos': 'not enough: lacking population or resources',
-    'Opções do recrutamento': 'Recruitment options', 'Batedores mín.': 'Min. scouts', 'Leves alvo': 'Light cavalry target', 'Lanças:espadas': 'Spears:swords',
+    'Modelo de tropas': 'Troop template', '(recomendado)': '(recommended)', 'As minhas quantidades': 'My own amounts', 'Tens': 'You have', 'Alvo agora': 'Target now', 'Fazenda {0}': 'Farm {0}', 'Por desbloquear: {0}.': 'To unlock: {0}.', 'Tropas no alvo do modelo para a Fazenda atual.': 'Troops at the template target for the current Farm.', 'Batedores mín.': 'Min. scouts', 'Leves alvo': 'Light cavalry target', 'Lanças:espadas': 'Spears:swords',
     ' recomendado: {0}': ' recommended: {0}', 'Pôr {0} neste campo': 'Put {0} in this field',
     'Plano': 'Plan', 'Sem obras pendentes no plano. Pede o próximo.': 'No pending builds in the plan. Ask for the next one.', 'Próxima obra do plano': 'Next build in the plan',
     'Construir {0} {1}': 'Build {0} {1}', 'O jogo ainda não deixa construir: {0}': 'The game does not allow building yet: {0}', 'Mostrar na página': 'Show on the page', 'Recursos prontos: adiciona à fila (linha marcada a verde).': 'Resources ready: add it to the queue (row marked in green).',
@@ -154,9 +154,10 @@ Object.assign(EN, {
       setTimeout(calc, 400);
     } else if (screen === 'barracks' || screen === 'stable' || screen === 'train') {
       document.querySelectorAll('#train_form .tbp-rec, form .tbp-rec').forEach(x => x.remove()); document.querySelectorAll('#train_form tr').forEach(r => { r.style.boxShadow = ''; });
-      const rc = recommend(), here = rc.out.filter(([u]) => screen === 'train' || U[u][4] === screen);
+      const rc = recommend(), tf = document.querySelector('#train_form'), here = rc.out.filter(([u]) => (screen === 'train' || U[u][4] === screen) && (!tf || tf.querySelector('input[name="' + u + '"]')));
       let h = `<table class="vis"><tr><th>${T('Recrutar')}${screen === 'train' ? '' : ` · <a href="${link('train')}">${T('todas as unidades')}</a>`}</th></tr><tr><td>`;
       if (rc.popFree < 5) h += `<span class="warn">${T('População quase cheia.')}</span> <a href="${link('main')}">${T('Sobe a Fazenda')}</a>`;
+      else if (!here.length && rc.full) h += `<span class="ok">${T('Tropas no alvo do modelo para a Fazenda atual.')}</span>`;
       else if (!here.length) h += `<span class="mut">${T('Nada a recrutar agora')}${rc.nb ? T(': reserva para {0} {1}', esc(bName(rc.nb.b)), rc.nb.L) : ''}${screen === 'stable' && +V.buildings.stable >= 3 && researched('light') === false ? T('; cavalaria leve em pesquisa') : ''}.</span>`;
       else h += `${here.map(([u, n]) => uImg(u) + ' <b>' + fmt(n) + '</b>').join(' &nbsp;')} <button class="btn btn-confirm-yes" id="tbp-rf2" type="button">${T('Recrutar')}</button>`;
       h += '</td></tr></table>';
@@ -168,13 +169,24 @@ Object.assign(EN, {
           h += `<table class="vis"><tr><th>${T('Fila noturna até às {0}h', w.e)}</th></tr><tr><td>${uImg('spear')} <b>${2 * nightN}</b> &nbsp;${uImg('sword')} <b>${nightN}</b>${nightN < nq.need ? ` <span class="warn">${T('não chega: falta população ou recursos')}</span>` : ''}${nightN ? ` <button class="btn btn-confirm-yes" id="tbp-nf" type="button">${T('Recrutar')}</button>` : ''}</td></tr></table>`;
         } }
       const cfg = rc.cfg;
-      h += `<details><summary class="mut">${T('Opções do recrutamento')}</summary>${T('Batedores mín.')} <input type="number" id="tbp-rs" value="${cfg.spy}" style="width:46px"> ${T('Leves alvo')} <input type="number" id="tbp-rl" value="${cfg.light}" style="width:46px"> ${T('Lanças:espadas')} <select id="tbp-rm">${['2:1', '1:1', '1:0', '0:1'].map(x => `<option ${x === cfg.mix ? 'selected' : ''}>${x}</option>`).join('')}</select></details>`;
+      const mk = rc.model, mb = modelBase();
+      h += `<table class="vis"><tr><th colspan="4">${T('Modelo de tropas')}</th></tr><tr><td colspan="4"><select id="tbp-rk" style="max-width:100%">${modelList().map(k => `<option value="${k}"${k === mk ? ' selected' : ''}>${esc(T(PROF[k].n))}${k === mb ? ' ' + T('(recomendado)') : ''}</option>`).join('')}<option value="meu"${mk === 'meu' ? ' selected' : ''}>${T('As minhas quantidades')}</option></select>`;
+      if (mk === 'meu') h += `<div style="margin-top:4px">${T('Batedores mín.')} <input type="number" id="tbp-rs" value="${cfg.spy}" style="width:46px"> ${T('Leves alvo')} <input type="number" id="tbp-rl" value="${cfg.light}" style="width:46px"> ${T('Lanças:espadas')} <select id="tbp-rm">${['2:1', '1:1', '1:0', '0:1'].map(x => `<option ${x === cfg.mix ? 'selected' : ''}>${x}</option>`).join('')}</select></div></td></tr>`;
+      else {
+        const nt = modelNote(mk), ms = rc.goals.filter(g => g.miss);
+        h += `${nt ? `<div class="mut">${nt}</div>` : ''}</td></tr><tr><td class="mut">${T('Unidade')}</td><td class="mut">${T('Tens')}</td><td class="mut">${T('Alvo agora')}</td><td class="mut">${T('Fazenda {0}', bMax('farm'))}</td></tr>`;
+        h += rc.goals.map(g => `<tr${g.miss ? ' class="mut"' : ''}><td>${uImg(g.u)} ${uName(g.u)}</td><td>${fmt(g.have)}</td><td>${g.have >= g.goal ? `<span class="ok">${fmt(g.goal)}</span>` : fmt(g.goal)}</td><td>${fmt(g.max)}</td></tr>`).join('');
+        if (ms.length) h += `<tr><td colspan="4" class="mut">${T('Por desbloquear: {0}.', ms.map(g => uName(g.u) + ' (' + esc(g.miss) + ')').join('; '))}</td></tr>`;
+      }
+      h += '</table>';
       el.innerHTML = h;
       const f1 = $('tbp-nf'); if (f1) f1.addEventListener('click', () => fillTrain({ spear: 2 * nightN, sword: nightN }));
       const map = {}; here.forEach(([u, n]) => map[u] = n);
       const f2 = $('tbp-rf2'); if (f2) f2.addEventListener('click', () => fillTrain(map));
-      const saveRec = () => { const c = { spy: Math.max(0, +$('tbp-rs').value || 0), light: Math.max(0, +$('tbp-rl').value || 0), mix: $('tbp-rm').value }; setG('tbp_rec', c); document.querySelectorAll('.tbp-rec').forEach(x => x.remove()); document.querySelectorAll('#train_form tr').forEach(r => { r.style.boxShadow = ''; }); renderCtx(); restoreDet(); render(); };
-      ['tbp-rs', 'tbp-rl', 'tbp-rm'].forEach(i => $(i).addEventListener('change', saveRec));
+      const redo = () => { document.querySelectorAll('.tbp-rec').forEach(x => x.remove()); document.querySelectorAll('#train_form tr').forEach(r => { r.style.boxShadow = ''; }); renderCtx(); restoreDet(); render(); };
+      const saveRec = () => { setG('tbp_rec', { spy: Math.max(0, +$('tbp-rs').value || 0), light: Math.max(0, +$('tbp-rl').value || 0), mix: $('tbp-rm').value }); set('rec_model', 'meu'); redo(); };
+      if (mk === 'meu') ['tbp-rs', 'tbp-rl', 'tbp-rm'].forEach(i => $(i).addEventListener('change', saveRec));
+      $('tbp-rk').addEventListener('change', e => { set('rec_model', e.target.value); redo(); });
       here.forEach(([u, n]) => { const i = document.querySelector('#train_form input[name="' + u + '"]'); if (!i || i.parentNode.querySelector('.tbp-rec')) return; const row = i.closest('tr'); if (row) row.style.boxShadow = 'inset 4px 0 0 #c0392b'; const t = document.createElement('a'); t.className = 'tbp-rec'; t.textContent = T(' recomendado: {0}', n); t.style.cssText = 'cursor:pointer;color:#c0392b;font-weight:bold;white-space:nowrap'; t.title = T('Pôr {0} neste campo', n); t.addEventListener('click', () => { i.value = String(n); ['input', 'keyup', 'change'].forEach(ev => i.dispatchEvent(new Event(ev, { bubbles: true }))); }); i.after(t); });
     } else if (screen === 'main') {
       // ao redesenhar (obra adicionada), tira a marca verde da obra anterior

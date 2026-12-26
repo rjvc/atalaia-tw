@@ -28,7 +28,7 @@
       if (!U[i.name]) return;
       for (let el = i.parentElement; el && el.id !== 'train_form'; el = el.parentElement) {
         if (uIn(el) > 1) break;
-        const m = el.textContent.match(/(\d+)\s*\/\s*(\d+)/); if (m) { tot[i.name] = +m[2]; break; }
+        const m = el.textContent.match(/(\d[\d.]*)\s*\/\s*(\d[\d.]*)/); if (m) { tot[i.name] = +m[2].replace(/\./g, ''); break; }
       }
     });
     const items = queueItems(doc);
@@ -72,7 +72,7 @@
     const qOf = k => { const w = doc.querySelector('#trainqueue_wrap_' + k) || doc.querySelector('[id*="trainqueue"][id*="' + k + '"]'); return queueEnd(w ? queueItems(w) : queueItems(doc).filter(x => U[x.u] && U[x.u][4] === k)); };
     const only = (o, k) => { const t = {}; Object.keys(o).forEach(u => { if (U[u] && U[u][4] === k) t[u] = o[u]; }); return t; };
     const pick = k => ({ t: Date.now(), tot: only(all.tot, k), qEnd: qOf(k), q: only(all.q, k) });
-    return { barracks: pick('barracks'), stable: pick('stable') };
+    return { barracks: pick('barracks'), stable: pick('stable'), garage: pick('garage') };
   }
   // Fila de obras. No computador cada obra é uma linha com a classe buildorder_X; na versão móvel a estrutura pode
   // ser outra, por isso também se reconhece o edifício pelo nome. Sem contentor da fila não se devolve nada

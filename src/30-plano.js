@@ -172,7 +172,8 @@
   // ================= Recrutamento recomendado =================
   const researched = u => { const sm = get('d_smith', null); if (!sm || !sm.lv || !Array.isArray(sm.lv[u])) return null; return sm.lv[u][0] >= 1; };
   function recommend() {
-    const cfg = getG('tbp_rec', { spy: 15, light: 25, mix: '2:1' });
+    let cfg = getG('tbp_rec', { spy: 15, light: 25, mix: '2:1' });
+    const model = modelKey();
     const nb = nextBuildCost(), r = res(), reserve = nb ? nb.c : [0, 0, 0];
     let bud = r.map((x, k) => Math.max(0, x - reserve[k])), pop = +V.pop_max - +V.pop;
     const out = [];
@@ -183,13 +184,22 @@
       out.push([u, n]); bud = bud.map((x, k) => x - n * c[k]); pop -= n * U[u][2];
     };
     const tot = u => (unitTot(u) || 0) + unitQ(u);
+    if (model !== 'meu') {
+      // Todas as unidades do modelo sobem juntas até à mesma fração do alvo, a maior que os recursos e a população pagam
+      const goals = modelGoals(model), can = goals.filter(g => !g.miss), sg = goals.find(g => g.u === 'spy');
+      const at = t => can.map(g => [g.u, Math.max(0, Math.floor(g.goal * t) - g.have)]);
+      const fits = l => [0, 1, 2].every(k => l.reduce((a, [u, n]) => a + n * U[u][1][k], 0) <= bud[k]) && l.reduce((a, [u, n]) => a + n * U[u][2], 0) <= pop;
+      let lo = 0, hi = 1; if (fits(at(1))) lo = 1; else for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (fits(at(m))) lo = m; else hi = m; }
+      cfg = Object.assign({}, cfg, { spy: Math.min(cfg.spy, sg ? sg.goal : cfg.spy) });
+      return { out: at(lo).filter(x => x[1] > 0), cfg, nb, model, goals, full: !can.some(g => g.goal > g.have), popFree: +V.pop_max - +V.pop };
+    }
     if (+V.buildings.stable > 0) take('spy', cfg.spy - tot('spy'));
     if (+V.buildings.stable >= 3 && researched('light') !== false) take('light', cfg.light - tot('light'));
     const [a, b] = cfg.mix.split(':').map(Number);
     const pack = [0, 1, 2].map(k => a * U.spear[1][k] + b * U.sword[1][k]);
     const n = Math.max(0, Math.min(...pack.map((x, k) => x ? Math.floor(bud[k] / x) : Infinity), Math.floor(pop / (a + b || 1))));
     if (n) { if (a) out.push(['spear', a * n]); if (b) out.push(['sword', b * n]); }
-    return { out, cfg, nb, popFree: +V.pop_max - +V.pop };
+    return { out, cfg, nb, model, popFree: +V.pop_max - +V.pop };
   }
   // Recrutar: um toque = uma ordem no jogo. Limpa os outros campos, põe as quantidades e carrega no botão do próprio jogo.
   function fillTrain(map) {

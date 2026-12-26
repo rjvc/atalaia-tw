@@ -543,6 +543,35 @@ console.log('Perfis de aldeia');
   ok(api.genPlan('spy', { tower: 15 }).sum.lv.watchtower === 15, 'perfis: nível da torre escolhido');
   ok(api.worldNotes().some(x => /Torre de vigia ativa/.test(x)) && api.worldNotes().some(x => /Sem igreja/.test(x)), 'perfis: notas do mundo');
 }
+{ // Modelos de tropas no Recrutar
+  const row = (u, a, t) => `<tr><td>${a}/${t}</td><td><input name="${u}" type="text"></td></tr>`;
+  const form = o => `<div id="content_value"><form id="train_form"><table>${Object.entries(o).map(([u, t]) => row(u, t, t)).join('')}</table><input type="submit" class="btn-recruit" value="Recrutar"></form></div>`;
+  const bl = { main: '20', farm: '25', storage: '25', wall: '10', stable: '15', smith: '20', barracks: '20', garage: '5', place: '1', wood: '20', stone: '20', iron: '20' };
+  const big = { wood: 90000, stone: 90000, iron: 90000, storage_max: 100000, pop: 6000, pop_max: 10716, buildings: bl };
+  const go = (m, tot, v, extra) => load({ screen: 'train', body: form(tot), village: Object.assign({}, big, v || {}), store: Object.assign(m ? { rec_model_50001: m } : {}, extra || {}) });
+  const cost = (api, out) => [0, 1, 2].map(k => out.reduce((a, [u, n]) => a + n * api.U[u][1][k], 0));
+  { const { d, api, errs } = go('', { spear: 100, sword: 50, spy: 5, light: 10 });
+    eq([errs, d.getElementById('tbp-rk').value], [[], 'inicio'], 'modelos: por omissão o do início');
+    ok([...d.querySelectorAll('#tbp-rk option')].some(o => /recomendado/.test(o.textContent) && o.value === 'inicio') && !d.querySelector('#tbp-rk option[value="speed"]'), 'modelos: recomendado marcado; Speed só em rondas speed');
+    ok(/Neste mundo: saque limitado/.test(d.getElementById('tbp-ctx').textContent), 'modelos: diz o que o mundo muda');
+    api.WORLD.hauls = false; const a = Object.fromEntries(api.modelW('farm')); api.WORLD.hauls = true; const b = Object.fromEntries(api.modelW('farm')); ok(a.light > b.light, 'modelos: saque limitado baixa as leves', [a, b]);
+    for (const k of Object.keys(api.PROF)) { const w = api.modelW(k), t = w.reduce((x, [, y]) => x + y, 0); ok(w.length && Math.abs(t - 1) < 1e-9 && !w.some(([u]) => /archer/.test(u)), 'modelos: ' + k + ' soma 100% e sem arqueiros', w);
+      const pop = api.modelGoals(k).reduce((x, g) => x + g.goal * api.U[g.u][2], 0); ok(pop > 0 && pop <= 10716 * 0.95, 'modelos: ' + k + ' cabe na fazenda', pop); } }
+  { const { d, api, errs, store } = go('off', { spear: 0, sword: 0, axe: 500, spy: 20, light: 100, ram: 10, catapult: 0 });
+    eq(errs, [], 'modelos ofensiva: sem erros'); const r = api.recommend(), o = Object.fromEntries(r.out);
+    ok(o.axe > 0 && o.light > 0 && o.ram > 0 && !o.spear && !o.sword, 'modelos ofensiva: machados, leves e aríetes, sem defesa', r.out);
+    ok(cost(api, r.out).every(x => x <= 90000) && r.out.reduce((a, [u, n]) => a + n * api.U[u][2], 0) <= 4716, 'modelos ofensiva: cabe nos recursos e na população', r.out);
+    ok(store['pt119:d_garage_50001'] && store['pt119:d_garage_50001'].tot.ram === 10, 'modelos: total de aríetes lido no Recrutar');
+    let sub = null; d.addEventListener('submit', e => { e.preventDefault(); sub = d.querySelector('input[name=axe]').value; }, true); d.getElementById('tbp-rf2').click(); eq(sub, String(o.axe), 'modelos ofensiva: um toque preenche e envia o recrutamento');
+    const s = d.getElementById('tbp-rk'); s.value = 'def'; s.dispatchEvent(new d.defaultView.Event('change')); eq([store['pt119:rec_model_50001'], api.recommend().model], ['def', 'def'], 'modelos: a escolha fica guardada na aldeia');
+    s.value = 'x'; const s2 = d.getElementById('tbp-rk'); s2.value = 'meu'; s2.dispatchEvent(new d.defaultView.Event('change')); ok(d.getElementById('tbp-rs') && d.getElementById('tbp-rm'), 'modelos: as minhas quantidades mostra os campos'); }
+  { const { d, api } = go('def', { spear: 10, sword: 10, spy: 5, light: 0 }, { buildings: Object.assign({}, bl, { stable: '3', smith: '5' }) });
+    ok(!api.recommend().out.some(([u]) => u === 'heavy') && /Por desbloquear: Cavalaria pesada \(Estábulo 10, Ferreiro 15\)/.test(d.getElementById('tbp-ctx').textContent), 'modelos: pesada só depois dos requisitos', d.getElementById('tbp-ctx').textContent); }
+  { const { d, api } = go('off', { spear: 0, sword: 0, spy: 100, light: 0 }); ok(!api.recommend().out.some(([u]) => /axe|ram/.test(u)), 'modelos: sem pesquisa não sugere', api.recommend().out); ok(/pesquisa no Ferreiro/.test(d.getElementById('tbp-ctx').textContent), 'modelos: diz que falta a pesquisa'); }
+  { const { d, api } = go('coin', { spear: 9900, sword: 8100, spy: 50 }, { pop: 10500 }); eq(api.recommend().out, [], 'modelos: alvo cumprido não recruta'); ok(/no alvo do modelo/.test(d.getElementById('tbp-ctx').textContent), 'modelos: diz que o alvo está cumprido'); }
+  { const { d, api } = go('', { spear: 10, sword: 10, spy: 5, light: 0 }, null, { tbp_rec: { spy: 30, light: 40, mix: '1:1' } }); eq([api.modelKey(), d.getElementById('tbp-rs').value], ['meu', '30'], 'modelos: quem já tinha quantidades próprias mantém-nas'); }
+  eq(go('naoexiste', { spear: 1 }).api.modelKey(), 'inicio', 'modelos: escolha estragada volta ao recomendado');
+}
 { // Mundo com arqueiros, igreja, pacotes e sem torre
   const cfg = fx('get_config.xml').replace('<archer>0</archer>', '<archer>1</archer>').replace('<church>0</church>', '<church>1</church>').replace('<watchtower>1</watchtower>', '<watchtower>0</watchtower>').replace('<gold>1</gold>', '<gold>0</gold>');
   const ui = fx('get_unit_info.xml').replace('</spear>', '</spear><archer><build_time>800</build_time><pop>1</pop><speed>20</speed><attack>15</attack><defense>50</defense><defense_cavalry>40</defense_cavalry><defense_archer>5</defense_archer><carry>10</carry></archer><marcher><build_time>1500</build_time><pop>5</pop><speed>10</speed><attack>120</attack><defense>40</defense><defense_cavalry>30</defense_cavalry><defense_archer>50</defense_archer><carry>50</carry></marcher>');
@@ -553,6 +582,7 @@ console.log('Perfis de aldeia');
   ok(def.sum.army.archer > 1000 && def.sum.lv.church === 2 && !def.sum.lv.watchtower, 'perfis mundo 2: defensiva com arqueiros e igreja, sem torre', [def.sum.army, def.sum.lv.church]);
   ok(def.sum.pop <= def.sum.cap && def.sum.pop > 0.9 * def.sum.cap, 'perfis mundo 2: igreja conta na população', [def.sum.pop, def.sum.cap]);
   ok(off.sum.army.marcher > 0 && !off.steps.some(x => /^church/.test(x.b)), 'perfis mundo 2: ofensiva com arqueiros a cavalo');
+  const mw = k => Object.fromEntries(api.modelW(k)); ok(mw('off').marcher > 0 && mw('def').archer > mw('def').spear && mw('def').sword > mw('def').spear, 'modelos mundo 2: arqueiros a cavalo no ataque, espadas e arqueiros na defesa', [mw('off'), mw('def')]);
   ok(ini.sum.lv.church_f === 1 && !def.sum.lv.church_f, 'perfis mundo 2: primeira igreja só na aldeia inicial');
   ok(coin.sum.lv.snob === 3, 'perfis mundo 2: Academia até ao máximo com pacotes', coin.sum.lv.snob);
   const ns = ini.steps.findIndex(x => x.u === 'snob'); ok(/pacotes/.test(ini.steps[ns - 1].txt), 'perfis mundo 2: pacotes antes do nobre');

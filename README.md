@@ -128,6 +128,13 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.2.5
 - Assistente de Saque: o painel mostra logo os leves em casa e para quantos envios do modelo A chegam, e atualiza a cada envio. Lê a tabela de tropas do próprio jogo (no telemóvel escondida em "Gerir modelos"); sem ela, usa os dados da busca. Nada é pedido ao servidor.
 
+## 6.5.0
+- Recrutar: modelos de tropas predefinidos (início, ofensiva, defensiva, apoio, batedores, saque, moedas, nobres e, em rondas speed, Speed). Cada modelo adapta-se ao mundo: arqueiros, saque limitado, busca e velocidade.
+- A tabela mostra o que tens, o alvo para a Fazenda atual e o alvo com a Fazenda no máximo, e o que falta desbloquear. A sugestão de recrutamento segue o modelo, sem gastar o reservado para a próxima obra.
+- A escolha é por aldeia. "As minhas quantidades" mantém os batedores, as leves e a proporção escritos à mão; quem já os tinha alterado continua com eles.
+- Os perfis Ofensiva, Defensiva, Saque e Nobres do Plano usam as mesmas proporções.
+- Recrutar: lê também aríetes e catapultas.
+
 ## 6.4.1
 - Edifício principal: na próxima obra do plano, o custo dos recursos que ainda faltam aparece a vermelho e volta à cor normal assim que chegam.
 

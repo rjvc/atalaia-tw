@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.4.1
+// @version      6.5.0
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -160,6 +160,7 @@
     tbp_villages: d => isObj(d) && Object.values(d).every(x => isObj(x) && isNum(x.x) && isNum(x.y)),
     tbp_pos: d => isObj(d) && isNum(d.x) && isNum(d.y), tbp_size: d => isObj(d) && isNum(d.w) && isNum(d.h) && d.w > 100 && d.h > 60,
     tbp_rec: d => isObj(d) && isNum(d.spy) && isNum(d.light) && /^\d+:\d+$/.test(d.mix),
+    rec_model: x => typeof x === 'string', d_garage: d => isObj(d) && isObj(d.tot),
     tbp_scav_cfg: d => isObj(d) && isObj(d.use) && /^(max|alvo)$/.test(d.mode), tbp_every: isNum, tbp_lang: x => x === 'pt' || x === 'en', night: d => isObj(d) && isNum(d.s) && isNum(d.e),
     tbp_auto: x => typeof x === 'boolean', tbp_min: x => typeof x === 'boolean', tbp_tab: x => typeof x === 'string',
     acc: d => isObj(d) && isNum(d.t) && isObj(d.v) && Object.values(d.v).every(x => isObj(x) && isNum(x.x) && isNum(x.y)),
@@ -309,7 +310,7 @@
       if (!U[i.name]) return;
       for (let el = i.parentElement; el && el.id !== 'train_form'; el = el.parentElement) {
         if (uIn(el) > 1) break;
-        const m = el.textContent.match(/(\d+)\s*\/\s*(\d+)/); if (m) { tot[i.name] = +m[2]; break; }
+        const m = el.textContent.match(/(\d[\d.]*)\s*\/\s*(\d[\d.]*)/); if (m) { tot[i.name] = +m[2].replace(/\./g, ''); break; }
       }
     });
     const items = queueItems(doc);
@@ -353,7 +354,7 @@
     const qOf = k => { const w = doc.querySelector('#trainqueue_wrap_' + k) || doc.querySelector('[id*="trainqueue"][id*="' + k + '"]'); return queueEnd(w ? queueItems(w) : queueItems(doc).filter(x => U[x.u] && U[x.u][4] === k)); };
     const only = (o, k) => { const t = {}; Object.keys(o).forEach(u => { if (U[u] && U[u][4] === k) t[u] = o[u]; }); return t; };
     const pick = k => ({ t: Date.now(), tot: only(all.tot, k), qEnd: qOf(k), q: only(all.q, k) });
-    return { barracks: pick('barracks'), stable: pick('stable') };
+    return { barracks: pick('barracks'), stable: pick('stable'), garage: pick('garage') };
   }
   // Fila de obras. No computador cada obra é uma linha com a classe buildorder_X; na versão móvel a estrutura pode
   // ser outra, por isso também se reconhece o edifício pelo nome. Sem contentor da fila não se devolve nada
@@ -490,7 +491,7 @@
   if (![5, 10, 15, 30].includes(getG('tbp_every', 15))) setG('tbp_every', 15); // valores antigos (1 a 3 min) eram pedidos a mais
   // Ecrã atual: volta a ler sempre que a página muda (obras, recrutamento, busca), sem pedir nada ao servidor
   {
-    const live = { market: () => { if (mode === 'own_offer') { const of = parseOffers(document); if (of) { of.mt = of.t; set('d_offers', of); } return; } const m = parseMerch(document), o0 = get('d_offers', null); if (m && (!o0 || JSON.stringify(o0.m) !== JSON.stringify(m) || Date.now() - (o0.mt || 0) > 300000)) set('d_offers', Object.assign({ t: 0, list: [] }, o0 || {}, { m, mt: Date.now() })); }, train: () => { const v = parseTrainSplit(document); if (v) { set('d_barracks', v.barracks); if (+V.buildings.stable > 0) set('d_stable', v.stable); } }, main: () => { const v = parseMain(document); if (v) { set('d_main', v); set('queue', v.q); } }, barracks: () => { const v = parseTrain(document); if (v) set('d_barracks', v); }, stable: () => { const v = parseTrain(document); if (v) set('d_stable', v); }, smith: () => { const v = parseSmith(document.documentElement.innerHTML, document); if (v) set('d_smith', v); }, overview: () => set('d_cmds', parseCmds(document)) };
+    const live = { market: () => { if (mode === 'own_offer') { const of = parseOffers(document); if (of) { of.mt = of.t; set('d_offers', of); } return; } const m = parseMerch(document), o0 = get('d_offers', null); if (m && (!o0 || JSON.stringify(o0.m) !== JSON.stringify(m) || Date.now() - (o0.mt || 0) > 300000)) set('d_offers', Object.assign({ t: 0, list: [] }, o0 || {}, { m, mt: Date.now() })); }, train: () => { const v = parseTrainSplit(document); if (v) { set('d_barracks', v.barracks); if (+V.buildings.stable > 0) set('d_stable', v.stable); if (+V.buildings.garage > 0) set('d_garage', v.garage); } }, main: () => { const v = parseMain(document); if (v) { set('d_main', v); set('queue', v.q); } }, barracks: () => { const v = parseTrain(document); if (v) set('d_barracks', v); }, stable: () => { const v = parseTrain(document); if (v) set('d_stable', v); }, smith: () => { const v = parseSmith(document.documentElement.innerHTML, document); if (v) set('d_smith', v); }, overview: () => set('d_cmds', parseCmds(document)) };
     // Busca: os dados vêm no código da página e mostram o estado de quando a página abriu. Lê-se só ao abrir;
     // os envios seguintes atualizam pela resposta do jogo (abaixo), senão regravava dados velhos como se fossem novos.
     // O mesmo no Ferreiro (níveis no código da página): lê-se ao abrir e, depois de uma pesquisa, uma leitura da página.
@@ -867,7 +868,8 @@
   // ================= Recrutamento recomendado =================
   const researched = u => { const sm = get('d_smith', null); if (!sm || !sm.lv || !Array.isArray(sm.lv[u])) return null; return sm.lv[u][0] >= 1; };
   function recommend() {
-    const cfg = getG('tbp_rec', { spy: 15, light: 25, mix: '2:1' });
+    let cfg = getG('tbp_rec', { spy: 15, light: 25, mix: '2:1' });
+    const model = modelKey();
     const nb = nextBuildCost(), r = res(), reserve = nb ? nb.c : [0, 0, 0];
     let bud = r.map((x, k) => Math.max(0, x - reserve[k])), pop = +V.pop_max - +V.pop;
     const out = [];
@@ -878,13 +880,22 @@
       out.push([u, n]); bud = bud.map((x, k) => x - n * c[k]); pop -= n * U[u][2];
     };
     const tot = u => (unitTot(u) || 0) + unitQ(u);
+    if (model !== 'meu') {
+      // Todas as unidades do modelo sobem juntas até à mesma fração do alvo, a maior que os recursos e a população pagam
+      const goals = modelGoals(model), can = goals.filter(g => !g.miss), sg = goals.find(g => g.u === 'spy');
+      const at = t => can.map(g => [g.u, Math.max(0, Math.floor(g.goal * t) - g.have)]);
+      const fits = l => [0, 1, 2].every(k => l.reduce((a, [u, n]) => a + n * U[u][1][k], 0) <= bud[k]) && l.reduce((a, [u, n]) => a + n * U[u][2], 0) <= pop;
+      let lo = 0, hi = 1; if (fits(at(1))) lo = 1; else for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (fits(at(m))) lo = m; else hi = m; }
+      cfg = Object.assign({}, cfg, { spy: Math.min(cfg.spy, sg ? sg.goal : cfg.spy) });
+      return { out: at(lo).filter(x => x[1] > 0), cfg, nb, model, goals, full: !can.some(g => g.goal > g.have), popFree: +V.pop_max - +V.pop };
+    }
     if (+V.buildings.stable > 0) take('spy', cfg.spy - tot('spy'));
     if (+V.buildings.stable >= 3 && researched('light') !== false) take('light', cfg.light - tot('light'));
     const [a, b] = cfg.mix.split(':').map(Number);
     const pack = [0, 1, 2].map(k => a * U.spear[1][k] + b * U.sword[1][k]);
     const n = Math.max(0, Math.min(...pack.map((x, k) => x ? Math.floor(bud[k] / x) : Infinity), Math.floor(pop / (a + b || 1))));
     if (n) { if (a) out.push(['spear', a * n]); if (b) out.push(['sword', b * n]); }
-    return { out, cfg, nb, popFree: +V.pop_max - +V.pop };
+    return { out, cfg, nb, model, popFree: +V.pop_max - +V.pop };
   }
   // Recrutar: um toque = uma ordem no jogo. Limpa os outros campos, põe as quantidades e carrega no botão do próprio jogo.
   function fillTrain(map) {
@@ -1029,6 +1040,12 @@
     'Speed (farm e nobres)': 'Speed (farming and noblemen)',
     'Rondas speed: leves a farmar desde cedo e sem parar (rendem mais do que subir minas), minas só o essencial, Academia e nobres o mais depressa possível para conquistar as bárbaras próximas.': 'Speed rounds: light cavalry farming from early on and non-stop (they yield more than upgrading mines), mines only as needed, Academy and noblemen as fast as possible to conquer nearby barbarian villages.',
     'Ronda speed (velocidade {0}): usa o perfil Speed. Farma com leves sem parar desde o início; as minas sobem só o essencial e o resto vai para a Academia e os nobres.': 'Speed round (speed {0}): use the Speed profile. Farm with light cavalry non-stop from the start; mines only as needed and the rest goes to the Academy and noblemen.',
+    'pesquisa no Ferreiro': 'research in the Smithy', 'total por ler': 'total not read yet',
+    'com arqueiros a cavalo no lugar de parte das leves': 'with mounted archers replacing part of the light cavalry', 'sem arqueiros a cavalo': 'no mounted archers',
+    'com arqueiros: mais espadas e arqueiros, menos lanças': 'with archers: more swordsmen and archers, fewer spear fighters', 'sem arqueiros: lanças e espadas quase a meias': 'no archers: spear fighters and swordsmen almost half and half',
+    'saque limitado: menos leves': 'limited looting: less light cavalry', 'saque sem limite: mais leves': 'unlimited looting: more light cavalry',
+    'busca ativa: lanças e espadas para a busca': 'scavenging active: spear fighters and swordsmen for scavenging', 'sem busca: quase só leves': 'no scavenging: almost only light cavalry',
+    'ronda speed: quase só leves': 'speed round: almost only light cavalry', 'Neste mundo: {0}.': 'In this world: {0}.',
     'Primeira aldeia: minas, defesa que também faz busca, leves para farmar, Academia e o primeiro nobre.': 'First village: mines, defence that also scavenges, light cavalry for farming, Academy and the first nobleman.',
     'Machados, leves e aríetes a encher a fazenda: limpa aldeias e abre caminho aos nobres. Fica longe da fronteira.': 'Axemen, light cavalry and rams filling the farm: clears villages and opens the way for noblemen. Stays away from the border.',
     'Lanças e espadas (e arqueiros, se o mundo os tiver) com alguma pesada: aguenta e apoia a fronteira.': 'Spear fighters and swordsmen (and archers, if the world has them) with some heavy cavalry: holds and supports the border.',
@@ -1083,45 +1100,49 @@
   const storCap = L => Math.round(1000 * 1.2294934 ** ((L || 1) - 1));
   const bOk = b => !!B[b] && (/^church/.test(b) ? !!WORLD.church && (!WORLD.builds || WORLD.builds.includes(b)) : HASB(b)) && (b !== 'watchtower' || !!WORLD.watchtower) && (b !== 'statue' || HAS('knight'));
   const R3 = L => [['wood', L], ['stone', L], ['iron', L]];
-  // w: proporção da população das tropas finais (só as unidades que o mundo tem, normalizadas); s: parte das tropas
+  // As proporções vêm de composições publicadas por jogadores (ofensiva: cerca de 6000 machados, 3000 leves, 220 a 300
+  // aríetes, com 750 arqueiros a cavalo no lugar de leves onde existem; defesa com arqueiros: 1 lança, 2 espadas, 2 arqueiros).
+  // Sem arqueiros, lanças e espadas defendem o mesmo por população contra essa ofensiva e as lanças custam menos.
+  // m, fm: proporção e fixas do modelo de tropas do Recrutar nos perfis sem w (os outros usam w e fx).
+  // w: proporção da população das tropas finais (só as unidades que o mundo tem, normalizadas), conforme o mundo; s: parte das tropas
   // finais a ter no fim de cada fase; u: quantidades fixas; fx: fixas, pedidas na 2.ª fase; tw: torre de vigia por omissão
   const PROF = {
-    inicio: { n: 'Início até ao 1.º nobre', d: 'Primeira aldeia: minas, defesa que também faz busca, leves para farmar, Academia e o primeiro nobre.', ph: [
+    inicio: { n: 'Início até ao 1.º nobre', d: 'Primeira aldeia: minas, defesa que também faz busca, leves para farmar, Academia e o primeiro nobre.', m: () => ({ spear: 0.5, sword: 0.3, archer: 0.15, light: WORLD.hauls ? 0.12 : 0.25 }), fm: { spy: 100 }, ph: [
       { b: [...R3(10), ['farm', 8], ['storage', 10], ['main', 10], ['barracks', 5], ['wall', 10], ['smith', 5], ['market', 3], ['stable', 3]], u: { spear: 100, sword: 50, spy: 10, light: 25 } },
       { b: [...R3(16), ['farm', 15], ['storage', 15], ['main', 15], ['barracks', 10], ['wall', 15], ['stable', 5]], u: { spear: 250, sword: 150, spy: 20, light: 50 } },
       { b: [...R3(20), ['main', 20], ['smith', 20], ['market', 10], ['farm', 20], ['storage', 20], ['wall', 20]], u: { spear: 400, sword: 250, archer: 200 } },
       { b: [['snob', 1]], u: { snob: 1 } }] },
-    off: { n: 'Ofensiva (full)', d: 'Machados, leves e aríetes a encher a fazenda: limpa aldeias e abre caminho aos nobres. Fica longe da fronteira.', w: { axe: 0.35, light: 0.5, marcher: 0.1, ram: 0.07 }, fx: { spy: 100, catapult: 50 }, ph: [
+    off: { n: 'Ofensiva (full)', d: 'Machados, leves e aríetes a encher a fazenda: limpa aldeias e abre caminho aos nobres. Fica longe da fronteira.', w: () => HAS('marcher') ? { axe: 0.31, light: 0.45, marcher: 0.18, ram: 0.055 } : { axe: 0.31, light: 0.63, ram: 0.055 }, fx: { spy: 100, catapult: 50 }, ph: [
       { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 10], ['smith', 10], ['wall', 10], ['market', 5], ['stable', 5]], s: 0.1 },
       { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['barracks', 20], ['stable', 15], ['smith', 20], ['garage', 5], ['wall', 15], ['market', 10]], s: 0.4 },
       { b: [...R3(26), ['farm', 30], ['storage', 25], ['barracks', 25], ['stable', 20], ['garage', 10], ['wall', 20]], s: 1 }] },
-    def: { n: 'Defensiva', d: 'Lanças e espadas (e arqueiros, se o mundo os tiver) com alguma pesada: aguenta e apoia a fronteira.', w: { spear: 0.35, sword: 0.3, archer: 0.25, heavy: 0.1 }, fx: { spy: 200 }, tw: 5, ph: [
+    def: { n: 'Defensiva', d: 'Lanças e espadas (e arqueiros, se o mundo os tiver) com alguma pesada: aguenta e apoia a fronteira.', w: () => HAS('archer') ? { spear: 0.2, sword: 0.35, archer: 0.35, heavy: 0.1 } : { spear: 0.48, sword: 0.4, heavy: 0.12 }, fx: { spy: 200 }, tw: 5, ph: [
       { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 10], ['smith', 5], ['wall', 15], ['market', 5]], s: 0.15 },
       { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['barracks', 20], ['smith', 15], ['stable', 10], ['wall', 20], ['market', 10], ['watchtower', 'T']], s: 0.5 },
       { b: [...R3(26), ['farm', 30], ['storage', 25], ['barracks', 25], ['stable', 15]], s: 1 }] },
-    apoio: { n: 'Apoio rápido (pesada)', d: 'Cavalaria pesada com lanças e espadas: defesa que chega depressa a quem é atacado.', w: { heavy: 0.6, spear: 0.2, sword: 0.2, archer: 0.1 }, fx: { spy: 100 }, ph: [
+    apoio: { n: 'Apoio rápido (pesada)', d: 'Cavalaria pesada com lanças e espadas: defesa que chega depressa a quem é atacado.', w: () => ({ heavy: 0.6, spear: 0.2, sword: 0.2, archer: 0.1 }), fx: { spy: 100 }, ph: [
       { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 5], ['smith', 10], ['wall', 15], ['market', 5], ['stable', 5]], s: 0.1 },
       { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['stable', 15], ['smith', 20], ['barracks', 15], ['wall', 20], ['market', 10]], s: 0.45 },
       { b: [...R3(26), ['farm', 30], ['storage', 25], ['stable', 20]], s: 1 }] },
-    spy: { n: 'Batedores', d: 'Muitos batedores: espia o inimigo, mata os batedores dele e vigia a fronteira. Leva defesa para se aguentar.', w: { spy: 0.55, spear: 0.25, sword: 0.2, archer: 0.1 }, tw: 10, ph: [
+    spy: { n: 'Batedores', d: 'Muitos batedores: espia o inimigo, mata os batedores dele e vigia a fronteira. Leva defesa para se aguentar.', w: () => ({ spy: 0.55, spear: 0.25, sword: 0.2, archer: 0.1 }), tw: 10, ph: [
       { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 5], ['smith', 5], ['wall', 15], ['market', 5], ['stable', 5]], s: 0.15 },
       { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['stable', 15], ['wall', 20], ['market', 10], ['watchtower', 'T']], s: 0.5 },
       { b: [...R3(26), ['farm', 30], ['storage', 25], ['stable', 20], ['barracks', 15]], s: 1 }] },
-    farm: { n: 'Saque (farm)', d: 'Leves para o Assistente de Saque e lanças e espadas para a busca: recursos para as outras aldeias.', w: { light: 0.5, spear: 0.25, sword: 0.2, marcher: 0.05, archer: 0.05 }, fx: { spy: 50 }, ph: [
+    farm: { n: 'Saque (farm)', d: 'Leves para o Assistente de Saque e lanças e espadas para a busca: recursos para as outras aldeias.', w: () => !WORLD.scav ? { light: 0.8, spear: 0.1, sword: 0.1 } : WORLD.hauls ? { light: 0.3, spear: 0.4, sword: 0.3 } : { light: 0.6, spear: 0.22, sword: 0.18 }, fx: { spy: 50 }, ph: [
       { b: [...R3(12), ['farm', 8], ['storage', 12], ['main', 10], ['barracks', 5], ['smith', 5], ['stable', 5], ['wall', 10], ['market', 3]], s: 0.15 },
       { b: [...R3(20), ['farm', 20], ['storage', 20], ['main', 15], ['stable', 15], ['barracks', 15], ['wall', 20], ['market', 10]], s: 0.5 },
       { b: [...R3(25), ['farm', 30], ['storage', 25], ['stable', 20], ['main', 20]], s: 1 }] },
-    coin: { n: 'Moedas (cunhagem)', d: 'Minas e Armazém no máximo, Mercado alto para receber recursos e Academia para cunhar. Pouca tropa, só defesa.', ph: [
+    coin: { n: 'Moedas (cunhagem)', d: 'Minas e Armazém no máximo, Mercado alto para receber recursos e Academia para cunhar. Pouca tropa, só defesa.', m: () => HAS('archer') ? { spear: 0.25, sword: 0.35, archer: 0.4 } : { spear: 0.55, sword: 0.45 }, fm: { spy: 100 }, ph: [
       { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 5], ['smith', 5], ['wall', 15], ['market', 5]], u: { spear: 200, sword: 200, spy: 20 } },
       { b: [...R3(22), ['main', 20], ['smith', 20], ['market', 10], ['storage', 25], ['farm', 20], ['wall', 20], ['snob', 99]], u: { spear: 600, sword: 600, archer: 300 } },
       { b: [...R3(30), ['storage', 30], ['market', 25], ['farm', 25]], u: { spear: 1000, sword: 1000, archer: 500, spy: 50 } }] },
-    nobre: { n: 'Nobres (conquista)', d: 'Academia e um trem de 4 nobres com escolta de machados e leves. Os nobres saem daqui depois da limpeza.', w: { axe: 0.45, light: 0.45, marcher: 0.1 }, fx: { spy: 50 }, ph: [
+    nobre: { n: 'Nobres (conquista)', d: 'Academia e um trem de 4 nobres com escolta de machados e leves. Os nobres saem daqui depois da limpeza.', w: () => HAS('marcher') ? { axe: 0.35, light: 0.5, marcher: 0.15 } : { axe: 0.35, light: 0.65 }, fx: { spy: 50 }, ph: [
       { b: [...R3(15), ['farm', 10], ['storage', 15], ['main', 10], ['barracks', 10], ['smith', 10], ['wall', 10], ['market', 5], ['stable', 5]], s: 0.1 },
       { b: [...R3(22), ['farm', 20], ['storage', 22], ['main', 20], ['smith', 20], ['market', 10], ['snob', 99], ['barracks', 15], ['stable', 15], ['wall', 15]], s: 0.4, u: { snob: 1 } },
       { b: [...R3(26), ['farm', 30], ['storage', 25], ['barracks', 20], ['stable', 20], ['wall', 20]], s: 1, u: { snob: 4 } }] },
     // Rondas speed: o tempo de jogo é curto e as obras acabam depressa. O recurso vem do farm com leves (sem parar), não das
     // minas; as minas sobem pouco e cedo, o resto vai para a Academia e para nobres que conquistam as bárbaras próximas.
-    speed: { n: 'Speed (farm e nobres)', d: 'Rondas speed: leves a farmar desde cedo e sem parar (rendem mais do que subir minas), minas só o essencial, Academia e nobres o mais depressa possível para conquistar as bárbaras próximas.', ph: [
+    speed: { n: 'Speed (farm e nobres)', d: 'Rondas speed: leves a farmar desde cedo e sem parar (rendem mais do que subir minas), minas só o essencial, Academia e nobres o mais depressa possível para conquistar as bárbaras próximas.', m: () => ({ light: 0.8, axe: 0.12, spear: 0.08 }), fm: { spy: 50 }, ph: [
       { b: [...R3(5), ['farm', 6], ['storage', 8], ['main', 10], ['barracks', 3], ['smith', 5], ['stable', 3], ['market', 2], ['wall', 3]], u: { spear: 20, spy: 5, light: 40 } },
       { b: [['farm', 12], ['storage', 15], ['stable', 10]], u: { light: 150, spy: 15 } },
       { b: [['main', 20], ['smith', 20], ['market', 10], ...R3(10), ['farm', 18], ['storage', 20], ['wall', 10]], u: { light: 250 } },
@@ -1183,12 +1204,46 @@
     };
     let fin = null;
     if (P.w) { // tropas finais: a população livre da fazenda máxima, repartida pela proporção do perfil
-      const r0 = run(null), ws = Object.entries(P.w).filter(([u]) => U[u] && HAS(u) && Object.keys(REQU[u] || {}).every(bOk)), tw = ws.reduce((a, [, x]) => a + x, 0);
+      const r0 = run(null), ws = Object.entries(P.w()).filter(([u]) => U[u] && HAS(u) && Object.keys(REQU[u] || {}).every(bOk)), tw = ws.reduce((a, [, x]) => a + x, 0);
       const free = farmCap(bMax('farm')) * 0.95 - r0.pop + ws.reduce((a, [u]) => a + (r0.army[u] || 0) * U[u][2], 0);
       fin = {}; ws.forEach(([u, x]) => { const n = Math.floor(free * x / tw / U[u][2] / 10) * 10; if (n > 0) fin[u] = n; });
     }
     const r = run(fin);
     return { profile: key, steps: r.steps, sum: { lv: r.lv, army: r.army, pop: r.pop, cap: r.cap, tower: TW, church: C, first } };
+  }
+  // ================= Modelos de tropas (Recrutar) =================
+  // Um modelo por perfil: a parte de cada unidade na população livre para tropas. O alvo acompanha a Fazenda atual, por isso
+  // as proporções estão certas em qualquer fase. Escolha por aldeia; 'meu' = as quantidades escritas pelo jogador.
+  const modelBase = () => PROF[plan.profile] ? plan.profile : WORLD.speed >= 50 ? 'speed' : 'inicio';
+  const modelKey = () => { const k = get('rec_model', null); return k === 'meu' || PROF[k] ? k : getG('tbp_rec', null) ? 'meu' : modelBase(); };
+  const modelList = () => Object.keys(PROF).filter(k => k !== 'speed' || WORLD.speed >= 50 || modelKey() === 'speed' || modelBase() === 'speed');
+  const modelW = k => { const P = PROF[k], w = Object.entries((P.w || P.m)()).filter(([u, x]) => x > 0 && U[u] && HAS(u)), t = w.reduce((a, [, x]) => a + x, 0); return w.map(([u, x]) => [u, x / t]); };
+  // O que falta para recrutar uma unidade: edifícios, pesquisa ou a leitura do total. '' = já se pode
+  function unitMiss(u) {
+    const nd = Object.entries(REQU[u] || {}).filter(([b, L]) => (+V.buildings[b] || 0) < L); if (nd.length) return nd.map(([b, L]) => bName(b) + ' ' + L).join(', ');
+    const d = get('d_' + U[u][4], null);
+    if (researched(u) === false || (d && (U[u][4] === 'garage' || Object.keys(d.tot).length) && !isNum(d.tot[u]))) return T('pesquisa no Ferreiro');
+    return !d && U[u][4] === 'garage' ? T('total por ler') : '';
+  }
+  const modelMax = {};
+  function modelGoals(k) {
+    const P = PROF[k], W0 = modelW(k), F = Object.entries((P.w ? P.fx : P.fm) || {}).filter(([u]) => U[u] && HAS(u) && !W0.some(x => x[0] === u));
+    const have = u => (unitTot(u) || 0) + unitQ(u), us = [...W0.map(x => x[0]), ...F.map(x => x[0])], fc = farmCap(bMax('farm'));
+    const split = (free, cap) => { const o = {}; F.forEach(([u, n]) => { o[u] = Math.max(u === 'spy' ? 15 : 0, Math.round(n * Math.min(1, cap / fc))); free -= o[u] * U[u][2]; }); W0.forEach(([u, x]) => { o[u] = Math.max(0, Math.floor(free * x / U[u][2])); }); return o; };
+    // população livre para tropas: a da Fazenda menos 5% de folga e tudo o que não é tropa do modelo (edifícios, outras unidades)
+    const cap = +V.pop_max, now = split(Math.max(0, cap * 0.95 - +V.pop + us.reduce((a, u) => a + have(u) * U[u][2], 0)), cap);
+    if (!modelMax[k]) { const lv = genPlan(k, {}).sum.lv; modelMax[k] = split(fc * 0.95 - Object.entries(lv).reduce((a, [b, L]) => a + bPopAt(b, L), 0), fc); }
+    return us.map(u => ({ u, have: have(u), goal: now[u], max: modelMax[k][u], miss: unitMiss(u) }));
+  }
+  // O que este mundo muda no modelo
+  function modelNote(k) {
+    const o = [];
+    if (/^(off|nobre)$/.test(k)) o.push(HAS('marcher') ? T('com arqueiros a cavalo no lugar de parte das leves') : T('sem arqueiros a cavalo'));
+    if (/^(def|coin)$/.test(k)) o.push(HAS('archer') ? T('com arqueiros: mais espadas e arqueiros, menos lanças') : T('sem arqueiros: lanças e espadas quase a meias'));
+    if (/^(farm|inicio)$/.test(k)) o.push(WORLD.hauls ? T('saque limitado: menos leves') : T('saque sem limite: mais leves'));
+    if (k === 'farm') o.push(WORLD.scav ? T('busca ativa: lanças e espadas para a busca') : T('sem busca: quase só leves'));
+    if (k === 'speed') o.push(T('ronda speed: quase só leves'));
+    return o.length ? T('Neste mundo: {0}.', o.join('; ')) : '';
   }
   // O que o mundo tem e o que isso muda no jogo. Só frases com efeito prático.
   function worldNotes() {
@@ -2302,7 +2357,7 @@ Object.assign(EN, {
     'Recrutar': 'Recruit', 'todas as unidades': 'all units', 'População quase cheia.': 'Population almost full.', 'Sobe a Fazenda': 'Upgrade the Farm',
     'Nada a recrutar agora': 'Nothing to recruit now', ': reserva para {0} {1}': ': saving for {0} {1}', '; cavalaria leve em pesquisa': '; light cavalry being researched',
     'Fila noturna até às {0}h': 'Night queue until {0}:00', 'não chega: falta população ou recursos': 'not enough: lacking population or resources',
-    'Opções do recrutamento': 'Recruitment options', 'Batedores mín.': 'Min. scouts', 'Leves alvo': 'Light cavalry target', 'Lanças:espadas': 'Spears:swords',
+    'Modelo de tropas': 'Troop template', '(recomendado)': '(recommended)', 'As minhas quantidades': 'My own amounts', 'Tens': 'You have', 'Alvo agora': 'Target now', 'Fazenda {0}': 'Farm {0}', 'Por desbloquear: {0}.': 'To unlock: {0}.', 'Tropas no alvo do modelo para a Fazenda atual.': 'Troops at the template target for the current Farm.', 'Batedores mín.': 'Min. scouts', 'Leves alvo': 'Light cavalry target', 'Lanças:espadas': 'Spears:swords',
     ' recomendado: {0}': ' recommended: {0}', 'Pôr {0} neste campo': 'Put {0} in this field',
     'Plano': 'Plan', 'Sem obras pendentes no plano. Pede o próximo.': 'No pending builds in the plan. Ask for the next one.', 'Próxima obra do plano': 'Next build in the plan',
     'Construir {0} {1}': 'Build {0} {1}', 'O jogo ainda não deixa construir: {0}': 'The game does not allow building yet: {0}', 'Mostrar na página': 'Show on the page', 'Recursos prontos: adiciona à fila (linha marcada a verde).': 'Resources ready: add it to the queue (row marked in green).',
@@ -2442,9 +2497,10 @@ Object.assign(EN, {
       setTimeout(calc, 400);
     } else if (screen === 'barracks' || screen === 'stable' || screen === 'train') {
       document.querySelectorAll('#train_form .tbp-rec, form .tbp-rec').forEach(x => x.remove()); document.querySelectorAll('#train_form tr').forEach(r => { r.style.boxShadow = ''; });
-      const rc = recommend(), here = rc.out.filter(([u]) => screen === 'train' || U[u][4] === screen);
+      const rc = recommend(), tf = document.querySelector('#train_form'), here = rc.out.filter(([u]) => (screen === 'train' || U[u][4] === screen) && (!tf || tf.querySelector('input[name="' + u + '"]')));
       let h = `<table class="vis"><tr><th>${T('Recrutar')}${screen === 'train' ? '' : ` · <a href="${link('train')}">${T('todas as unidades')}</a>`}</th></tr><tr><td>`;
       if (rc.popFree < 5) h += `<span class="warn">${T('População quase cheia.')}</span> <a href="${link('main')}">${T('Sobe a Fazenda')}</a>`;
+      else if (!here.length && rc.full) h += `<span class="ok">${T('Tropas no alvo do modelo para a Fazenda atual.')}</span>`;
       else if (!here.length) h += `<span class="mut">${T('Nada a recrutar agora')}${rc.nb ? T(': reserva para {0} {1}', esc(bName(rc.nb.b)), rc.nb.L) : ''}${screen === 'stable' && +V.buildings.stable >= 3 && researched('light') === false ? T('; cavalaria leve em pesquisa') : ''}.</span>`;
       else h += `${here.map(([u, n]) => uImg(u) + ' <b>' + fmt(n) + '</b>').join(' &nbsp;')} <button class="btn btn-confirm-yes" id="tbp-rf2" type="button">${T('Recrutar')}</button>`;
       h += '</td></tr></table>';
@@ -2456,13 +2512,24 @@ Object.assign(EN, {
           h += `<table class="vis"><tr><th>${T('Fila noturna até às {0}h', w.e)}</th></tr><tr><td>${uImg('spear')} <b>${2 * nightN}</b> &nbsp;${uImg('sword')} <b>${nightN}</b>${nightN < nq.need ? ` <span class="warn">${T('não chega: falta população ou recursos')}</span>` : ''}${nightN ? ` <button class="btn btn-confirm-yes" id="tbp-nf" type="button">${T('Recrutar')}</button>` : ''}</td></tr></table>`;
         } }
       const cfg = rc.cfg;
-      h += `<details><summary class="mut">${T('Opções do recrutamento')}</summary>${T('Batedores mín.')} <input type="number" id="tbp-rs" value="${cfg.spy}" style="width:46px"> ${T('Leves alvo')} <input type="number" id="tbp-rl" value="${cfg.light}" style="width:46px"> ${T('Lanças:espadas')} <select id="tbp-rm">${['2:1', '1:1', '1:0', '0:1'].map(x => `<option ${x === cfg.mix ? 'selected' : ''}>${x}</option>`).join('')}</select></details>`;
+      const mk = rc.model, mb = modelBase();
+      h += `<table class="vis"><tr><th colspan="4">${T('Modelo de tropas')}</th></tr><tr><td colspan="4"><select id="tbp-rk" style="max-width:100%">${modelList().map(k => `<option value="${k}"${k === mk ? ' selected' : ''}>${esc(T(PROF[k].n))}${k === mb ? ' ' + T('(recomendado)') : ''}</option>`).join('')}<option value="meu"${mk === 'meu' ? ' selected' : ''}>${T('As minhas quantidades')}</option></select>`;
+      if (mk === 'meu') h += `<div style="margin-top:4px">${T('Batedores mín.')} <input type="number" id="tbp-rs" value="${cfg.spy}" style="width:46px"> ${T('Leves alvo')} <input type="number" id="tbp-rl" value="${cfg.light}" style="width:46px"> ${T('Lanças:espadas')} <select id="tbp-rm">${['2:1', '1:1', '1:0', '0:1'].map(x => `<option ${x === cfg.mix ? 'selected' : ''}>${x}</option>`).join('')}</select></div></td></tr>`;
+      else {
+        const nt = modelNote(mk), ms = rc.goals.filter(g => g.miss);
+        h += `${nt ? `<div class="mut">${nt}</div>` : ''}</td></tr><tr><td class="mut">${T('Unidade')}</td><td class="mut">${T('Tens')}</td><td class="mut">${T('Alvo agora')}</td><td class="mut">${T('Fazenda {0}', bMax('farm'))}</td></tr>`;
+        h += rc.goals.map(g => `<tr${g.miss ? ' class="mut"' : ''}><td>${uImg(g.u)} ${uName(g.u)}</td><td>${fmt(g.have)}</td><td>${g.have >= g.goal ? `<span class="ok">${fmt(g.goal)}</span>` : fmt(g.goal)}</td><td>${fmt(g.max)}</td></tr>`).join('');
+        if (ms.length) h += `<tr><td colspan="4" class="mut">${T('Por desbloquear: {0}.', ms.map(g => uName(g.u) + ' (' + esc(g.miss) + ')').join('; '))}</td></tr>`;
+      }
+      h += '</table>';
       el.innerHTML = h;
       const f1 = $('tbp-nf'); if (f1) f1.addEventListener('click', () => fillTrain({ spear: 2 * nightN, sword: nightN }));
       const map = {}; here.forEach(([u, n]) => map[u] = n);
       const f2 = $('tbp-rf2'); if (f2) f2.addEventListener('click', () => fillTrain(map));
-      const saveRec = () => { const c = { spy: Math.max(0, +$('tbp-rs').value || 0), light: Math.max(0, +$('tbp-rl').value || 0), mix: $('tbp-rm').value }; setG('tbp_rec', c); document.querySelectorAll('.tbp-rec').forEach(x => x.remove()); document.querySelectorAll('#train_form tr').forEach(r => { r.style.boxShadow = ''; }); renderCtx(); restoreDet(); render(); };
-      ['tbp-rs', 'tbp-rl', 'tbp-rm'].forEach(i => $(i).addEventListener('change', saveRec));
+      const redo = () => { document.querySelectorAll('.tbp-rec').forEach(x => x.remove()); document.querySelectorAll('#train_form tr').forEach(r => { r.style.boxShadow = ''; }); renderCtx(); restoreDet(); render(); };
+      const saveRec = () => { setG('tbp_rec', { spy: Math.max(0, +$('tbp-rs').value || 0), light: Math.max(0, +$('tbp-rl').value || 0), mix: $('tbp-rm').value }); set('rec_model', 'meu'); redo(); };
+      if (mk === 'meu') ['tbp-rs', 'tbp-rl', 'tbp-rm'].forEach(i => $(i).addEventListener('change', saveRec));
+      $('tbp-rk').addEventListener('change', e => { set('rec_model', e.target.value); redo(); });
       here.forEach(([u, n]) => { const i = document.querySelector('#train_form input[name="' + u + '"]'); if (!i || i.parentNode.querySelector('.tbp-rec')) return; const row = i.closest('tr'); if (row) row.style.boxShadow = 'inset 4px 0 0 #c0392b'; const t = document.createElement('a'); t.className = 'tbp-rec'; t.textContent = T(' recomendado: {0}', n); t.style.cssText = 'cursor:pointer;color:#c0392b;font-weight:bold;white-space:nowrap'; t.title = T('Pôr {0} neste campo', n); t.addEventListener('click', () => { i.value = String(n); ['input', 'keyup', 'change'].forEach(ev => i.dispatchEvent(new Event(ev, { bubbles: true }))); }); i.after(t); });
     } else if (screen === 'main') {
       // ao redesenhar (obra adicionada), tira a marca verde da obra anterior
@@ -2957,6 +3024,6 @@ Object.assign(EN, {
   setInterval(() => { if (document.hidden) return; if (getG('tbp_auto', true)) refresh(false); else if (tab === 'agora' || tab === 'evol') safeRender(); }, 30000);
   try { if (W.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
   // Gancho para os testes automáticos (não é usado no jogo)
-  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { scavAfterSend, scavDur, sleepWin, inNight, wakeWindow, refresh, parseOffers, TMISS, T, LANG, GLANG, genPlan, worldNotes, PROF, bPopAt, farmCap, storCap, parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, recommend, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, ctxAgain, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
+  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { scavAfterSend, scavDur, sleepWin, inNight, wakeWindow, refresh, parseOffers, TMISS, T, LANG, GLANG, genPlan, worldNotes, PROF, bPopAt, farmCap, storCap, parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, recommend, modelGoals, modelKey, modelList, modelW, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, ctxAgain, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
   }
 })();
