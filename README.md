@@ -128,10 +128,9 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.2.5
 - Assistente de Saque: o painel mostra logo os leves em casa e para quantos envios do modelo A chegam, e atualiza a cada envio. Lê a tabela de tropas do próprio jogo (no telemóvel escondida em "Gerir modelos"); sem ela, usa os dados da busca. Nada é pedido ao servidor.
 
-## 6.9.0
-- Clone privado (localhost, rede local, .test, .local): o Envio ganha "Ordens automáticas". Ataque, apoio e snipe por cancelamento saem sozinhos à hora marcada; o snipe envia e cancela.
-- Nos servidores oficiais nada muda: o motor automático fica desligado e o último toque é sempre do jogador.
-- `npm test` passa a incluir `test/auto.js`, que cumpre ordens completas contra um servidor falso.
+## 7.0.3
+- Retirados o envio e o cancelamento automáticos das versões 6.9.0 a 7.0.2. O Envio volta a ser como na 6.8.1: enviar e cancelar são sempre toques do jogador.
+
 
 ## 6.8.1
 - Envio e snipe: na página de confirmar ou de cancelar há um botão grande que é também o contador. Fica bloqueado até à hora e verde quando é para tocar; abre 250 ms antes (ajustável). Cada toque teu envia uma vez, nada sai sem ele. "Desbloquear já" abre-o antes.

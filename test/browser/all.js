@@ -2,9 +2,9 @@
 const { spawn } = require('child_process'); const fs = require('fs'); const path = require('path'); const os = require('os');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaia-browser-'));
 // tabs, menu e conta recebem o modo (telemóvel/computador); os outros, a pasta das imagens
-const tests = [['ui', dir], ['pin', dir], ['tabs', 'mobile'], ['tabs', 'desktop'], ['menu', 'mobile'], ['menu', 'desktop'], ['run'], ['contrast'], ['tr'], ['main', dir], ['fa'], ['hold', dir], ['hold2'], ['conta', 'mobile'], ['conta', 'desktop'], ['aj'],['auto'],['sc'],['trq'],['lado'],['fundo', dir]];
+const tests = [['ui', dir], ['pin', dir], ['tabs', 'mobile'], ['tabs', 'desktop'], ['menu', 'mobile'], ['menu', 'desktop'], ['run'], ['contrast'], ['tr'], ['main', dir], ['fa'], ['hold', dir], ['hold2'], ['conta', 'mobile'], ['conta', 'desktop'], ['aj'],['sc'],['trq'],['lado'],['fundo', dir]];
 // As que medem tempos (envio rápido, segurar, atualização na hora) correm sozinhas; as outras, 4 de cada vez
-const TIMED = ['fa', 'hold', 'hold2', 'aj', 'sc', 'trq', 'main', 'auto'];
+const TIMED = ['fa', 'hold', 'hold2', 'aj', 'sc', 'trq', 'main'];
 let bad = 0;
 const one = ([t, arg]) => new Promise(done => {
   const c = spawn(process.execPath, [path.join(__dirname, t + '.js')].concat(arg ? [arg] : []), { cwd: dir, timeout: 20 * 60000 });
