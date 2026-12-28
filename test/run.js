@@ -702,6 +702,27 @@ console.log('Inglês');
   ok(api.worldNotes().every(x => !/[ãõçáéíóú]/.test(x)), 'en: notas do mundo em inglês', api.worldNotes().find(x => /[ãõçáéíóú]/.test(x)));
 }
 
+{ // Envio 6.8: atalho preenchido, avisos e snipe
+  const PL = '<div id="content_value"><form id="command-data-form"><input id="unit_input_light" name="light" data-all-count="113"><input id="unit_input_spy" name="spy" data-all-count="4"><input type="hidden" name="x"><input type="hidden" name="y"><input class="target-input-field"><input type="submit" id="target_attack"></form></div>';
+  const r = load({ screen: 'overview', body: '<div id="content_value"></div>', store: { tbp_tab: 'envio' } }), q = s => r.d.querySelector('#tbp ' + s);
+  r.d.querySelector('[data-tab="envio"]').click(); ok(!!q('#tbp-sfill'), 'envio: atalho para a Praça');
+  if (q('#tbp-sfill')) {
+    let stop = null; r.d.addEventListener('click', e => { stop = e.defaultPrevented; e.preventDefault(); });
+    q('#tbp-st').value = '354|609'; q('#tbp-sfill').click(); eq([stop, r.store['pt119:tbp_fill']], [true, undefined], 'envio: sem tropas não abre');
+    const li = q('.tbp-stu[data-u="light"]'); li.value = '40'; li.dispatchEvent(new r.w.Event('change')); eq(q('#tbp-su').value, 'light', 'envio: unidade mais lenta escolhida pelas tropas');
+    const ra = q('.tbp-stu[data-u="ram"]'); ra.value = '2'; ra.dispatchEvent(new r.w.Event('change')); eq(q('#tbp-su').value, 'ram', 'envio: com aríetes, a mais lenta é o aríete'); ra.value = '';
+    q('#tbp-sfill').click(); const f = r.store['pt119:tbp_fill']; eq([stop, f && f.x, f && f.y, f && f.tr], [false, 354, 609, { light: 40 }], 'envio: guarda alvo e tropas para a Praça');
+  }
+  const fill = (tr, age, body) => { const x = load({ screen: 'place', body: body || PL, store: { 'pt119:tbp_fill': { t: Date.now() - age, v: 50001, x: 354, y: 609, tr } } }); let sub = 0; x.d.addEventListener('submit', () => sub++); const v = s => (x.d.querySelector('#content_value ' + s) || {}).value; return [v('[name=light]'), v('[name=spy]'), v('[name=x]'), v('[name=y]'), v('.target-input-field'), x.store['pt119:tbp_fill'], sub, x.errs.length]; };
+  eq(fill({ light: 40, spy: 10 }, 1000), ['40', '4', '354', '609', '354|609', null, 0, 0], 'praça: preenche alvo e tropas (até às que há), uma vez, sem enviar');
+  eq(fill({ light: 40 }, 90000).slice(0, 5), ['', '', '', '', ''], 'praça: pedido antigo não preenche nada');
+  eq(fill({ light: 40 }, 1000, '<div id="content_value"></div>').slice(5), [null, 0, 0], 'praça: sem formulário não rebenta');
+  const CAN = n => '<div id="content_value">' + '<a class="command-cancel" href="/game.php?screen=place&action=cancel&id=1&h=x">x</a>'.repeat(n) + '</div>', sn = n => load({ screen: 'place', body: CAN(n), store: { 'pt119:tbp_send': { arr: Date.now() + 60000, dur: 0, lat: 0, kind: 'cancel', label: 'x' }, 'pt119:tbp_sendcfg': { c0: '12:00:00' } } });
+  const s1 = sn(1), s2 = sn(2); ok(/solid/.test(s1.d.querySelector('.command-cancel').style.outline) && !s2.d.querySelector('.command-cancel').style.outline && /cancela o que saiu às 12:00:00/.test(s2.d.getElementById('tbp-ctx').textContent), 'snipe: realça o único cancelar; com vários diz qual');
+  const av = kind => { const store = { 'pt119:tbp_send': { arr: Date.now() + 25000, dur: 0, lat: 0, kind, label: 'x' } }, x = load({ screen: 'overview', body: '<div id="content_value"></div>', store }), n = []; x.w.GM_notification = o => n.push(o.title); let clicks = 0; x.d.addEventListener('click', () => clicks++); return new Promise(z => setTimeout(z, 900)).then(() => [n.length, (n[0] || '').replace(/\d/g, '0'), clicks]); };
+  pending.push(av(undefined).then(v => eq(v, [1, 'Enviar daqui a 0:00:00', 0], 'envio: um só aviso perto da hora, sem cliques')), av('cancel').then(v => eq(v, [1, 'Cancelar daqui a 0:00:00', 0], 'snipe: aviso para cancelar, sem cliques')));
+}
+
 Promise.all(pending).then(() => {
   wins.forEach(w => { try { w.close(); } catch (e) {} });
   console.log(`\n${pass} testes passaram, ${fail} falharam.`);

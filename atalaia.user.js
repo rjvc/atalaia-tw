@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.7.3
+// @version      6.8.0
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -156,6 +156,7 @@
     plan: d => isObj(d) && Array.isArray(d.steps),
     rewards: d => isObj(d) && Array.isArray(d.r) && d.r.length === 3 && d.r.every(isNum),
     map: d => isObj(d) && isNum(d.t) && ['ring', 'big', 'players', 'tribes'].every(k => Array.isArray(d[k])),
+    tbp_fill: d => d === null || (isObj(d) && isNum(d.t) && isNum(d.x) && isNum(d.y) && isObj(d.tr)),
     tbp_send: d => isObj(d) && isNum(d.arr) && isNum(d.dur),
     tbp_sendcfg: isObj, tbp_farm: isObj, tbp_farmkeys: isObj, tbp_incmark: isObj,
     tbp_seen: d => isObj(d) && Object.values(d).every(x => isObj(x) && isNum(x.R) && isNum(x.t)),
@@ -2282,8 +2283,10 @@ ${accLine}${others}
     return h;
   }
   Object.assign(EN, {
+    'Tropas': 'Troops', 'Abrir a Praça preenchida': 'Open the rally point filled in', 'Abrir os meus comandos': 'Open my commands', 'Avisa 2 minutos e 30 segundos antes, com o jogo aberto. O último clique é sempre teu.': 'Warns 2 minutes and 30 seconds before, with the game open. The last click is always yours.',
+    'Para o comando que vais cancelar, usa o destino e as tropas de cima.': 'For the command you are going to cancel, use the target and troops above.',
     'Hora de envio': 'Send time', 'Origem': 'Origin', 'Destino': 'Target', 'Unidade mais lenta': 'Slowest unit', 'Chegada': 'Arrival', 'Ajuste (ms)': 'Offset (ms)',
-    'o teu atraso': 'your latency', 'Calcular e contar': 'Calculate and count down', 'Parar': 'Stop', 'Destino no mapa': 'Target on map', 'Praça de reuniões': 'Rally point',
+    'o teu atraso': 'your latency', 'Calcular e contar': 'Calculate and count down', 'Parar': 'Stop', 'Destino no mapa': 'Target on map',
     'Snipe por cancelamento': 'Snipe by cancelling', 'Voltar a casa às': 'Back home at', 'ex.: logo antes do nobre': 'e.g. just before the nobleman',
     'Saída do teu comando': 'Your command departure', 'da página do comando': 'from the command page', 'Calcular e contar até cancelar': 'Calculate and count down to cancel',
     'Lealdade': 'Loyalty', 'Lealdade atual': 'Current loyalty', 'daqui a': 'in'
@@ -2296,14 +2299,15 @@ ${accLine}${others}
 <tr><td>${T('Origem')}</td><td><input type="text" id="tbp-sf" value="${esc(sv.from)}" style="width:80px"></td></tr>
 <tr><td>${T('Destino')}</td><td><input type="text" id="tbp-st" value="${esc(sv.to)}" placeholder="123|456" style="width:80px"></td></tr>
 <tr><td>${T('Unidade mais lenta')}</td><td><select id="tbp-su">${Object.entries(SPD).map(([k, v]) => `<option value="${k}" ${k === sv.unit ? 'selected' : ''}>${T(v[0])}</option>`).join('')}</select></td></tr>
+<tr><td>${T('Tropas')}</td><td>${allU().map(u => `<label style="display:inline-block;margin:1px 4px 1px 0;white-space:nowrap"><img src="/graphic/unit/unit_${u}.webp" alt="${uName(u)}" title="${uName(u)}" style="width:18px;height:18px;vertical-align:middle"> <input type="number" min="0" class="tbp-stu" data-u="${u}" value="${+(sv.tr || {})[u] || ''}" style="width:48px"></label>`).join('')}</td></tr>
 <tr><td>${T('Chegada')}</td><td><input type="date" id="tbp-sd" value="${dstr}"> <input type="text" id="tbp-sh" placeholder="hh:mm:ss.mmm" autocomplete="off" value="${esc(sv.time || '')}" style="width:110px"></td></tr>
 <tr><td>${T('Ajuste (ms)')}</td><td><input type="number" id="tbp-sl" value="${+sv.lat || 0}" style="width:60px"> <span class="mut">${T('o teu atraso')}</span></td></tr>
-<tr><td colspan="2"><button class="btn" id="tbp-sgo">${T('Calcular e contar')}</button><button class="btn" id="tbp-sx">${T('Parar')}</button>${coordsIn(sv.to)[0] ? ` <a href="${link('map')}&x=${coordsIn(sv.to)[0][0]}&y=${coordsIn(sv.to)[0][1]}">${T('Destino no mapa')}</a>` : ''} · <a href="${link('place')}">${T('Praça de reuniões')}</a></td></tr></table>
+<tr><td colspan="2"><button class="btn" id="tbp-sgo">${T('Calcular e contar')}</button><button class="btn" id="tbp-sx">${T('Parar')}</button>${coordsIn(sv.to)[0] ? ` <a href="${link('map')}&x=${coordsIn(sv.to)[0][0]}&y=${coordsIn(sv.to)[0][1]}">${T('Destino no mapa')}</a>` : ''} <a class="btn" id="tbp-sfill" href="${link('place')}">${T('Abrir a Praça preenchida')}</a><div class="mut">${T('Avisa 2 minutos e 30 segundos antes, com o jogo aberto. O último clique é sempre teu.')}</div></td></tr></table>
 <details><summary><b>${T('Snipe por cancelamento')}</b></summary><table class="vis">
 <tr><td>${T('Voltar a casa às')}</td><td><input type="text" id="tbp-cr" placeholder="hh:mm:ss.mmm" autocomplete="off" value="${esc(sv.cr || '')}" style="width:110px"> <span class="mut">${T('ex.: logo antes do nobre')}</span></td></tr>
 <tr><td>${T('Saída do teu comando')}</td><td><input type="text" id="tbp-c0" placeholder="hh:mm:ss.mmm" autocomplete="off" value="${esc(sv.c0 || '')}" style="width:110px"> <span class="mut">${T('da página do comando')}</span></td></tr>
 <tr><td colspan="2" id="tbp-cout" class="mut"></td></tr>
-<tr><td colspan="2"><button class="btn" id="tbp-cgo">${T('Calcular e contar até cancelar')}</button></td></tr></table></details>
+<tr><td colspan="2"><button class="btn" id="tbp-cgo">${T('Calcular e contar até cancelar')}</button> <a class="btn" href="${link('place')}">${T('Abrir os meus comandos')}</a><div class="mut">${T('Para o comando que vais cancelar, usa o destino e as tropas de cima.')}</div></td></tr></table></details>
 <details><summary><b>${T('Lealdade')}</b></summary><table class="vis">
 <tr><td>${T('Lealdade atual')}</td><td><input type="number" id="tbp-ll" min="0" max="100" value="${+sv.ll || 100}" style="width:50px"> ${T('daqui a')} <input type="number" id="tbp-lh" min="0" step="0.5" value="${+sv.lh || 0}" style="width:50px"> h</td></tr>
 <tr><td colspan="2" id="tbp-lout"></td></tr></table></details>
@@ -2554,6 +2558,8 @@ ${accLine}${others}
     return h;
   }
 Object.assign(EN, {
+    'Não encontrei os campos da Praça. Preenche à mão.': 'Could not find the rally point fields. Fill them in by hand.', 'Preenchido, mas faltam tropas: {0}.': 'Filled in, but troops are missing: {0}.',
+    'Preenchido. Carrega em Atacar e confirma à hora.': 'Filled in. Press Attack and confirm on time.', 'Tens {0} comandos: cancela o que saiu às {1}.': 'You have {0} commands: cancel the one that left at {1}.',
     'Leves em casa: abre a Busca uma vez para o Atalaia os contar.': 'Light cavalry at home: open Scavenging once so Atalaia can count them.', 'Em casa: {0} <b>{1}</b> leves': 'At home: {0} <b>{1}</b> light cavalry', 'dá para {0} envios do modelo A': 'enough for {0} sends with template A', 'não chega para o modelo A ({0})': 'not enough for template A ({0})',
     '(já conta {0} ofertas abertas)': '(already counts {0} open offers)',
     'Calculadora de busca': 'Scavenging calculator', 'Assistente de Saque': 'Farm Assistant', 'Máximo por hora': 'Maximum per hour', 'Duração alvo (h)': 'Target duration (h)', 'Recalcular': 'Recalculate',
@@ -2978,6 +2984,22 @@ Object.assign(EN, {
         el.innerHTML = `<table class="vis"><tr><th>${T('Operação {0}', op.x + '|' + op.y)}</th></tr><tr><td>${T('Sai às')} <b>${fullClock(mine.leave).slice(0, 8)}</b> ${mine.leave > Date.now() ? cd(mine.leave, T('faltam ')) : '<span class="warn">' + T('já passou') + '</span>'} <button class="btn btn-confirm-yes" type="button" id="tbp-opf">${/^(ataque|rapido)$/.test(op.kind) ? T('Alvo e todas as tropas') : T('Preencher alvo')}</button></td></tr></table>`;
         $('tbp-opf').addEventListener('click', () => { const x = document.querySelector('#inputx, #content_value input[name="x"]'), y = document.querySelector('#inputy, #content_value input[name="y"]'); if (x && y) { x.value = op.x; y.value = op.y; const all = /^(ataque|rapido)$/.test(op.kind) ? document.querySelector('#selectAllUnits, a[id*="selectAll"]') : null; if (all) gameClick(all); toast(all ? T('Alvo e tropas prontos. Carrega em Atacar à hora.') : T('Alvo preenchido. Escolhe as tropas e envia à hora.')); } else toast(T('Não encontrei os campos do alvo.'), false); });
       }
+      // Atalho do Envio: o jogador acabou de pedir a Praça preenchida. Só se escreve nos campos, uma vez; Atacar é com ele
+      const fl = getG('tbp_fill', null), q = s => document.querySelector('#content_value ' + s);
+      if (fl && fl.v === +vid && Date.now() - fl.t < 60000) {
+        setG('tbp_fill', null); const put = (i, v) => { i.value = String(v); ['input', 'change'].forEach(t => i.dispatchEvent(new W.Event(t, { bubbles: true }))); };
+        const x = q('input[name="x"]'), y = q('input[name="y"]'), tx = q('.target-input-field'), lack = []; let n = 0;
+        Object.entries(fl.tr).forEach(([u, k]) => { const i = q('#unit_input_' + u) || q('input[name="' + u + '"]'); if (!i) { lack.push(uName(u)); return; } const a = i.getAttribute('data-all-count'), v = a == null ? k : Math.min(k, +a); if (v < k) lack.push(uName(u)); put(i, v || ''); n++; });
+        if (tx) put(tx, fl.x + '|' + fl.y); if (x && y) { x.value = fl.x; y.value = fl.y; }
+        if (!n || (!tx && !(x && y))) toast(T('Não encontrei os campos da Praça. Preenche à mão.'), false); else if (lack.length) toast(T('Preenchido, mas faltam tropas: {0}.', lack.join(', ')), false); else toast(T('Preenchido. Carrega em Atacar e confirma à hora.'));
+      }
+      // Snipe: realça o botão de cancelar do comando
+      const sc = getG('tbp_send', null);
+      if (sc && sc.kind === 'cancel' && sc.arr > Date.now() - 30000) {
+        const cs = [...new Set([...document.querySelectorAll('#content_value a[href*="action=cancel"], #content_value .command-cancel')])], c0 = getG('tbp_sendcfg', {}).c0;
+        if (cs.length === 1) { cs[0].style.outline = '3px solid #c0392b'; cs[0].style.outlineOffset = '2px'; }
+        else if (cs.length) el.insertAdjacentHTML('beforeend', '<div class="warn">' + T('Tens {0} comandos: cancela o que saiu às {1}.', cs.length, esc(c0 || '?')) + '</div>');
+      }
     } else if (screen === 'place' && /try=confirm/.test(location.search)) {
       const row = [...document.querySelectorAll('#content_value tr')].find(r => GT.duration.test(r.textContent));
       const d = row && parseHMS(row.textContent), stc = getG('tbp_send', null);
@@ -2989,6 +3011,7 @@ Object.assign(EN, {
 
   Object.assign(EN, {
     'A noite tem de começar e acabar a horas diferentes.': 'The night must start and end at different hours.',
+    'Escreve primeiro as tropas a enviar.': 'Enter the troops to send first.', 'A origem não é esta aldeia: muda primeiro de aldeia no jogo.': 'The origin is not this village: switch village in the game first.',
     "Snipe por cancelamento": "Snipe by cancelling",
     "Hora de regresso: 1 s antes do ataque. Indica a saída do teu comando.": "Return time: 1 s before the attack. Enter the departure time of your command.",
     "Plano de {0} criado: {1} passos.": "{0} plan created: {1} steps.",
@@ -3086,9 +3109,20 @@ Object.assign(EN, {
     on('tbp-reset', 'click', () => { manual = {}; set('manual', manual); render(); });
     on('tbp-done', 'click', () => { const n = nextStep(); if (n) { manual[n.i] = true; set('manual', manual); render(); } });
     box.querySelectorAll('#tbp-body tr[data-i]').forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('a, button')) return; const i = +tr.dataset.i, s = (plan.steps || [])[i]; if (s && (s.t === 'note' || (s.t === 'unit' && unitTot(s.u) == null))) { manual[i] = !manual[i]; set('manual', manual); render(); } }));
+    // Tropas do Envio: guardadas para o atalho; a mais lenta escolhe-se sozinha
+    const sendTr = () => { const tr = {}; box.querySelectorAll('.tbp-stu').forEach(i => { const n = Math.floor(+i.value); if (n > 0) tr[i.dataset.u] = n; }); return tr; };
+    const sendSave = () => setG('tbp_sendcfg', Object.assign({}, getG('tbp_sendcfg', {}), { from: $('tbp-sf').value, to: $('tbp-st').value, unit: $('tbp-su').value, lat: +$('tbp-sl').value || 0, time: $('tbp-sh').value, tr: sendTr() }));
+    box.querySelectorAll('.tbp-stu').forEach(i => i.addEventListener('change', () => { const us = Object.keys(sendTr()); if (us.length) { const k = Object.keys(SPD).filter(x => us.some(u => Math.abs(lootSpd(u) - SPD[x][1]) < 0.01)).sort((a, b) => SPD[b][1] - SPD[a][1])[0]; if (k) $('tbp-su').value = k; } sendSave(); }));
+    on('tbp-sfill', 'click', e => {
+      const from = coordsIn($('tbp-sf').value)[0], to = coordsIn($('tbp-st').value)[0], tr = sendTr(); sendSave();
+      const no = m => { e.preventDefault(); toast(m, false); };
+      if (!to) return no(T('Falta a origem ou o destino (formato 123|456).')); if (!Object.keys(tr).length) return no(T('Escreve primeiro as tropas a enviar.'));
+      if (from && (from[0] !== own[0] || from[1] !== own[1])) return no(T('A origem não é esta aldeia: muda primeiro de aldeia no jogo.'));
+      setG('tbp_fill', { t: Date.now(), v: +vid, x: to[0], y: to[1], tr });
+    });
     on('tbp-sgo', 'click', () => {
       const from = coordsIn($('tbp-sf').value)[0], to = coordsIn($('tbp-st').value)[0], u = $('tbp-su').value, tm = $('tbp-sh').value.trim().replace(',', '.'), okT = /^\d{1,2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(tm), arr = okT ? new Date($('tbp-sd').value + 'T' + tm.replace(/^(\d):/, '0$1:')).getTime() : NaN;
-      setG('tbp_sendcfg', { from: $('tbp-sf').value, to: $('tbp-st').value, unit: u, lat: +$('tbp-sl').value || 0, time: $('tbp-sh').value });
+      sendSave();
       if (!okT || isNaN(arr)) { toast(T('Hora de chegada inválida. Usa hh:mm:ss.mmm'), false); return; }
       if (!from || !to) { toast(T('Falta a origem ou o destino (formato 123|456).'), false); return; }
       sendC = { arr, dur: Math.round(dist(from, to) * SPD[u][1] * 60), lat: +$('tbp-sl').value || 0, label: T('{0} para {1} ({2})', $('tbp-sf').value, $('tbp-st').value, (LANG === 'pt' || EN[SPD[u][0]] != null) ? T(SPD[u][0]) : uName(u)) };
@@ -3147,6 +3181,7 @@ Object.assign(EN, {
   Object.assign(EN, {
     ' · no bónus noturno (defesa x{0} se o alvo for um jogador)': ' · in the night bonus (defence x{0} if the target is a player)',
     " · duração {0}": " · duration {0}",
+    'Enviar daqui a {0}': 'Send in {0}', 'Cancelar daqui a {0}': 'Cancel in {0}',
     "Cancela em {0}": "Cancel in {0}",
     "Envia em {0}": "Send in {0}",
     "Passou há {0}": "Passed {0} ago",
@@ -3168,6 +3203,11 @@ Object.assign(EN, {
     if (!sendC) return;
     const send = sendC.arr - sendC.dur * 1000 - (sendC.lat || 0), left = send - srvNow();
     if (!isFinite(left) || left < -30000) { sendC = null; setG('tbp_send', null); $('tbp-cdh').textContent = ''; render(); return; }
+    // Avisos em qualquer página do jogo, com o painel aberto ou não
+    for (const s of [120, 30]) if (left > 5000 && left <= s * 1000 && left > (s === 120 ? 30000 : 0) && sendC['_n' + s] !== sendC.arr) {
+      sendC['_n' + s] = sendC.arr; const w = hm(Math.round(left / 1000)), t = sendC.kind === 'cancel' ? T('Cancelar daqui a {0}', w) : T('Enviar daqui a {0}', w);
+      notify('env_' + (sendC.kind || '') + sendC.arr + '_' + s, t, sendC.label + ' · ' + fullClock(send)); beep(520); toast(t);
+    }
     if (!$('tbp-cdbig')) { if (Date.now() - (sendC._r || 0) > 2000) { sendC._r = Date.now(); render(); } if (!$('tbp-cdbig')) return; }
     $('tbp-cdlab').textContent = sendC.label + (sendC.dur ? T(' · duração {0}', hm(sendC.dur)) : '');
     $('tbp-cdbig').textContent = left >= 0 ? (sendC.kind === 'cancel' ? T('Cancela em {0}', hms(left, true)) : T('Envia em {0}', hms(left, true))) : T('Passou há {0}', hms(-left, true));

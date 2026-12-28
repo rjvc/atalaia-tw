@@ -1,5 +1,6 @@
   Object.assign(EN, {
     'A noite tem de começar e acabar a horas diferentes.': 'The night must start and end at different hours.',
+    'Escreve primeiro as tropas a enviar.': 'Enter the troops to send first.', 'A origem não é esta aldeia: muda primeiro de aldeia no jogo.': 'The origin is not this village: switch village in the game first.',
     "Snipe por cancelamento": "Snipe by cancelling",
     "Hora de regresso: 1 s antes do ataque. Indica a saída do teu comando.": "Return time: 1 s before the attack. Enter the departure time of your command.",
     "Plano de {0} criado: {1} passos.": "{0} plan created: {1} steps.",
@@ -97,9 +98,20 @@
     on('tbp-reset', 'click', () => { manual = {}; set('manual', manual); render(); });
     on('tbp-done', 'click', () => { const n = nextStep(); if (n) { manual[n.i] = true; set('manual', manual); render(); } });
     box.querySelectorAll('#tbp-body tr[data-i]').forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('a, button')) return; const i = +tr.dataset.i, s = (plan.steps || [])[i]; if (s && (s.t === 'note' || (s.t === 'unit' && unitTot(s.u) == null))) { manual[i] = !manual[i]; set('manual', manual); render(); } }));
+    // Tropas do Envio: guardadas para o atalho; a mais lenta escolhe-se sozinha
+    const sendTr = () => { const tr = {}; box.querySelectorAll('.tbp-stu').forEach(i => { const n = Math.floor(+i.value); if (n > 0) tr[i.dataset.u] = n; }); return tr; };
+    const sendSave = () => setG('tbp_sendcfg', Object.assign({}, getG('tbp_sendcfg', {}), { from: $('tbp-sf').value, to: $('tbp-st').value, unit: $('tbp-su').value, lat: +$('tbp-sl').value || 0, time: $('tbp-sh').value, tr: sendTr() }));
+    box.querySelectorAll('.tbp-stu').forEach(i => i.addEventListener('change', () => { const us = Object.keys(sendTr()); if (us.length) { const k = Object.keys(SPD).filter(x => us.some(u => Math.abs(lootSpd(u) - SPD[x][1]) < 0.01)).sort((a, b) => SPD[b][1] - SPD[a][1])[0]; if (k) $('tbp-su').value = k; } sendSave(); }));
+    on('tbp-sfill', 'click', e => {
+      const from = coordsIn($('tbp-sf').value)[0], to = coordsIn($('tbp-st').value)[0], tr = sendTr(); sendSave();
+      const no = m => { e.preventDefault(); toast(m, false); };
+      if (!to) return no(T('Falta a origem ou o destino (formato 123|456).')); if (!Object.keys(tr).length) return no(T('Escreve primeiro as tropas a enviar.'));
+      if (from && (from[0] !== own[0] || from[1] !== own[1])) return no(T('A origem não é esta aldeia: muda primeiro de aldeia no jogo.'));
+      setG('tbp_fill', { t: Date.now(), v: +vid, x: to[0], y: to[1], tr });
+    });
     on('tbp-sgo', 'click', () => {
       const from = coordsIn($('tbp-sf').value)[0], to = coordsIn($('tbp-st').value)[0], u = $('tbp-su').value, tm = $('tbp-sh').value.trim().replace(',', '.'), okT = /^\d{1,2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(tm), arr = okT ? new Date($('tbp-sd').value + 'T' + tm.replace(/^(\d):/, '0$1:')).getTime() : NaN;
-      setG('tbp_sendcfg', { from: $('tbp-sf').value, to: $('tbp-st').value, unit: u, lat: +$('tbp-sl').value || 0, time: $('tbp-sh').value });
+      sendSave();
       if (!okT || isNaN(arr)) { toast(T('Hora de chegada inválida. Usa hh:mm:ss.mmm'), false); return; }
       if (!from || !to) { toast(T('Falta a origem ou o destino (formato 123|456).'), false); return; }
       sendC = { arr, dur: Math.round(dist(from, to) * SPD[u][1] * 60), lat: +$('tbp-sl').value || 0, label: T('{0} para {1} ({2})', $('tbp-sf').value, $('tbp-st').value, (LANG === 'pt' || EN[SPD[u][0]] != null) ? T(SPD[u][0]) : uName(u)) };

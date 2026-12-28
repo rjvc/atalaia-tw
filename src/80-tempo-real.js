@@ -1,6 +1,7 @@
   Object.assign(EN, {
     ' · no bónus noturno (defesa x{0} se o alvo for um jogador)': ' · in the night bonus (defence x{0} if the target is a player)',
     " · duração {0}": " · duration {0}",
+    'Enviar daqui a {0}': 'Send in {0}', 'Cancelar daqui a {0}': 'Cancel in {0}',
     "Cancela em {0}": "Cancel in {0}",
     "Envia em {0}": "Send in {0}",
     "Passou há {0}": "Passed {0} ago",
@@ -22,6 +23,11 @@
     if (!sendC) return;
     const send = sendC.arr - sendC.dur * 1000 - (sendC.lat || 0), left = send - srvNow();
     if (!isFinite(left) || left < -30000) { sendC = null; setG('tbp_send', null); $('tbp-cdh').textContent = ''; render(); return; }
+    // Avisos em qualquer página do jogo, com o painel aberto ou não
+    for (const s of [120, 30]) if (left > 5000 && left <= s * 1000 && left > (s === 120 ? 30000 : 0) && sendC['_n' + s] !== sendC.arr) {
+      sendC['_n' + s] = sendC.arr; const w = hm(Math.round(left / 1000)), t = sendC.kind === 'cancel' ? T('Cancelar daqui a {0}', w) : T('Enviar daqui a {0}', w);
+      notify('env_' + (sendC.kind || '') + sendC.arr + '_' + s, t, sendC.label + ' · ' + fullClock(send)); beep(520); toast(t);
+    }
     if (!$('tbp-cdbig')) { if (Date.now() - (sendC._r || 0) > 2000) { sendC._r = Date.now(); render(); } if (!$('tbp-cdbig')) return; }
     $('tbp-cdlab').textContent = sendC.label + (sendC.dur ? T(' · duração {0}', hm(sendC.dur)) : '');
     $('tbp-cdbig').textContent = left >= 0 ? (sendC.kind === 'cancel' ? T('Cancela em {0}', hms(left, true)) : T('Envia em {0}', hms(left, true))) : T('Passou há {0}', hms(-left, true));

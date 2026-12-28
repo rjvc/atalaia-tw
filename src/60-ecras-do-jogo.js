@@ -1,4 +1,6 @@
 Object.assign(EN, {
+    'Não encontrei os campos da Praça. Preenche à mão.': 'Could not find the rally point fields. Fill them in by hand.', 'Preenchido, mas faltam tropas: {0}.': 'Filled in, but troops are missing: {0}.',
+    'Preenchido. Carrega em Atacar e confirma à hora.': 'Filled in. Press Attack and confirm on time.', 'Tens {0} comandos: cancela o que saiu às {1}.': 'You have {0} commands: cancel the one that left at {1}.',
     'Leves em casa: abre a Busca uma vez para o Atalaia os contar.': 'Light cavalry at home: open Scavenging once so Atalaia can count them.', 'Em casa: {0} <b>{1}</b> leves': 'At home: {0} <b>{1}</b> light cavalry', 'dá para {0} envios do modelo A': 'enough for {0} sends with template A', 'não chega para o modelo A ({0})': 'not enough for template A ({0})',
     '(já conta {0} ofertas abertas)': '(already counts {0} open offers)',
     'Calculadora de busca': 'Scavenging calculator', 'Assistente de Saque': 'Farm Assistant', 'Máximo por hora': 'Maximum per hour', 'Duração alvo (h)': 'Target duration (h)', 'Recalcular': 'Recalculate',
@@ -422,6 +424,22 @@ Object.assign(EN, {
       if (mine) {
         el.innerHTML = `<table class="vis"><tr><th>${T('Operação {0}', op.x + '|' + op.y)}</th></tr><tr><td>${T('Sai às')} <b>${fullClock(mine.leave).slice(0, 8)}</b> ${mine.leave > Date.now() ? cd(mine.leave, T('faltam ')) : '<span class="warn">' + T('já passou') + '</span>'} <button class="btn btn-confirm-yes" type="button" id="tbp-opf">${/^(ataque|rapido)$/.test(op.kind) ? T('Alvo e todas as tropas') : T('Preencher alvo')}</button></td></tr></table>`;
         $('tbp-opf').addEventListener('click', () => { const x = document.querySelector('#inputx, #content_value input[name="x"]'), y = document.querySelector('#inputy, #content_value input[name="y"]'); if (x && y) { x.value = op.x; y.value = op.y; const all = /^(ataque|rapido)$/.test(op.kind) ? document.querySelector('#selectAllUnits, a[id*="selectAll"]') : null; if (all) gameClick(all); toast(all ? T('Alvo e tropas prontos. Carrega em Atacar à hora.') : T('Alvo preenchido. Escolhe as tropas e envia à hora.')); } else toast(T('Não encontrei os campos do alvo.'), false); });
+      }
+      // Atalho do Envio: o jogador acabou de pedir a Praça preenchida. Só se escreve nos campos, uma vez; Atacar é com ele
+      const fl = getG('tbp_fill', null), q = s => document.querySelector('#content_value ' + s);
+      if (fl && fl.v === +vid && Date.now() - fl.t < 60000) {
+        setG('tbp_fill', null); const put = (i, v) => { i.value = String(v); ['input', 'change'].forEach(t => i.dispatchEvent(new W.Event(t, { bubbles: true }))); };
+        const x = q('input[name="x"]'), y = q('input[name="y"]'), tx = q('.target-input-field'), lack = []; let n = 0;
+        Object.entries(fl.tr).forEach(([u, k]) => { const i = q('#unit_input_' + u) || q('input[name="' + u + '"]'); if (!i) { lack.push(uName(u)); return; } const a = i.getAttribute('data-all-count'), v = a == null ? k : Math.min(k, +a); if (v < k) lack.push(uName(u)); put(i, v || ''); n++; });
+        if (tx) put(tx, fl.x + '|' + fl.y); if (x && y) { x.value = fl.x; y.value = fl.y; }
+        if (!n || (!tx && !(x && y))) toast(T('Não encontrei os campos da Praça. Preenche à mão.'), false); else if (lack.length) toast(T('Preenchido, mas faltam tropas: {0}.', lack.join(', ')), false); else toast(T('Preenchido. Carrega em Atacar e confirma à hora.'));
+      }
+      // Snipe: realça o botão de cancelar do comando
+      const sc = getG('tbp_send', null);
+      if (sc && sc.kind === 'cancel' && sc.arr > Date.now() - 30000) {
+        const cs = [...new Set([...document.querySelectorAll('#content_value a[href*="action=cancel"], #content_value .command-cancel')])], c0 = getG('tbp_sendcfg', {}).c0;
+        if (cs.length === 1) { cs[0].style.outline = '3px solid #c0392b'; cs[0].style.outlineOffset = '2px'; }
+        else if (cs.length) el.insertAdjacentHTML('beforeend', '<div class="warn">' + T('Tens {0} comandos: cancela o que saiu às {1}.', cs.length, esc(c0 || '?')) + '</div>');
       }
     } else if (screen === 'place' && /try=confirm/.test(location.search)) {
       const row = [...document.querySelectorAll('#content_value tr')].find(r => GT.duration.test(r.textContent));

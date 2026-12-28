@@ -128,6 +128,11 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.2.5
 - Assistente de Saque: o painel mostra logo os leves em casa e para quantos envios do modelo A chegam, e atualiza a cada envio. Lê a tabela de tropas do próprio jogo (no telemóvel escondida em "Gerir modelos"); sem ela, usa os dados da busca. Nada é pedido ao servidor.
 
+## 6.8.0
+- Envio: aviso 2 minutos e 30 segundos antes da hora de enviar ou de cancelar (snipe), em qualquer página do jogo aberta.
+- Envio: escreve as tropas e "Abrir a Praça preenchida" leva o alvo e as tropas. Atacar e confirmar são sempre cliques teus.
+- Snipe por cancelamento: atalho para os teus comandos, com o botão de cancelar realçado.
+
 ## 6.7.3
 - Análise do farm: quando o jogo só guarda o último relatório de cada aldeia, deixa de mostrar "Por dia" e "Leves em viagem", que davam muito abaixo do real, e explica porquê.
 - A tabela das aldeias mostra logo todas as que dão prejuízo.
