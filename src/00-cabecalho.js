@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.9.0
+// @version      7.0.2
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click. On a private clone (localhost, local network) scheduled orders leave by themselves.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu. Num clone privado (localhost, rede local) as ordens marcadas saem sozinhas.
 // @match        https://*.tribalwars.com.pt/game.php*

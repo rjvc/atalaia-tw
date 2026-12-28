@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.9.0
+// @version      7.0.2
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click. On a private clone (localhost, local network) scheduled orders leave by themselves.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu. Num clone privado (localhost, rede local) as ordens marcadas saem sozinhas.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -3309,10 +3309,11 @@ Object.assign(EN, {
     new MutationObserver(ms => { if (ms.every(m => box.contains(m.target))) return; clearTimeout(tmr); tmr = setTimeout(read, 400); }).observe(document.body, { childList: true, subtree: true });
   }
 
-  // ================= Motor automático =================
+  // ================= Motor automático (só no clone privado) =================
   // Cumpre sozinho as ordens que o jogador marcou no Envio: ataque, apoio e snipe por cancelamento (envia e cancela).
   // Trabalha por pedidos, sem mudar de página, por isso várias ordens podem sair ao mesmo tempo e de aldeias diferentes.
-  const ROB_OK = true, ROB_REAL = /(^|\.)tribalwars\.[a-z.]+$/i.test(location.hostname);
+  // Nos servidores oficiais fica desligado e sem botões: lá o último toque é sempre do jogador
+  const ROB_OK = PRIV, ROB_REAL = /(^|\.)tribalwars\.[a-z.]+$/i.test(location.hostname);
   Object.assign(EN, {
     'Ordens automáticas': 'Automatic orders', 'Automático ligado': 'Automation on', 'Ataque automático': 'Automatic attack', 'Apoio automático': 'Automatic support', 'Snipe automático': 'Automatic snipe',
     'Usa a origem, o destino, as tropas e a hora de cima. Deixa um separador do jogo aberto.': 'Uses the origin, target, troops and time above. Keep one game tab open.',
@@ -3509,6 +3510,7 @@ ${rows || `<tr><td colspan="3" class="mut">${T('Sem ordens marcadas.')}</td></tr
     else robForm2(k);
   });
   try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { robAdd, robQ, robMs, robOk: ROB_OK }); } catch (e) {}
+
   Object.assign(EN, {
     "As ferramentas desta página falharam: {0}. O resto do painel funciona; manda-me esta mensagem.": "The tools for this page failed: {0}. The rest of the panel works; send me this message.",
     "Erro: {0}": "Error: {0}"
