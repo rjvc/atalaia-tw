@@ -4,6 +4,7 @@
   Object.assign(EN, {
     'Eficiência dos saques': 'Loot efficiency', 'Este saque': 'This attack', 'Eficiência': 'Efficiency', 'Por leve e hora': 'Per light cavalry and hour', 'Voltaram cheios': 'Came back full',
     'Custo das baixas': 'Cost of losses', 'Saldo': 'Balance', '{0} de {1} ({2}%)': '{0} of {1} ({2}%)',
+    'O jogo só guarda o último relatório de cada aldeia: faltam os saques anteriores, por isso não dá para calcular o total por dia. Lê os novos depois de cada ronda para juntar histórico.': 'The game keeps only the latest report of each village: earlier hauls are missing, so the daily total cannot be worked out. Read the new ones after each round to build up history.',
     'Ainda sem dados neste período.': 'No data for this period yet.', 'Saques lidos': 'Reports read', 'Período': 'Period', 'tudo': 'all', '24 horas': '24 hours', '{0} dias': '{0} days',
     'Ler todos os relatórios': 'Read all reports', 'Ler os relatórios novos': 'Read the new reports', 'Parar': 'Stop',
     'Um pedido por segundo; cada relatório só se lê uma vez e fica marcado como lido no jogo.': 'One request per second; each report is read only once and is marked as read in the game.',
@@ -84,25 +85,29 @@
   // Lista de relatórios: os meus ataques a bárbaras (pelo título) e as outras páginas e pastas. Os endereços fazem-se só com
   // pasta e página, nunca com a ligação do jogo (podia ser a de apagar)
   function lootFind(doc, group) {
-    const ids = new Map(), odd = new Set(), pages = new Set(), barbs = new Set((get('barbs', null) || { list: [] }).list.map(b => b.x + '|' + b.y));
+    const ids = new Map(), at = new Map(), odd = new Set(), pages = new Set(), barbs = new Set((get('barbs', null) || { list: [] }).list.map(b => b.x + '|' + b.y));
     doc.querySelectorAll('a[href*="view="]').forEach(a => { const h = a.getAttribute('href'), m = h.match(/[?&]view=(\d+)/); if (!m || !/[?&]screen=report\b/.test(h)) return;
       const t = a.textContent.replace(/\s+/g, ' '), c = coordsIn(t), 
         // título mudado ou cortado: não dá para saber pelo nome, lê-se uma vez e o próprio relatório decide
         ok = c.length >= 2 ? isMine(c[0]) && (GT.barb.test(t) || barbs.has(c[1].join('|'))) : false;
-      if (c.length < 2 && t.trim() && a.closest('#report_list')) odd.add(m[1]); ids.set(m[1], ids.get(m[1]) || ok); });
+      if (c.length < 2 && t.trim() && a.closest('#report_list')) odd.add(m[1]); if (ok) at.set(m[1], c[1].join('|')); ids.set(m[1], ids.get(m[1]) || ok); });
     [...[...doc.querySelectorAll('a[href*="screen=report"]')].map(a => a.getAttribute('href')), ...[...doc.querySelectorAll('option')].map(o => o.value)].forEach(h => {
       if (/[?&](view|action)=/.test(h) || !/screen=report\b/.test(h)) return; const f = h.match(/[?&]from=(\d+)/), g = h.match(/[?&]group_id=(-?\d+)/); if (f || g) pages.add((g ? g[1] : group) + ':' + (f ? f[1] : 0)); });
     // numa pasta há relatórios de tudo: os de título desconhecido só contam se a pasta for mesmo a dos saques
     const hits = [...ids.values()].filter(Boolean).length, farm = hits > 0 && hits * 2 >= ids.size; if (!+group || farm) odd.forEach(i => ids.set(i, true));
-    return { ids, pages: [...pages], farm };
+    return { ids, at, pages: [...pages], farm };
   }
+  // O jogo pode guardar só o último relatório de cada aldeia: muitas aldeias e nenhuma repetida. Nesse caso faltam saques e as
+  // contas por dia dariam muito abaixo do real. Vale o que se viu na lista do jogo; sem isso, os relatórios guardados
+  const lootOnce = a => a.length >= 30 && new Set(a).size === a.length;
+  const lootLast = () => { const f = getG('tbp_lootlast', null); if (f !== null) return f; if (!lootOnce(loots().map(x => x.x.join('|')))) return false; setG('tbp_lootlast', true); return true; };
   const lootHost = () => box.querySelectorAll('.tbp-loot').forEach(e => { e.outerHTML = renderLoot(); restoreDet(); });
   const lootMsg = m => { lootRun.msg = m; box.querySelectorAll('.tbp-lootp').forEach(e => { e.textContent = m; }); };
   async function lootReadAll() {
     if (lootRun.on) { lootRun.stop = true; return; }
     if (Date.now() - (getG('tbp_lootlock', 0) || 0) < 15000) { toast(T('Já está a ler noutro separador.'), false); return; }
     Object.assign(lootRun, { on: true, stop: false, msg: '' }); lootHost();
-    const skip = getG('tbp_lootskip', []), done = new Set([...loots().filter(x => x.r || !x.n).map(x => x.i), ...skip]), all = !!getG('tbp_lootall', false); let buf = [], end = '', good = false, n = 0, first = true;
+    lootLast(); const seenAt = new Map(), skip = getG('tbp_lootskip', []), done = new Set([...loots().filter(x => x.r || !x.n).map(x => x.i), ...skip]), all = !!getG('tbp_lootall', false); let buf = [], end = '', good = false, n = 0, first = true;
     const flush = () => { if (buf.length) lootAdd(buf); buf = []; setG('tbp_lootskip', skip.slice(-LOOT_MAX)); };
     // um pedido de cada vez; para se o jogo pedir uma verificação
     const ask = async (q, wait) => { if (!first) await new Promise(r => setTimeout(r, wait)); first = false; if (lootRun.stop) throw 'stop'; setG('tbp_lootlock', Date.now());
@@ -120,7 +125,7 @@
       while (q.length && k < 400) {
         const [g, f] = q.shift().split(':'); if (old.has(g) && f !== '0') continue;
         const doc = await page((+g ? '&mode=all' : '&mode=attack') + (g ? '&group_id=' + g : '') + (+f ? '&from=' + f : '')); k++; if (!doc) continue;
-        const L = lootFind(doc, g); if (L.farm && +g) farm = true;
+        const L = lootFind(doc, g); if (L.farm && +g) farm = true; L.at.forEach((v, i) => seenAt.set(i, v));
         if (L.ids.size) any = true;
         const fresh = [...L.ids].filter(([i]) => !done.has(i)); fresh.forEach(([i, ok]) => { if (ok) todo.add(i); });
         // já se leu tudo uma vez: quando uma página não traz saques novos, as seguintes dessa pasta são mais antigas
@@ -129,6 +134,7 @@
         L.pages.forEach(p => { if (!seen.has(p) && (!farm || !/:0$/.test(p))) { seen.add(p); q.push(p); } });
         lootMsg(T('A procurar relatórios: página {0}, {1} por ler', k, todo.size));
       }
+      { const a = [...seenAt.values()]; if (lootOnce(a)) setG('tbp_lootlast', true); else if (a.length - new Set(a).size >= 3) setG('tbp_lootlast', false); }
       if (!any) end = why || T('Não encontrei a lista de relatórios. Copia essa página para diagnóstico.');
       else {
         const ids = [...todo].sort((a, b) => b - a); const t0 = Date.now(); // os mais recentes primeiro
@@ -152,7 +158,7 @@
   const lootBands = [[0, 5], [5, 10], [10, 15], [15, Infinity]];
   // Médias por dia e uso das leves: só com os saques desta aldeia, do primeiro lido no período até agora
   function lootDaily(l) {
-    const m = l.filter(x => x.o[0] === own[0] && x.o[1] === own[1]); if (!m.length || !getG('tbp_lootall', false)) return null;
+    const m = l.filter(x => x.o[0] === own[0] && x.o[1] === own[1]); if (!m.length || !getG('tbp_lootall', false) || lootLast()) return null;
     const span = (Date.now() - Math.min(...m.map(x => x.t))) / 3600000; if (span < 6) return null;
     const s = lootSum(m), mines = prod().reduce((a, b) => a + b, 0) * 86400, day = s.n / span * 24, lc = unitTot('light');
     return { day, pct: mines > 0 ? Math.round(day / mines * 100) : null, use: lc > 0 && s.lh ? Math.min(100, Math.round(s.lh / (lc * span) * 100)) : null };
@@ -182,15 +188,16 @@
     h += tr(T('Eficiência'), T('{0} de {1} ({2}%)', fmt(S.n), fmt(S.s), S.eff)) + tr(T('Voltaram cheios'), T('{0} de {1} ({2}%)', fmt(S.full), fmt(S.k), Math.round(S.full / S.k * 100))) + tr(T('Por leve e hora'), fmt(S.rate));
     if (D && D.use != null) h += tr(T('Leves em viagem'), T('{0}% do tempo', D.use));
     if (S.cost) h += money(S);
+    if (lootLast()) h += `<tr><td colspan="2" class="mut">${T('O jogo só guarda o último relatório de cada aldeia: faltam os saques anteriores, por isso não dá para calcular o total por dia. Lê os novos depois de cada ronda para juntar histórico.')}</td></tr>`;
     h += `</table><table class="vis"><tr><th>${T('Onde melhorar')}</th></tr>${lootTips(l).map(([c, t]) => `<tr><td>${dot(c)}${t}</td></tr>`).join('')}${as ? `<tr><td>${as}</td></tr>` : ''}</table>`;
     const tab4 = (title, rows) => rows.length ? `<table class="vis"><tr><th>${title}</th><th>${T('Saques')}</th><th>${T('Cheios')}</th><th>${T('Leve/h')}</th></tr>${rows.map(([n, s]) => `<tr><td>${n}</td><td>${fmt(s.k)}</td><td>${pc(s)}</td><td>${fmt(s.rate)}</td></tr>`).join('')}</table>` : '';
     const grp = (defs, f) => defs.map(([n, t]) => [n, lootSum(l.filter(x => t(f(x))))]).filter(x => x[1].k);
     h += tab4(T('Campos'), grp(lootBands.map(([a, b]) => [b === Infinity ? T('mais de {0}', a) : a + ' - ' + b, d => d > a && d <= b]), x => dist(x.o, x.x)));
     h += tab4(T('Leves'), grp([[1, 1], [2, 2], [3, 3], [4, 5], [6, 10], [11, Infinity]].map(([a, b]) => [b === Infinity ? T('mais de {0}', a - 1) : a === b ? a : a + ' - ' + b, n => n >= a && n <= b]), x => x.u.light || 0));
-    const vs = lootVillages(l), row = v => `<tr><td>${v.tip ? dot(v.tip[0]) : ''}${v.v ? `<a href="${link('info_village')}&id=${v.v}">${v.at}</a>` : v.at}${v.tip ? `<div class="mut">${v.tip[1]}</div>` : ''}</td><td>${v.k}</td><td>${v.eff}%</td><td>${fmt(v.rate)}</td></tr>`;
+    const vs = lootVillages(l), top = Math.max(10, vs.filter(v => v.net < 0).length), row = v => `<tr><td>${v.tip ? dot(v.tip[0]) : ''}${v.v ? `<a href="${link('info_village')}&id=${v.v}">${v.at}</a>` : v.at}${v.tip ? `<div class="mut">${v.tip[1]}</div>` : ''}</td><td>${v.k}</td><td>${v.eff}%</td><td>${fmt(v.rate)}</td></tr>`;
     const hd = `<tr><th>${T('Aldeia')}</th><th>${T('Saques')}</th><th>${T('Eficiência')}</th><th>${T('Leve/h')}</th></tr>`;
-    h += `<table class="vis">${hd}${vs.slice(0, 10).map(row).join('')}</table>`;
-    if (vs.length > 10) h += `<details><summary class="mut">${T('Mais {0} aldeias', vs.length - 10)}</summary><table class="vis">${hd}${vs.slice(10).map(row).join('')}</table></details>`;
+    h += `<table class="vis">${hd}${vs.slice(0, top).map(row).join('')}</table>`;
+    if (vs.length > top) h += `<details><summary class="mut">${T('Mais {0} aldeias', vs.length - top)}</summary><table class="vis">${hd}${vs.slice(top).map(row).join('')}</table></details>`;
     return h + '</div>';
   }
   if (screen === 'report') { try { const m = location.search.match(/[?&]view=(\d+)/); const o = m && parseReport(document, m[1]); if (o) lootAdd([o]);

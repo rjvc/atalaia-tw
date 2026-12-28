@@ -128,6 +128,10 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.2.5
 - Assistente de Saque: o painel mostra logo os leves em casa e para quantos envios do modelo A chegam, e atualiza a cada envio. Lê a tabela de tropas do próprio jogo (no telemóvel escondida em "Gerir modelos"); sem ela, usa os dados da busca. Nada é pedido ao servidor.
 
+## 6.7.3
+- Análise do farm: quando o jogo só guarda o último relatório de cada aldeia, deixa de mostrar "Por dia" e "Leves em viagem", que davam muito abaixo do real, e explica porquê.
+- A tabela das aldeias mostra logo todas as que dão prejuízo.
+
 ## 6.7.2
 - Ler todos os relatórios: uma falha isolada do servidor já não para a leitura (espera e tenta outra vez), e relatórios que não são de batalha já não a interrompem. Se parar, diz o motivo e quantos faltam.
 - Com a pasta dos saques encontrada, lê só essa pasta e a lista de ataques: menos pedidos.
