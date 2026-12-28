@@ -543,6 +543,25 @@ console.log('Perfis de aldeia');
   ok(api.genPlan('spy', { tower: 15 }).sum.lv.watchtower === 15, 'perfis: nível da torre escolhido');
   ok(api.worldNotes().some(x => /Torre de vigia ativa/.test(x)) && api.worldNotes().some(x => /Sem igreja/.test(x)), 'perfis: notas do mundo');
 }
+{ // Eficiência dos saques: relatório aberto
+  const go = (body, o) => load(Object.assign({ screen: 'report', mode: 'all&view=777', body }, o || {})), F = fx('report.html');
+  const { d, api, store, errs } = go(F), L = store['pt119:tbp_loots'];
+  eq([errs, L && L.length], [[], 1], 'saques: relatório aberto fica guardado');
+  eq([L[0].i, L[0].n, L[0].c, L[0].s, L[0].u, L[0].l, L[0].o, L[0].x, L[0].v], ['777', 80, 80, 160, { light: 2 }, { light: 1 }, [355, 612], [353, 614], 60232], 'saques: carga, capacidade enviada, tropas, baixas e destino');
+  eq([new Date(L[0].t).getMonth(), new Date(L[0].t).getDate(), new Date(L[0].t).getHours()], [11, 27, 19], 'saques: hora da batalha');
+  eq([api.lootWhen('Dec 27, 2026 19:15:24:038'), api.lootWhen('27/dez./2026 (19:15:24):038')].map(x => new Date(x).getMonth() * 100 + new Date(x).getDate()), [1127, 1127], 'saques: data em inglês e em português');
+  const now = ago => { const s = new Date(Date.now() - ago), p = x => String(x).padStart(2, '0'); return F.replace(/27\/dez\.\/2026 \(19:15:24\)/, s.getDate() + '/' + ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][s.getMonth()] + './' + s.getFullYear() + ' (' + p(s.getHours()) + ':' + p(s.getMinutes()) + ':' + p(s.getSeconds()) + ')'); };
+  { const r = go(now(3600000)), t = r.d.getElementById('tbp-ctx').textContent; ok(/80 de 160 \(50%\)/.test(t) && /Saldo-?.?395/.test(t.replace('\u2212', '-')) && /perde mais do que traz/.test(t), 'saques: painel com eficiência, baixas e aviso', t);
+    const s2 = JSON.parse(JSON.stringify(r.store)); const r2 = go(now(3600000), { store: s2 }); eq(s2['pt119:tbp_loots'].length, 1, 'saques: o mesmo relatório não conta duas vezes'); r2.d.querySelector('[data-tab="evol"]').click(); ok(/Eficiência dos saques/.test(r2.d.getElementById('tbp-body').textContent), 'saques: também na Evolução'); }
+  const none = (b, n, o) => ok(!(go(b, o).store['pt119:tbp_loots'] || []).length, 'saques: ' + n);
+  none(F.replace('<th>---</th>', '<th><a href="#">Vizinho</a></th>'), 'ataque a um jogador não entra'); none(F, 'relatório de outro jogador não entra', { village: { x: 300, y: 300 } }); none('<div id="content_value"><table><tr><td>lista</td><td>x</td></tr></table></div>', 'página sem relatório não parte nada');
+  const dead = go(now(60000).replace(/<table id="attack_results".*?<\/table>/s, '').replace(/>1<\/td>/, '>2</td>')).store['pt119:tbp_loots'][0]; eq([dead.n, dead.c, dead.s, dead.l], [0, 0, 160, { light: 2 }], 'saques: ataque perdido conta como zero');
+  eq(go(now(60000).replace('80/80', '1<span class="grey">.</span>234/2.400')).store['pt119:tbp_loots'][0].n, 1234, 'saques: milhares');
+  const mk = (i, x, n, c) => ({ i, t: Date.now(), o: [355, 612], x, v: 0, n, c, s: c, u: { light: c / 80 }, l: {} });
+  const v = load({ screen: 'report', body: '<div id="content_value"></div>', store: { 'pt119:tbp_loots': [mk('1', [356, 612], 80, 80), mk('2', [356, 612], 80, 80), mk('3', [359, 612], 20, 80), mk('4', [359, 612], 20, 80), Object.assign(mk('5', [1, 1], 5, 80), { t: 1 })] } }).api.lootVillages();
+  eq(v.map(x => [x.at, x.k, x.eff, x.tip[0]]), [['356|612', 2, 100, 'g'], ['359|612', 2, 25, 'y']], 'saques: aldeias por rendimento, conselhos, e os antigos saem');
+  ok(Math.abs(v[0].rate - 80 / (2 * api.SPD.light[1] / 60)) < 0.01, 'saques: rendimento por leve e hora com ida e volta', v[0].rate);
+}
 { // Modelos de tropas no Recrutar
   const row = (u, a, t) => `<tr><td>${a}/${t}</td><td><input name="${u}" type="text"></td></tr>`;
   const form = o => `<div id="content_value"><form id="train_form"><table>${Object.entries(o).map(([u, t]) => row(u, t, t)).join('')}</table><input type="submit" class="btn-recruit" value="Recrutar"></form></div>`;

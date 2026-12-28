@@ -30,6 +30,7 @@
       unitRows: [['own', /tuas|suas|pr[oó]pri/i], ['inVil', /na aldeia|dentro/i], ['out', /fora/i], ['transit', /tr[aâ]nsito|caminho/i], ['total', /total/i]],
       units: [['marcher', /arqueiros? a cavalo/], ['heavy', /cavalaria pesada/], ['light', /cavalaria leve/], ['spear', /lanceiro/], ['sword', /espadach/],
         ['axe', /viking|b[áa]rbaro/], ['archer', /arqueiro/], ['spy', /batedor/], ['ram', /ar[íi]ete/], ['catapult', /catapulta/], ['knight', /paladino/], ['snob', /nobre/]],
+      report: { time: /^Tempo de batalha/i, from: /^Origem/i, to: /^Destino/i, def: /^Defensor/i, qty: /^Quantidade/i, loss: /^Baixas/i, haul: /^Saque/i },
       bname: b => B[b] ? B[b][0] : b
     },
     en: {
@@ -42,6 +43,7 @@
       unitRows: [['own', /your own|own/i], ['inVil', /in the village|in village/i], ['out', /outside/i], ['transit', /in transit|on the way/i], ['total', /total/i]],
       units: [['marcher', /mounted archer/], ['heavy', /heavy cavalry/], ['light', /light cavalry/], ['spear', /spear/], ['sword', /swords/],
         ['axe', /axe/], ['archer', /archer/], ['spy', /scout/], ['ram', /\brams?\b/], ['catapult', /catapult/], ['knight', /paladin/], ['snob', /noblem[ae]n/]],
+      report: { time: /^Battle time/i, from: /^Origin/i, to: /^Destination/i, def: /^Defender/i, qty: /^Quantity/i, loss: /^Losses/i, haul: /^Haul/i },
       bname: b => BN_EN[b] || b
     }
   }[GLANG];

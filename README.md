@@ -128,6 +128,11 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.2.5
 - Assistente de Saque: o painel mostra logo os leves em casa e para quantos envios do modelo A chegam, e atualiza a cada envio. Lê a tabela de tropas do próprio jogo (no telemóvel escondida em "Gerir modelos"); sem ela, usa os dados da busca. Nada é pedido ao servidor.
 
+## 6.6.0
+- Eficiência dos saques: cada relatório de saque a uma bárbara que abres é lido na própria página, sem pedidos ao servidor, e fica 14 dias na conta.
+- Mostra o que voltou face à capacidade enviada, quantos voltaram cheios, o rendimento por leve e hora (ida e volta), o custo das baixas e o saldo. No ecrã dos relatórios, no Assistente de Saque e na Evolução.
+- Por aldeia, com conselho: sempre cheia, quase vazia, perde tropas ou perde mais do que traz.
+
 ## 6.5.0
 - Recrutar: modelos de tropas predefinidos (início, ofensiva, defensiva, apoio, batedores, saque, moedas, nobres e, em rondas speed, Speed). Cada modelo adapta-se ao mundo: arqueiros, saque limitado, busca e velocidade.
 - A tabela mostra o que tens, o alvo para a Fazenda atual e o alvo com a Fazenda no máximo, e o que falta desbloquear. A sugestão de recrutamento segue o modelo, sem gastar o reservado para a próxima obra.

@@ -384,6 +384,7 @@ Object.assign(EN, {
         $('tbp-fs').textContent = T('A mostrar {0} de {1}. {2} voltaram cheias (marca vermelha).', shown, rows.length, full) + tip;
         listNew();
       };
+      el.insertAdjacentHTML('beforeend', `<details><summary class="mut">${T('Eficiência dos saques')}</summary>${renderLoot()}</details>`);
       ['tbp-fr', 'tbp-fw', 'tbp-fl', 'tbp-fso', 'tbp-fm'].forEach(i => { if ($(i)) $(i).addEventListener('change', apply); });
       $('tbp-fo').addEventListener('change', () => { cfg.hideOw = $('tbp-fo').checked ? 1 : 0; setG('tbp_farm', cfg); listNew(); });
       // ataques que já chegaram deixam de contar: a lista volta a mostrar essas aldeias
@@ -413,6 +414,8 @@ Object.assign(EN, {
           toast(okR && okT ? T('Preenchido. Carrega em OK.') : okR ? T('Quantidades preenchidas; escreve o destino {0}.', t.tx + '|' + t.ty) : T('Não encontrei o formulário de envio. Abre o separador Enviar do mercado.'), okR);
         }));
       }
+    } else if (screen === 'report') {
+      el.innerHTML = renderLoot();
     } else if (screen === 'place' && !/try=confirm/.test(location.search) && (!mode || mode === 'command')) {
       // Operação marcada no separador Conta: esta aldeia faz parte? mostra a hora de saída e preenche o alvo
       const op = (getG('tbp_ops', []) || [])[0], mine = op && accData() ? opPlan(op).find(x => +x.v.id === +vid) : null;
