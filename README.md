@@ -128,6 +128,10 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.2.5
 - Assistente de Saque: o painel mostra logo os leves em casa e para quantos envios do modelo A chegam, e atualiza a cada envio. Lê a tabela de tropas do próprio jogo (no telemóvel escondida em "Gerir modelos"); sem ela, usa os dados da busca. Nada é pedido ao servidor.
 
+## 6.7.1
+- Ler todos os relatórios: também lê os relatórios de ataque com o título mudado ou cortado (antes eram ignorados sem aviso).
+- Pasta dos saques: ao abrir a pasta onde os relatórios de saque ficam guardados, o Atalaia lembra-se dela e lê-a primeiro, com todas as páginas.
+
 ## 6.7.0
 - Eficiência dos saques: botão "Ler todos os relatórios". Um toque lê a lista e cada relatório de saque ainda não lido, um pedido por segundo, com progresso e botão Parar. Cada relatório só se lê uma vez; depois, "Ler os relatórios novos". Para se o jogo pedir uma verificação.
 - Análise geral do farm: total saqueado por recurso, por dia face às minas, leves em viagem, rendimento por distância e por leves enviadas, e "Onde melhorar". Período: tudo, 24 horas, 3 ou 7 dias.

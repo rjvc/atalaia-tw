@@ -83,12 +83,17 @@
   // Lista de relatórios: os meus ataques a bárbaras (pelo título) e as outras páginas e pastas. Os endereços fazem-se só com
   // pasta e página, nunca com a ligação do jogo (podia ser a de apagar)
   function lootFind(doc, group) {
-    const ids = new Map(), pages = new Set(), barbs = new Set((get('barbs', null) || { list: [] }).list.map(b => b.x + '|' + b.y));
+    const ids = new Map(), odd = new Set(), pages = new Set(), barbs = new Set((get('barbs', null) || { list: [] }).list.map(b => b.x + '|' + b.y));
     doc.querySelectorAll('a[href*="view="]').forEach(a => { const h = a.getAttribute('href'), m = h.match(/[?&]view=(\d+)/); if (!m || !/[?&]screen=report\b/.test(h)) return;
-      const t = a.textContent.replace(/\s+/g, ' '), c = coordsIn(t), ok = c.length >= 2 && isMine(c[0]) && (GT.barb.test(t) || barbs.has(c[1].join('|'))); ids.set(m[1], ids.get(m[1]) || ok); });
+      const t = a.textContent.replace(/\s+/g, ' '), c = coordsIn(t), 
+        // título mudado ou cortado: não dá para saber pelo nome, lê-se uma vez e o próprio relatório decide
+        ok = c.length >= 2 ? isMine(c[0]) && (GT.barb.test(t) || barbs.has(c[1].join('|'))) : false;
+      if (c.length < 2 && t.trim() && a.closest('#report_list')) odd.add(m[1]); ids.set(m[1], ids.get(m[1]) || ok); });
     [...[...doc.querySelectorAll('a[href*="screen=report"]')].map(a => a.getAttribute('href')), ...[...doc.querySelectorAll('option')].map(o => o.value)].forEach(h => {
       if (/[?&](view|action)=/.test(h) || !/screen=report\b/.test(h)) return; const f = h.match(/[?&]from=(\d+)/), g = h.match(/[?&]group_id=(-?\d+)/); if (f || g) pages.add((g ? g[1] : group) + ':' + (f ? f[1] : 0)); });
-    return { ids, pages: [...pages] };
+    // numa pasta há relatórios de tudo: os de título desconhecido só contam se a pasta for mesmo a dos saques
+    const hits = [...ids.values()].filter(Boolean).length, farm = hits > 0 && hits * 2 >= ids.size; if (!+group || farm) odd.forEach(i => ids.set(i, true));
+    return { ids, pages: [...pages], farm };
   }
   const lootHost = () => box.querySelectorAll('.tbp-loot').forEach(e => { e.outerHTML = renderLoot(); restoreDet(); });
   const lootMsg = m => { lootRun.msg = m; box.querySelectorAll('.tbp-lootp').forEach(e => { e.textContent = m; }); };
@@ -104,10 +109,10 @@
       if (doc.querySelector('#botprotection_quest, #bot_check, .bot-protection-row, .h-captcha, .g-recaptcha, iframe[src*="captcha"]')) throw 'bot'; return doc; };
     window.addEventListener('pagehide', flush);
     try {
-      const g0 = (location.search.match(/[?&]group_id=(-?\d+)/) || [])[1], q = [':0', ...(screen === 'report' && g0 ? [g0 + ':0'] : [])], seen = new Set(q), todo = new Set(), old = new Set(); let k = 0, any = false;
+      const g0 = (location.search.match(/[?&]group_id=(-?\d+)/) || [])[1], q = [...new Set([getG('tbp_lootgroup', 0), screen === 'report' && g0].filter(g => +g).map(g => g + ':0')), ':0'], seen = new Set(q), todo = new Set(), old = new Set(); let k = 0, any = false;
       while (q.length && k < 400) {
         const [g, f] = q.shift().split(':'); if (old.has(g) && f !== '0') continue;
-        const L = lootFind(await page('&mode=attack' + (g ? '&group_id=' + g : '') + (+f ? '&from=' + f : '')), g); k++;
+        const L = lootFind(await page((+g ? '&mode=all' : '&mode=attack') + (g ? '&group_id=' + g : '') + (+f ? '&from=' + f : '')), g); k++;
         if (L.ids.size) any = true;
         const fresh = [...L.ids].filter(([i]) => !done.has(i)); fresh.forEach(([i, ok]) => { if (ok) todo.add(i); });
         // já se leu tudo uma vez: quando uma página não traz saques novos, as seguintes dessa pasta são mais antigas
@@ -120,7 +125,7 @@
         const ids = [...todo].sort((a, b) => b - a); let bad = 0; const t0 = Date.now(); // os mais recentes primeiro
         for (let i = 0; i < ids.length; i++) {
           const left = (ids.length - i) * (i > 2 ? (Date.now() - t0) / i : lootRun.wait + 400); lootMsg(T('A ler {0} de {1}, faltam {2}', i + 1, ids.length, hm(left / 1000)));
-          const doc = await page('&mode=attack&view=' + ids[i]), o = parseReport(doc, ids[i]);
+          const doc = await page('&mode=all&view=' + ids[i]), o = parseReport(doc, ids[i]);
           if (o) { buf.push(o); n++; bad = 0; } else if ([...doc.querySelectorAll('td, th')].some(c => GT.report.time.test(c.textContent.trim()))) { skip.push(ids[i]); bad = 0; } else if (++bad >= 3) throw 'read';
           if (i % 10 === 9) { flush(); lootHost(); }
         }
@@ -178,4 +183,6 @@
     if (vs.length > 10) h += `<details><summary class="mut">${T('Mais {0} aldeias', vs.length - 10)}</summary><table class="vis">${hd}${vs.slice(10).map(row).join('')}</table></details>`;
     return h + '</div>';
   }
-  if (screen === 'report') { try { const m = location.search.match(/[?&]view=(\d+)/); if (m) lootAdd([parseReport(document, m[1])]); } catch (e) { console.error('[Atalaia]', e); } }
+  if (screen === 'report') { try { const m = location.search.match(/[?&]view=(\d+)/); const o = m && parseReport(document, m[1]); if (o) lootAdd([o]);
+    // a pasta onde o jogador guarda os saques: fica só no browser dele e é a primeira a ler
+    const g = +(location.search.match(/[?&]group_id=(-?\d+)/) || [])[1]; if (g && (m ? o : lootFind(document, g).farm)) setG('tbp_lootgroup', g); } catch (e) { console.error('[Atalaia]', e); } }
