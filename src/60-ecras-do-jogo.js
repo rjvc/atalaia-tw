@@ -444,8 +444,8 @@ Object.assign(EN, {
     } else if (screen === 'place' && /try=confirm/.test(location.search)) {
       const row = [...document.querySelectorAll('#content_value tr')].find(r => GT.duration.test(r.textContent));
       const d = row && parseHMS(row.textContent), stc = getG('tbp_send', null);
-      if (d && stc) { stc.dur = d; setG('tbp_send', stc); }
-      const btn = document.querySelector('#troop_confirm_submit, #troop_confirm_go, #command-data-form input[type=submit], #command-data-form button[type=submit]');
+      if (d && stc && stc.kind !== 'cancel' && sendHere(stc)) { stc.dur = d; setG('tbp_send', stc); }
+      const btn = sendBtn();
       if (btn) { btn.style.outline = '3px solid #c0392b'; btn.style.outlineOffset = '2px'; }
     }
   }

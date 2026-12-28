@@ -128,6 +128,11 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.2.5
 - Assistente de Saque: o painel mostra logo os leves em casa e para quantos envios do modelo A chegam, e atualiza a cada envio. Lê a tabela de tropas do próprio jogo (no telemóvel escondida em "Gerir modelos"); sem ela, usa os dados da busca. Nada é pedido ao servidor.
 
+## 6.8.1
+- Envio e snipe: na página de confirmar ou de cancelar há um botão grande que é também o contador. Fica bloqueado até à hora e verde quando é para tocar; abre 250 ms antes (ajustável). Cada toque teu envia uma vez, nada sai sem ele. "Desbloquear já" abre-o antes.
+- Diz quantos milissegundos antes ou depois da hora foi o teu toque.
+- A confirmação de um ataque a outro alvo já não altera a contagem.
+
 ## 6.8.0
 - Envio: aviso 2 minutos e 30 segundos antes da hora de enviar ou de cancelar (snipe), em qualquer página do jogo aberta.
 - Envio: escreve as tropas e "Abrir a Praça preenchida" leva o alvo e as tropas. Atacar e confirmar são sempre cliques teus.

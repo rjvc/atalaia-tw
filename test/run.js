@@ -723,6 +723,23 @@ console.log('Inglês');
   pending.push(av(undefined).then(v => eq(v, [1, 'Enviar daqui a 0:00:00', 0], 'envio: um só aviso perto da hora, sem cliques')), av('cancel').then(v => eq(v, [1, 'Cancelar daqui a 0:00:00', 0], 'snipe: aviso para cancelar, sem cliques')));
 }
 
+{ // Travão do envio e do cancelar
+  const CF = c => '<div id="content_value"><table><tr><td>Destino:</td><td>Aldeia (' + c + ') K63</td></tr><tr><td>Duração:</td><td>0:10:00</td></tr></table><form id="command-data-form"><input type="submit" id="troop_confirm_submit" value="Enviar"></form></div>';
+  const go = (ms, o = {}) => { const store = { 'pt119:tbp_send': Object.assign({ arr: Date.now() + ms + (o.kind ? 0 : 600000), dur: o.kind ? 0 : 600, lat: 0, label: 'x', to: '354|609' }, o.kind ? { kind: o.kind } : {}) };
+    const r = load({ screen: 'place', mode: o.kind ? '' : 'command&try=confirm', body: o.body || CF(o.at || '354|609'), store }); let hits = 0; const b = r.d.querySelector('#troop_confirm_submit, .command-cancel'); b.addEventListener('click', e => { hits++; e.preventDefault(); }); return Object.assign(r, { b, tap: () => { b.click(); return hits; }, hits: () => hits }); };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  pending.push((async () => {
+    const a = go(1000); await wait(150); eq([a.tap(), a.tap(), /^0:00:0/.test((a.d.getElementById('tbp-guard') || {}).textContent)], [0, 0, true], 'travão: antes da hora os toques não passam');
+    await wait(1100); eq([a.hits(), /ENVIAR AGORA/.test(a.d.getElementById('tbp-guard').textContent)], [0, true], 'travão: à hora abre, mas nada sai sem toque'); eq([a.tap(), a.tap(), a.tap()], [1, 1, 1], 'travão: o primeiro toque passa, os seguintes não repetem');
+    const l = a.store['pt119:tbp_late']; ok(l && l.ms >= 0 && l.ms < 1500, 'travão: guarda o atraso do toque', l);
+    const f = go(60000); await wait(150); f.d.querySelector('#tbp-guard button:last-child').click(); eq([f.tap(), f.store['pt119:tbp_late']], [1, undefined], 'travão: Desbloquear já');
+    const g = go(900), G1 = () => g.d.querySelector('#tbp-guard button'); await wait(150); G1().click(); const g0 = g.hits(); await wait(560); G1().click(); G1().click(); const gl = g.store['pt119:tbp_late']; eq([g0, g.hits(), !!gl && gl.ms < 0 && gl.ms >= -250], [0, 1, true], 'contador: bloqueado antes, abre 250 ms antes da hora e cada toque envia uma vez');
+    const o = go(60000, { at: '360|610' }); await wait(150); eq([o.tap(), o.d.getElementById('tbp-guard')], [1, null], 'travão: ataque a outro alvo não fica bloqueado');
+    const CA = n => '<div id="content_value">' + '<a class="command-cancel" href="#">x</a>'.repeat(n) + '</div>', c = go(700, { kind: 'cancel', body: CA(1) }); await wait(150); const c0 = c.tap(); await wait(600); eq([c0, c.hits(), c.tap(), c.tap()], [0, 0, 1, 1], 'travão: cancelar só depois da hora, uma vez');
+    const c2 = go(60000, { kind: 'cancel', body: CA(2) }); await wait(150); eq(c2.tap(), 1, 'travão: com vários comandos não bloqueia nenhum');
+  })());
+}
+
 Promise.all(pending).then(() => {
   wins.forEach(w => { try { w.close(); } catch (e) {} });
   console.log(`\n${pass} testes passaram, ${fail} falharam.`);

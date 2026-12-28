@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.8.0
+// @version      6.8.1
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -157,6 +157,7 @@
     rewards: d => isObj(d) && Array.isArray(d.r) && d.r.length === 3 && d.r.every(isNum),
     map: d => isObj(d) && isNum(d.t) && ['ring', 'big', 'players', 'tribes'].every(k => Array.isArray(d[k])),
     tbp_fill: d => d === null || (isObj(d) && isNum(d.t) && isNum(d.x) && isNum(d.y) && isObj(d.tr)),
+    tbp_late: d => isObj(d) && isNum(d.t) && isNum(d.ms),
     tbp_send: d => isObj(d) && isNum(d.arr) && isNum(d.dur),
     tbp_sendcfg: isObj, tbp_farm: isObj, tbp_farmkeys: isObj, tbp_incmark: isObj,
     tbp_seen: d => isObj(d) && Object.values(d).every(x => isObj(x) && isNum(x.R) && isNum(x.t)),
@@ -216,6 +217,9 @@
   let ownMsg = false; // mensagens do próprio Atalaia não contam como resposta do jogo
   const toast = (t, ok) => { ownMsg = true; try { (ok === false ? W.UI.ErrorMessage : W.UI.SuccessMessage)(t, 2500); } catch (e) {} ownMsg = false; };
 
+  // Página de confirmação de um comando: o botão de enviar, e se o alvo é o da contagem
+  const sendBtn = () => document.querySelector('#troop_confirm_submit, #troop_confirm_go, #command-data-form input[type=submit], #command-data-form button[type=submit]');
+  const sendHere = s => { const c = document.getElementById('content_value'); return !s.to || (!!c && coordsIn(c.textContent).some(x => x.join('|') === s.to)); };
   function notify(tag, title, text) {
     const k = 'ntf_' + vid + '_' + tag;
     if (getG(k, 0)) return; setG(k, Date.now());
@@ -2283,6 +2287,8 @@ ${accLine}${others}
     return h;
   }
   Object.assign(EN, {
+    'último toque: {0} ms depois': 'last tap: {0} ms late', 'último toque: {0} ms antes': 'last tap: {0} ms early', 'Botão abre antes (ms)': 'Button opens early (ms)', 'para dar tempo a tocares': 'to give you time to tap',
+    'Na página de confirmação (ou de cancelar) aparece um botão com a contagem: fica verde quando é para tocar.': 'On the confirmation (or cancel) page there is a button with the countdown: it turns green when it is time to tap.',
     'Tropas': 'Troops', 'Abrir a Praça preenchida': 'Open the rally point filled in', 'Abrir os meus comandos': 'Open my commands', 'Avisa 2 minutos e 30 segundos antes, com o jogo aberto. O último clique é sempre teu.': 'Warns 2 minutes and 30 seconds before, with the game open. The last click is always yours.',
     'Para o comando que vais cancelar, usa o destino e as tropas de cima.': 'For the command you are going to cancel, use the target and troops above.',
     'Hora de envio': 'Send time', 'Origem': 'Origin', 'Destino': 'Target', 'Unidade mais lenta': 'Slowest unit', 'Chegada': 'Arrival', 'Ajuste (ms)': 'Offset (ms)',
@@ -2301,8 +2307,9 @@ ${accLine}${others}
 <tr><td>${T('Unidade mais lenta')}</td><td><select id="tbp-su">${Object.entries(SPD).map(([k, v]) => `<option value="${k}" ${k === sv.unit ? 'selected' : ''}>${T(v[0])}</option>`).join('')}</select></td></tr>
 <tr><td>${T('Tropas')}</td><td>${allU().map(u => `<label style="display:inline-block;margin:1px 4px 1px 0;white-space:nowrap"><img src="/graphic/unit/unit_${u}.webp" alt="${uName(u)}" title="${uName(u)}" style="width:18px;height:18px;vertical-align:middle"> <input type="number" min="0" class="tbp-stu" data-u="${u}" value="${+(sv.tr || {})[u] || ''}" style="width:48px"></label>`).join('')}</td></tr>
 <tr><td>${T('Chegada')}</td><td><input type="date" id="tbp-sd" value="${dstr}"> <input type="text" id="tbp-sh" placeholder="hh:mm:ss.mmm" autocomplete="off" value="${esc(sv.time || '')}" style="width:110px"></td></tr>
-<tr><td>${T('Ajuste (ms)')}</td><td><input type="number" id="tbp-sl" value="${+sv.lat || 0}" style="width:60px"> <span class="mut">${T('o teu atraso')}</span></td></tr>
-<tr><td colspan="2"><button class="btn" id="tbp-sgo">${T('Calcular e contar')}</button><button class="btn" id="tbp-sx">${T('Parar')}</button>${coordsIn(sv.to)[0] ? ` <a href="${link('map')}&x=${coordsIn(sv.to)[0][0]}&y=${coordsIn(sv.to)[0][1]}">${T('Destino no mapa')}</a>` : ''} <a class="btn" id="tbp-sfill" href="${link('place')}">${T('Abrir a Praça preenchida')}</a><div class="mut">${T('Avisa 2 minutos e 30 segundos antes, com o jogo aberto. O último clique é sempre teu.')}</div></td></tr></table>
+<tr><td>${T('Ajuste (ms)')}</td><td><input type="number" id="tbp-sl" value="${+sv.lat || 0}" style="width:60px"> <span class="mut">${T('o teu atraso')}${getG('tbp_late', null) ? ' · ' + T(getG('tbp_late', null).ms < 0 ? 'último toque: {0} ms antes' : 'último toque: {0} ms depois', Math.abs(getG('tbp_late', null).ms)) : ''}</span></td></tr>
+<tr><td>${T('Botão abre antes (ms)')}</td><td><input type="number" id="tbp-sadv" min="0" max="2000" step="50" value="${isNum(sv.adv) ? sv.adv : 250}" style="width:60px"> <span class="mut">${T('para dar tempo a tocares')}</span></td></tr>
+<tr><td colspan="2"><button class="btn" id="tbp-sgo">${T('Calcular e contar')}</button><button class="btn" id="tbp-sx">${T('Parar')}</button>${coordsIn(sv.to)[0] ? ` <a href="${link('map')}&x=${coordsIn(sv.to)[0][0]}&y=${coordsIn(sv.to)[0][1]}">${T('Destino no mapa')}</a>` : ''} <a class="btn" id="tbp-sfill" href="${link('place')}">${T('Abrir a Praça preenchida')}</a><div class="mut">${T('Avisa 2 minutos e 30 segundos antes, com o jogo aberto. O último clique é sempre teu.')} ${T('Na página de confirmação (ou de cancelar) aparece um botão com a contagem: fica verde quando é para tocar.')}</div></td></tr></table>
 <details><summary><b>${T('Snipe por cancelamento')}</b></summary><table class="vis">
 <tr><td>${T('Voltar a casa às')}</td><td><input type="text" id="tbp-cr" placeholder="hh:mm:ss.mmm" autocomplete="off" value="${esc(sv.cr || '')}" style="width:110px"> <span class="mut">${T('ex.: logo antes do nobre')}</span></td></tr>
 <tr><td>${T('Saída do teu comando')}</td><td><input type="text" id="tbp-c0" placeholder="hh:mm:ss.mmm" autocomplete="off" value="${esc(sv.c0 || '')}" style="width:110px"> <span class="mut">${T('da página do comando')}</span></td></tr>
@@ -3003,8 +3010,8 @@ Object.assign(EN, {
     } else if (screen === 'place' && /try=confirm/.test(location.search)) {
       const row = [...document.querySelectorAll('#content_value tr')].find(r => GT.duration.test(r.textContent));
       const d = row && parseHMS(row.textContent), stc = getG('tbp_send', null);
-      if (d && stc) { stc.dur = d; setG('tbp_send', stc); }
-      const btn = document.querySelector('#troop_confirm_submit, #troop_confirm_go, #command-data-form input[type=submit], #command-data-form button[type=submit]');
+      if (d && stc && stc.kind !== 'cancel' && sendHere(stc)) { stc.dur = d; setG('tbp_send', stc); }
+      const btn = sendBtn();
       if (btn) { btn.style.outline = '3px solid #c0392b'; btn.style.outlineOffset = '2px'; }
     }
   }
@@ -3120,12 +3127,13 @@ Object.assign(EN, {
       if (from && (from[0] !== own[0] || from[1] !== own[1])) return no(T('A origem não é esta aldeia: muda primeiro de aldeia no jogo.'));
       setG('tbp_fill', { t: Date.now(), v: +vid, x: to[0], y: to[1], tr });
     });
+    on('tbp-sadv', 'change', e => setG('tbp_sendcfg', Object.assign({}, getG('tbp_sendcfg', {}), { adv: Math.max(0, Math.min(2000, Math.round(+e.target.value) || 0)) })));
     on('tbp-sgo', 'click', () => {
       const from = coordsIn($('tbp-sf').value)[0], to = coordsIn($('tbp-st').value)[0], u = $('tbp-su').value, tm = $('tbp-sh').value.trim().replace(',', '.'), okT = /^\d{1,2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(tm), arr = okT ? new Date($('tbp-sd').value + 'T' + tm.replace(/^(\d):/, '0$1:')).getTime() : NaN;
       sendSave();
       if (!okT || isNaN(arr)) { toast(T('Hora de chegada inválida. Usa hh:mm:ss.mmm'), false); return; }
       if (!from || !to) { toast(T('Falta a origem ou o destino (formato 123|456).'), false); return; }
-      sendC = { arr, dur: Math.round(dist(from, to) * SPD[u][1] * 60), lat: +$('tbp-sl').value || 0, label: T('{0} para {1} ({2})', $('tbp-sf').value, $('tbp-st').value, (LANG === 'pt' || EN[SPD[u][0]] != null) ? T(SPD[u][0]) : uName(u)) };
+      sendC = { arr, to: to.join('|'), dur: Math.round(dist(from, to) * SPD[u][1] * 60), lat: +$('tbp-sl').value || 0, label: T('{0} para {1} ({2})', $('tbp-sf').value, $('tbp-st').value, (LANG === 'pt' || EN[SPD[u][0]] != null) ? T(SPD[u][0]) : uName(u)) };
       setG('tbp_send', sendC); beep(660); toast(T('Contagem iniciada.'));
     });
     const tday = t => { t = String(t).trim().replace(',', '.'); if (!/^\d{1,2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(t)) return NaN; const d = new Date(); const [h, mi, se] = t.split(':'); d.setHours(+h, +mi, Math.floor(+se || 0), Math.round(((+se || 0) % 1) * 1000)); return d.getTime(); };
@@ -3181,6 +3189,7 @@ Object.assign(EN, {
   Object.assign(EN, {
     ' · no bónus noturno (defesa x{0} se o alvo for um jogador)': ' · in the night bonus (defence x{0} if the target is a player)',
     " · duração {0}": " · duration {0}",
+    'Desbloquear já': 'Unlock now', 'ENVIAR AGORA': 'SEND NOW', 'CANCELAR AGORA': 'CANCEL NOW', 'O teu toque foi {0} ms antes da hora.': 'Your tap was {0} ms before the time.', 'O teu toque foi {0} ms depois da hora.': 'Your tap was {0} ms after the time.',
     'Enviar daqui a {0}': 'Send in {0}', 'Cancelar daqui a {0}': 'Cancel in {0}',
     "Cancela em {0}": "Cancel in {0}",
     "Envia em {0}": "Send in {0}",
@@ -3216,6 +3225,42 @@ Object.assign(EN, {
     $('tbp-cdh').textContent = left >= 0 && left < 3600000 ? hms(left, false) + ' ' : '';
     const sec = Math.ceil(left / 1000); if (left > 0 && sec <= 3 && sec !== lastBeep) { lastBeep = sec; beep(sec === 1 ? 990 : 660); }
   }, 47);
+
+  // ---------- Travão: o botão do jogo só aceita o toque do jogador a partir da hora ----------
+  // Nunca carrega em nada. Antes da hora os toques não passam; depois passa um, e os seguintes não contam durante 3 s
+  const guard = { key: '', free: false, shot: 0, el: null, bar: null };
+  // Abre um pouco antes da hora, para dar tempo à reação do jogador
+  const guardAdv = () => { const a = getG('tbp_sendcfg', {}).adv; return isNum(a) ? Math.max(0, Math.min(2000, a)) : 250; };
+  const guardLeft = () => sendC.arr - sendC.dur * 1000 - (sendC.lat || 0) - srvNow();
+  function guardEl() {
+    if (!sendC || guardLeft() < -30000) return null;
+    if (sendC.kind === 'cancel') { if (!(screen === 'info_command' || (screen === 'place' && !/try=confirm/.test(location.search) && (!mode || mode === 'command')))) return null;
+      const c = [...document.querySelectorAll('#content_value a[href*="action=cancel"], #content_value .command-cancel')]; return c.length === 1 ? c[0] : null; }
+    return screen === 'place' && /try=confirm/.test(location.search) && sendHere(sendC) ? sendBtn() : null;
+  }
+  const guardClear = () => { if (guard.el) { guard.el.style.outline = ''; guard.el.style.opacity = ''; } if (guard.bar) guard.bar.remove(); guard.el = guard.bar = null; };
+  function guardTick() {
+    const el = guardEl(); if (el !== guard.el) guardClear(); if (!el) return;
+    const key = sendC.arr + (sendC.kind || ''); if (key !== guard.key) { guard.key = key; guard.free = false; }
+    if (!guard.bar) { guard.el = el; guard.bar = document.createElement('div'); guard.bar.id = 'tbp-guard'; guard.bar.style.cssText = 'margin:8px 0;max-width:420px';
+      guard.bar.innerHTML = '<button type="button" style="display:block;width:100%;min-height:56px;padding:8px;border:2px solid #3b1f05;border-radius:6px;color:#fff;font-size:20px;font-weight:bold;touch-action:manipulation"></button><button type="button" class="btn" style="margin-top:6px"></button>';
+      // o contador é o botão: um toque do jogador carrega uma vez no botão do jogo
+      guard.bar.firstChild.addEventListener('click', e => { e.preventDefault(); if (guard.el && (guard.free || guardLeft() <= guardAdv())) gameClick(guard.el); });
+      guard.bar.lastChild.textContent = T('Desbloquear já'); guard.bar.lastChild.addEventListener('click', e => { e.preventDefault(); guard.free = true; guardTick(); });
+      el.insertAdjacentElement('afterend', guard.bar); }
+    const left = guardLeft(), open = guard.free || left <= guardAdv(), can = sendC.kind === 'cancel', b = guard.bar.firstChild;
+    el.style.outline = '4px solid ' + (open ? '#2e7d32' : '#c0392b'); el.style.outlineOffset = '2px'; el.style.opacity = open ? '' : '0.55';
+    b.textContent = (open ? (can ? T('CANCELAR AGORA') : T('ENVIAR AGORA')) + ' ' : '') + (left >= 0 ? hms(left, true) : '+' + hms(-left, true)); b.style.background = open ? '#2e7d32' : '#6b5a45'; b.style.cursor = open ? 'pointer' : 'not-allowed'; b.setAttribute('aria-disabled', String(!open)); guard.bar.lastChild.style.display = open ? 'none' : '';
+  }
+  document.addEventListener('click', e => {
+    const el = guardEl(); if (!el || !el.contains(e.target)) return;
+    const late = -guardLeft(), again = Date.now() - guard.shot < 3000;
+    if (again || (late < -guardAdv() && !guard.free)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    guard.shot = Date.now(); if (late >= -guardAdv()) { setG('tbp_late', { t: Date.now(), ms: Math.round(late) }); setTimeout(lateTell, 700); }
+  }, true);
+  // Quanto se atrasou o toque: diz-se uma vez, nesta página ou na que abrir a seguir
+  function lateTell() { const l = getG('tbp_late', null); if (!l || l.told || Date.now() - l.t > 20000) return; l.told = true; setG('tbp_late', l); toast(l.ms < 0 ? T('O teu toque foi {0} ms antes da hora.', -l.ms) : T('O teu toque foi {0} ms depois da hora.', l.ms)); }
+  lateTell(); setInterval(guardTick, 40);
 
   // ---------- Contagens a cada segundo ----------
   setInterval(() => { box.querySelectorAll('.tbp-t').forEach(e => { const l = +e.dataset.end - Date.now(); e.textContent = (e.dataset.pre || '') + (l > 0 ? hms(l) : T('agora')); }); }, 1000);

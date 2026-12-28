@@ -14,6 +14,7 @@
     rewards: d => isObj(d) && Array.isArray(d.r) && d.r.length === 3 && d.r.every(isNum),
     map: d => isObj(d) && isNum(d.t) && ['ring', 'big', 'players', 'tribes'].every(k => Array.isArray(d[k])),
     tbp_fill: d => d === null || (isObj(d) && isNum(d.t) && isNum(d.x) && isNum(d.y) && isObj(d.tr)),
+    tbp_late: d => isObj(d) && isNum(d.t) && isNum(d.ms),
     tbp_send: d => isObj(d) && isNum(d.arr) && isNum(d.dur),
     tbp_sendcfg: isObj, tbp_farm: isObj, tbp_farmkeys: isObj, tbp_incmark: isObj,
     tbp_seen: d => isObj(d) && Object.values(d).every(x => isObj(x) && isNum(x.R) && isNum(x.t)),
@@ -73,6 +74,9 @@
   let ownMsg = false; // mensagens do próprio Atalaia não contam como resposta do jogo
   const toast = (t, ok) => { ownMsg = true; try { (ok === false ? W.UI.ErrorMessage : W.UI.SuccessMessage)(t, 2500); } catch (e) {} ownMsg = false; };
 
+  // Página de confirmação de um comando: o botão de enviar, e se o alvo é o da contagem
+  const sendBtn = () => document.querySelector('#troop_confirm_submit, #troop_confirm_go, #command-data-form input[type=submit], #command-data-form button[type=submit]');
+  const sendHere = s => { const c = document.getElementById('content_value'); return !s.to || (!!c && coordsIn(c.textContent).some(x => x.join('|') === s.to)); };
   function notify(tag, title, text) {
     const k = 'ntf_' + vid + '_' + tag;
     if (getG(k, 0)) return; setG(k, Date.now());

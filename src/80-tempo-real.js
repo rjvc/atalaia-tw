@@ -1,6 +1,7 @@
   Object.assign(EN, {
     ' · no bónus noturno (defesa x{0} se o alvo for um jogador)': ' · in the night bonus (defence x{0} if the target is a player)',
     " · duração {0}": " · duration {0}",
+    'Desbloquear já': 'Unlock now', 'ENVIAR AGORA': 'SEND NOW', 'CANCELAR AGORA': 'CANCEL NOW', 'O teu toque foi {0} ms antes da hora.': 'Your tap was {0} ms before the time.', 'O teu toque foi {0} ms depois da hora.': 'Your tap was {0} ms after the time.',
     'Enviar daqui a {0}': 'Send in {0}', 'Cancelar daqui a {0}': 'Cancel in {0}',
     "Cancela em {0}": "Cancel in {0}",
     "Envia em {0}": "Send in {0}",
@@ -36,6 +37,42 @@
     $('tbp-cdh').textContent = left >= 0 && left < 3600000 ? hms(left, false) + ' ' : '';
     const sec = Math.ceil(left / 1000); if (left > 0 && sec <= 3 && sec !== lastBeep) { lastBeep = sec; beep(sec === 1 ? 990 : 660); }
   }, 47);
+
+  // ---------- Travão: o botão do jogo só aceita o toque do jogador a partir da hora ----------
+  // Nunca carrega em nada. Antes da hora os toques não passam; depois passa um, e os seguintes não contam durante 3 s
+  const guard = { key: '', free: false, shot: 0, el: null, bar: null };
+  // Abre um pouco antes da hora, para dar tempo à reação do jogador
+  const guardAdv = () => { const a = getG('tbp_sendcfg', {}).adv; return isNum(a) ? Math.max(0, Math.min(2000, a)) : 250; };
+  const guardLeft = () => sendC.arr - sendC.dur * 1000 - (sendC.lat || 0) - srvNow();
+  function guardEl() {
+    if (!sendC || guardLeft() < -30000) return null;
+    if (sendC.kind === 'cancel') { if (!(screen === 'info_command' || (screen === 'place' && !/try=confirm/.test(location.search) && (!mode || mode === 'command')))) return null;
+      const c = [...document.querySelectorAll('#content_value a[href*="action=cancel"], #content_value .command-cancel')]; return c.length === 1 ? c[0] : null; }
+    return screen === 'place' && /try=confirm/.test(location.search) && sendHere(sendC) ? sendBtn() : null;
+  }
+  const guardClear = () => { if (guard.el) { guard.el.style.outline = ''; guard.el.style.opacity = ''; } if (guard.bar) guard.bar.remove(); guard.el = guard.bar = null; };
+  function guardTick() {
+    const el = guardEl(); if (el !== guard.el) guardClear(); if (!el) return;
+    const key = sendC.arr + (sendC.kind || ''); if (key !== guard.key) { guard.key = key; guard.free = false; }
+    if (!guard.bar) { guard.el = el; guard.bar = document.createElement('div'); guard.bar.id = 'tbp-guard'; guard.bar.style.cssText = 'margin:8px 0;max-width:420px';
+      guard.bar.innerHTML = '<button type="button" style="display:block;width:100%;min-height:56px;padding:8px;border:2px solid #3b1f05;border-radius:6px;color:#fff;font-size:20px;font-weight:bold;touch-action:manipulation"></button><button type="button" class="btn" style="margin-top:6px"></button>';
+      // o contador é o botão: um toque do jogador carrega uma vez no botão do jogo
+      guard.bar.firstChild.addEventListener('click', e => { e.preventDefault(); if (guard.el && (guard.free || guardLeft() <= guardAdv())) gameClick(guard.el); });
+      guard.bar.lastChild.textContent = T('Desbloquear já'); guard.bar.lastChild.addEventListener('click', e => { e.preventDefault(); guard.free = true; guardTick(); });
+      el.insertAdjacentElement('afterend', guard.bar); }
+    const left = guardLeft(), open = guard.free || left <= guardAdv(), can = sendC.kind === 'cancel', b = guard.bar.firstChild;
+    el.style.outline = '4px solid ' + (open ? '#2e7d32' : '#c0392b'); el.style.outlineOffset = '2px'; el.style.opacity = open ? '' : '0.55';
+    b.textContent = (open ? (can ? T('CANCELAR AGORA') : T('ENVIAR AGORA')) + ' ' : '') + (left >= 0 ? hms(left, true) : '+' + hms(-left, true)); b.style.background = open ? '#2e7d32' : '#6b5a45'; b.style.cursor = open ? 'pointer' : 'not-allowed'; b.setAttribute('aria-disabled', String(!open)); guard.bar.lastChild.style.display = open ? 'none' : '';
+  }
+  document.addEventListener('click', e => {
+    const el = guardEl(); if (!el || !el.contains(e.target)) return;
+    const late = -guardLeft(), again = Date.now() - guard.shot < 3000;
+    if (again || (late < -guardAdv() && !guard.free)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    guard.shot = Date.now(); if (late >= -guardAdv()) { setG('tbp_late', { t: Date.now(), ms: Math.round(late) }); setTimeout(lateTell, 700); }
+  }, true);
+  // Quanto se atrasou o toque: diz-se uma vez, nesta página ou na que abrir a seguir
+  function lateTell() { const l = getG('tbp_late', null); if (!l || l.told || Date.now() - l.t > 20000) return; l.told = true; setG('tbp_late', l); toast(l.ms < 0 ? T('O teu toque foi {0} ms antes da hora.', -l.ms) : T('O teu toque foi {0} ms depois da hora.', l.ms)); }
+  lateTell(); setInterval(guardTick, 40);
 
   // ---------- Contagens a cada segundo ----------
   setInterval(() => { box.querySelectorAll('.tbp-t').forEach(e => { const l = +e.dataset.end - Date.now(); e.textContent = (e.dataset.pre || '') + (l > 0 ? hms(l) : T('agora')); }); }, 1000);
