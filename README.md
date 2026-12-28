@@ -128,6 +128,10 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.2.5
 - Assistente de Saque: o painel mostra logo os leves em casa e para quantos envios do modelo A chegam, e atualiza a cada envio. Lê a tabela de tropas do próprio jogo (no telemóvel escondida em "Gerir modelos"); sem ela, usa os dados da busca. Nada é pedido ao servidor.
 
+## 6.7.2
+- Ler todos os relatórios: uma falha isolada do servidor já não para a leitura (espera e tenta outra vez), e relatórios que não são de batalha já não a interrompem. Se parar, diz o motivo e quantos faltam.
+- Com a pasta dos saques encontrada, lê só essa pasta e a lista de ataques: menos pedidos.
+
 ## 6.7.1
 - Ler todos os relatórios: também lê os relatórios de ataque com o título mudado ou cortado (antes eram ignorados sem aviso).
 - Pasta dos saques: ao abrir a pasta onde os relatórios de saque ficam guardados, o Atalaia lembra-se dela e lê-a primeiro, com todas as páginas.

@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.7.1
+// @version      6.7.2
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -1284,7 +1284,8 @@
     'Um pedido por segundo; cada relatório só se lê uma vez e fica marcado como lido no jogo.': 'One request per second; each report is read only once and is marked as read in the game.',
     'A procurar relatórios: página {0}, {1} por ler': 'Looking for reports: page {0}, {1} to read', 'A ler {0} de {1}, faltam {2}': 'Reading {0} of {1}, {2} left',
     'Já está a ler noutro separador.': 'Already reading in another tab.', 'O jogo pediu uma verificação. Parei: resolve-a no jogo e volta a tentar.': 'The game asked for a verification. Stopped: solve it in the game and try again.',
-    'Não encontrei a lista de relatórios. Copia essa página para diagnóstico.': 'Could not find the report list. Copy that page for diagnostics.', 'Não consegui ler os relatórios. Se a sessão terminou, volta a entrar no jogo.': 'Could not read the reports. If your session has expired, log in to the game again.',
+    'Não encontrei a lista de relatórios. Copia essa página para diagnóstico.': 'Could not find the report list. Copy that page for diagnostics.', 'A sessão do jogo terminou: volta a entrar e toca outra vez.': 'Your game session has ended: log in again and tap once more.', 'O servidor respondeu com o erro {0}.': 'The server answered with error {0}.', 'Sem resposta do servidor.': 'No answer from the server.', 'Erro do Atalaia: {0}.': 'Atalaia error: {0}.',
+    'Faltam {0}: toca outra vez para continuar.': '{0} left: tap again to continue.', 'Páginas que não abriram: {0}. Toca outra vez para as ler.': 'Pages that did not open: {0}. Tap again to read them.', 'O servidor não respondeu bem: espero um pouco e tento outra vez.': 'The server did not answer properly: waiting a little before trying again.',
     'Parado. O que já foi lido fica guardado.': 'Stopped. What was already read is saved.', 'Não há relatórios de saque novos.': 'No new loot reports.', '{0} saques lidos.': '{0} loot reports read.',
     'Total saqueado': 'Total looted', 'Por dia': 'Per day', '{0} ({1}% das minas)': '{0} ({1}% of the mines)', 'Leves em viagem': 'Light cavalry travelling', '{0}% do tempo': '{0}% of the time',
     'Onde melhorar': 'Where to improve', 'Campos': 'Fields', 'Leves': 'LC', 'Cheios': 'Full', 'mais de {0}': 'over {0}',
@@ -1379,35 +1380,44 @@
     const skip = getG('tbp_lootskip', []), done = new Set([...loots().filter(x => x.r || !x.n).map(x => x.i), ...skip]), all = !!getG('tbp_lootall', false); let buf = [], end = '', good = false, n = 0, first = true;
     const flush = () => { if (buf.length) lootAdd(buf); buf = []; setG('tbp_lootskip', skip.slice(-LOOT_MAX)); };
     // um pedido de cada vez; para se o jogo pedir uma verificação
-    const page = async q => { if (!first) await new Promise(r => setTimeout(r, lootRun.wait)); first = false; if (lootRun.stop) throw 'stop'; setG('tbp_lootlock', Date.now());
-      const r = await pfetch(link('report') + q); if (r.ok === false) throw 'read'; const html = await r.text(); const doc = new DOMParser().parseFromString(html, 'text/html');
-      if (doc.querySelector('#botprotection_quest, #bot_check, .bot-protection-row, .h-captcha, .g-recaptcha, iframe[src*="captcha"]')) throw 'bot'; return doc; };
+    const ask = async (q, wait) => { if (!first) await new Promise(r => setTimeout(r, wait)); first = false; if (lootRun.stop) throw 'stop'; setG('tbp_lootlock', Date.now());
+      let r, html; try { r = await pfetch(link('report') + q); html = await r.text(); } catch (e) { throw T('Sem resposta do servidor.'); }
+      if (r.ok === false) throw T('O servidor respondeu com o erro {0}.', r.status); const doc = new DOMParser().parseFromString(html, 'text/html');
+      if (doc.querySelector('#botprotection_quest, #bot_check, .bot-protection-row, .h-captcha, .g-recaptcha, iframe[src*="captcha"]')) throw 'bot';
+      if (!doc.querySelector('#content_value, #report_list, #attack_info_att')) throw T('A sessão do jogo terminou: volta a entrar e toca outra vez.'); return doc; };
+    // uma falha isolada não para a leitura: espera 5 e depois 10 vezes mais e tenta outra vez; só duas páginas seguidas a falhar param
+    let down = 0, lost = 0, why = '', left = 0;
+    const page = async q => { for (const w of [1, 5, 10]) { try { const d = await ask(q, lootRun.wait * w); down = 0; return d; } catch (e) { if (e === 'stop' || e === 'bot') throw e; why = e; if (w < 10) lootMsg(T('O servidor não respondeu bem: espero um pouco e tento outra vez.')); } }
+      lost++; if (++down >= 2) throw why; return null; };
     window.addEventListener('pagehide', flush);
     try {
-      const g0 = (location.search.match(/[?&]group_id=(-?\d+)/) || [])[1], q = [...new Set([getG('tbp_lootgroup', 0), screen === 'report' && g0].filter(g => +g).map(g => g + ':0')), ':0'], seen = new Set(q), todo = new Set(), old = new Set(); let k = 0, any = false;
+      const g0 = (location.search.match(/[?&]group_id=(-?\d+)/) || [])[1], q = [...new Set([getG('tbp_lootgroup', 0), screen === 'report' && g0].filter(g => +g).map(g => g + ':0')), ':0'], seen = new Set(q), todo = new Set(), old = new Set(); let k = 0, any = false, farm = false;
       while (q.length && k < 400) {
         const [g, f] = q.shift().split(':'); if (old.has(g) && f !== '0') continue;
-        const L = lootFind(await page((+g ? '&mode=all' : '&mode=attack') + (g ? '&group_id=' + g : '') + (+f ? '&from=' + f : '')), g); k++;
+        const doc = await page((+g ? '&mode=all' : '&mode=attack') + (g ? '&group_id=' + g : '') + (+f ? '&from=' + f : '')); k++; if (!doc) continue;
+        const L = lootFind(doc, g); if (L.farm && +g) farm = true;
         if (L.ids.size) any = true;
         const fresh = [...L.ids].filter(([i]) => !done.has(i)); fresh.forEach(([i, ok]) => { if (ok) todo.add(i); });
         // já se leu tudo uma vez: quando uma página não traz saques novos, as seguintes dessa pasta são mais antigas
         if (all && L.ids.size && !fresh.some(x => x[1])) old.add(g);
-        L.pages.forEach(p => { if (!seen.has(p)) { seen.add(p); q.push(p); } });
+        // com a pasta dos saques encontrada, chegam ela e a lista de ataques: as outras pastas não se abrem
+        L.pages.forEach(p => { if (!seen.has(p) && (!farm || !/:0$/.test(p))) { seen.add(p); q.push(p); } });
         lootMsg(T('A procurar relatórios: página {0}, {1} por ler', k, todo.size));
       }
-      if (!any) end = T('Não encontrei a lista de relatórios. Copia essa página para diagnóstico.');
+      if (!any) end = why || T('Não encontrei a lista de relatórios. Copia essa página para diagnóstico.');
       else {
-        const ids = [...todo].sort((a, b) => b - a); let bad = 0; const t0 = Date.now(); // os mais recentes primeiro
+        const ids = [...todo].sort((a, b) => b - a); const t0 = Date.now(); // os mais recentes primeiro
         for (let i = 0; i < ids.length; i++) {
-          const left = (ids.length - i) * (i > 2 ? (Date.now() - t0) / i : lootRun.wait + 400); lootMsg(T('A ler {0} de {1}, faltam {2}', i + 1, ids.length, hm(left / 1000)));
-          const doc = await page('&mode=all&view=' + ids[i]), o = parseReport(doc, ids[i]);
-          if (o) { buf.push(o); n++; bad = 0; } else if ([...doc.querySelectorAll('td, th')].some(c => GT.report.time.test(c.textContent.trim()))) { skip.push(ids[i]); bad = 0; } else if (++bad >= 3) throw 'read';
+          left = ids.length - i; const secs = left * (i > 2 ? (Date.now() - t0) / i : lootRun.wait + 400); lootMsg(T('A ler {0} de {1}, faltam {2}', i + 1, ids.length, hm(secs / 1000)));
+          const doc = await page('&mode=all&view=' + ids[i]), o = doc && parseReport(doc, ids[i]);
+          if (o) { buf.push(o); n++; } else if (doc) skip.push(ids[i]); // página do jogo que não é um saque meu: não volta a pedi-la
           if (i % 10 === 9) { flush(); lootHost(); }
         }
-        if (!bad) { good = true; setG('tbp_lootall', true); }
-        end = ids.length ? T('{0} saques lidos.', n) : T('Não há relatórios de saque novos.');
+        left = 0; if (!lost) { good = true; setG('tbp_lootall', true); }
+        end = ids.length ? T('{0} saques lidos.', n) : T('Não há relatórios de saque novos.'); if (lost) end += ' ' + T('Páginas que não abriram: {0}. Toca outra vez para as ler.', lost);
       }
-    } catch (e) { end = e === 'stop' ? T('Parado. O que já foi lido fica guardado.') : e === 'bot' ? T('O jogo pediu uma verificação. Parei: resolve-a no jogo e volta a tentar.') : T('Não consegui ler os relatórios. Se a sessão terminou, volta a entrar no jogo.'); if (e !== 'stop' && e !== 'bot' && e !== 'read') console.error('[Atalaia]', e); }
+    } catch (e) { end = e === 'stop' ? T('Parado. O que já foi lido fica guardado.') : e === 'bot' ? T('O jogo pediu uma verificação. Parei: resolve-a no jogo e volta a tentar.') : typeof e === 'string' ? e : T('Erro do Atalaia: {0}.', String(e && e.message || e).slice(0, 80));
+      if (left && e !== 'bot') end += ' ' + T('Faltam {0}: toca outra vez para continuar.', left); if (typeof e !== 'string') console.error('[Atalaia]', e); }
     window.removeEventListener('pagehide', flush); flush(); setG('tbp_lootlock', 0);
     Object.assign(lootRun, { on: false, stop: false, msg: end }); toast(end, good); lootHost();
   }
