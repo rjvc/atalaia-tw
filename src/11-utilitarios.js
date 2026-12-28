@@ -20,6 +20,7 @@
     tbp_pos: d => isObj(d) && isNum(d.x) && isNum(d.y), tbp_size: d => isObj(d) && isNum(d.w) && isNum(d.h) && d.w > 100 && d.h > 60,
     tbp_rec: d => isObj(d) && isNum(d.spy) && isNum(d.light) && /^\d+:\d+$/.test(d.mix),
     tbp_loots: arrOf(x => isObj(x) && [x.t, x.n, x.c, x.s].every(isNum) && isObj(x.u) && isObj(x.l) && [...Object.keys(x.u), ...Object.keys(x.l)].every(u => U[u]) && [x.o, x.x].every(c => Array.isArray(c) && c.length === 2 && c.every(isNum))),
+    tbp_lootskip: Array.isArray,
     rec_model: x => typeof x === 'string', d_garage: d => isObj(d) && isObj(d.tot),
     tbp_scav_cfg: d => isObj(d) && isObj(d.use) && /^(max|alvo)$/.test(d.mode), tbp_every: isNum, tbp_lang: x => x === 'pt' || x === 'en', night: d => isObj(d) && isNum(d.s) && isNum(d.e),
     tbp_auto: x => typeof x === 'boolean', tbp_min: x => typeof x === 'boolean', tbp_tab: x => typeof x === 'string',

@@ -46,6 +46,6 @@
     const top = (ps && Array.isArray(ps.top) ? ps.top : [...near15].sort((a, b) => b.pts - a.pts).slice(0, 3)).filter(x => isObj(x) && isNum(x.pts));
     const vizTxt = med == null ? '' : T('vizinhos{0}: mediana {1}{2}', ps ? T(' ({0} no raio)', fmt(ps.n)) : '', fmt(Math.round(med)), top.length ? T(' · mais fortes {0}', top.map(x => esc(String(x.name || '?')) + ' ' + fmt(x.pts)).join(', ')) : '');
     add(T('Pontos'), fmt(pts) + (day != null ? T(' (+{0}/dia)', fmt(day)) : ''), med && pts < med * 0.5 ? 'y' : top.length && top[0].pts > pts * 5 ? 'y' : 'g', vizTxt, link('ranking'));
-    return `<table class="vis tbp-ev"><tr><th>${T('Indicador')}</th><th style="text-align:right">${T('Valor')}</th></tr>${rows.join('')}</table>` + (loots().length ? renderLoot() : '') + renderNobre();
+    return `<table class="vis tbp-ev"><tr><th>${T('Indicador')}</th><th style="text-align:right">${T('Valor')}</th></tr>${rows.join('')}</table>` + renderLoot() + renderNobre();
   }
 

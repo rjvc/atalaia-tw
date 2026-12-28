@@ -258,6 +258,9 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     if (e.key === 'Escape' && !box.classList.contains('min')) { box.classList.add('min'); setG('tbp_min', true); }
   });
   const restoreDet = () => box.querySelectorAll('details').forEach(d => { const sm = d.querySelector('summary'); if (sm && openDet.has(sm.textContent.trim())) d.open = true; });
+  // Eficiência dos saques: o quadro aparece em três sítios e redesenha-se sozinho
+  box.addEventListener('click', e => { if (e.target.closest('.tbp-lootall')) lootReadAll(); });
+  box.addEventListener('change', e => { if (e.target.matches('.tbp-lootper')) { lootUI.per = +e.target.value || 0; lootHost(); } });
   $('tbp-min').addEventListener('click', e => { e.stopPropagation(); box.classList.toggle('min'); setG('tbp_min', box.classList.contains('min')); });
   // Mover livremente (rato e toque) e lembrar posição e tamanho
   {

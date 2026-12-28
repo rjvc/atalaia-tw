@@ -2,7 +2,7 @@
 // @name         Atalaia (Tribos)
 // @name:en      Atalaia (Tribal Wars)
 // @namespace    atalaia-tribos
-// @version      6.6.0
+// @version      6.7.0
 // @description:en  Control centre for Tribal Wars: village and whole account (premium overviews), scavenging, farming, recruitment, noblemen, defence and operations. Reads the world settings; reads and calculates, every action in the game is your click.
 // @description  Centro de controlo para Tribos: aldeia e conta inteira (Visualizações premium), busca, farm, recrutamento, nobres, defesa e operações. Funciona em qualquer mundo PT: lê as configurações do mundo. Lê e calcula; cada ação no jogo é um clique teu.
 // @match        https://*.tribalwars.com.pt/game.php*
@@ -70,7 +70,7 @@
       unitRows: [['own', /tuas|suas|pr[oó]pri/i], ['inVil', /na aldeia|dentro/i], ['out', /fora/i], ['transit', /tr[aâ]nsito|caminho/i], ['total', /total/i]],
       units: [['marcher', /arqueiros? a cavalo/], ['heavy', /cavalaria pesada/], ['light', /cavalaria leve/], ['spear', /lanceiro/], ['sword', /espadach/],
         ['axe', /viking|b[áa]rbaro/], ['archer', /arqueiro/], ['spy', /batedor/], ['ram', /ar[íi]ete/], ['catapult', /catapulta/], ['knight', /paladino/], ['snob', /nobre/]],
-      report: { time: /^Tempo de batalha/i, from: /^Origem/i, to: /^Destino/i, def: /^Defensor/i, qty: /^Quantidade/i, loss: /^Baixas/i, haul: /^Saque/i },
+      barb: /b[áa]rbara|b[óo]nus/i, report: { time: /^Tempo de batalha/i, from: /^Origem/i, to: /^Destino/i, def: /^Defensor/i, qty: /^Quantidade/i, loss: /^Baixas/i, haul: /^Saque/i },
       bname: b => B[b] ? B[b][0] : b
     },
     en: {
@@ -83,7 +83,7 @@
       unitRows: [['own', /your own|own/i], ['inVil', /in the village|in village/i], ['out', /outside/i], ['transit', /in transit|on the way/i], ['total', /total/i]],
       units: [['marcher', /mounted archer/], ['heavy', /heavy cavalry/], ['light', /light cavalry/], ['spear', /spear/], ['sword', /swords/],
         ['axe', /axe/], ['archer', /archer/], ['spy', /scout/], ['ram', /\brams?\b/], ['catapult', /catapult/], ['knight', /paladin/], ['snob', /noblem[ae]n/]],
-      report: { time: /^Battle time/i, from: /^Origin/i, to: /^Destination/i, def: /^Defender/i, qty: /^Quantity/i, loss: /^Losses/i, haul: /^Haul/i },
+      barb: /barbarian|bonus/i, report: { time: /^Battle time/i, from: /^Origin/i, to: /^Destination/i, def: /^Defender/i, qty: /^Quantity/i, loss: /^Losses/i, haul: /^Haul/i },
       bname: b => BN_EN[b] || b
     }
   }[GLANG];
@@ -163,6 +163,7 @@
     tbp_pos: d => isObj(d) && isNum(d.x) && isNum(d.y), tbp_size: d => isObj(d) && isNum(d.w) && isNum(d.h) && d.w > 100 && d.h > 60,
     tbp_rec: d => isObj(d) && isNum(d.spy) && isNum(d.light) && /^\d+:\d+$/.test(d.mix),
     tbp_loots: arrOf(x => isObj(x) && [x.t, x.n, x.c, x.s].every(isNum) && isObj(x.u) && isObj(x.l) && [...Object.keys(x.u), ...Object.keys(x.l)].every(u => U[u]) && [x.o, x.x].every(c => Array.isArray(c) && c.length === 2 && c.every(isNum))),
+    tbp_lootskip: Array.isArray,
     rec_model: x => typeof x === 'string', d_garage: d => isObj(d) && isObj(d.tot),
     tbp_scav_cfg: d => isObj(d) && isObj(d.use) && /^(max|alvo)$/.test(d.mode), tbp_every: isNum, tbp_lang: x => x === 'pt' || x === 'en', night: d => isObj(d) && isNum(d.s) && isNum(d.e),
     tbp_auto: x => typeof x === 'boolean', tbp_min: x => typeof x === 'boolean', tbp_tab: x => typeof x === 'string',
@@ -1273,18 +1274,32 @@
     return out;
   }
   // ================= Eficiência dos saques =================
-  // Só os relatórios que o jogador abre: lê-se a página que já está aberta, sem pedir nada ao servidor.
+  // Relatório aberto pelo jogador: lê-se a própria página. "Ler todos os relatórios": um toque lê a lista e cada relatório de
+  // saque ainda não lido, um pedido por segundo, cada relatório uma só vez. Nunca corre sozinho.
   Object.assign(EN, {
     'Eficiência dos saques': 'Loot efficiency', 'Este saque': 'This attack', 'Eficiência': 'Efficiency', 'Por leve e hora': 'Per light cavalry and hour', 'Voltaram cheios': 'Came back full',
     'Custo das baixas': 'Cost of losses', 'Saldo': 'Balance', '{0} de {1} ({2}%)': '{0} of {1} ({2}%)',
-    '{0} relatórios abertos nos últimos {1} dias. Cada relatório de saque que abres entra na conta.': '{0} reports opened in the last {1} days. Each loot report you open is counted.',
-    'Ainda sem dados. Abre relatórios de saques a bárbaras: cada um entra na conta.': 'No data yet. Open loot reports from barbarian villages: each one is counted.',
+    'Ainda sem dados neste período.': 'No data for this period yet.', 'Saques lidos': 'Reports read', 'Período': 'Period', 'tudo': 'all', '24 horas': '24 hours', '{0} dias': '{0} days',
+    'Ler todos os relatórios': 'Read all reports', 'Ler os relatórios novos': 'Read the new reports', 'Parar': 'Stop',
+    'Um pedido por segundo; cada relatório só se lê uma vez e fica marcado como lido no jogo.': 'One request per second; each report is read only once and is marked as read in the game.',
+    'A procurar relatórios: página {0}, {1} por ler': 'Looking for reports: page {0}, {1} to read', 'A ler {0} de {1}, faltam {2}': 'Reading {0} of {1}, {2} left',
+    'Já está a ler noutro separador.': 'Already reading in another tab.', 'O jogo pediu uma verificação. Parei: resolve-a no jogo e volta a tentar.': 'The game asked for a verification. Stopped: solve it in the game and try again.',
+    'Não encontrei a lista de relatórios. Copia essa página para diagnóstico.': 'Could not find the report list. Copy that page for diagnostics.', 'Não consegui ler os relatórios. Se a sessão terminou, volta a entrar no jogo.': 'Could not read the reports. If your session has expired, log in to the game again.',
+    'Parado. O que já foi lido fica guardado.': 'Stopped. What was already read is saved.', 'Não há relatórios de saque novos.': 'No new loot reports.', '{0} saques lidos.': '{0} loot reports read.',
+    'Total saqueado': 'Total looted', 'Por dia': 'Per day', '{0} ({1}% das minas)': '{0} ({1}% of the mines)', 'Leves em viagem': 'Light cavalry travelling', '{0}% do tempo': '{0}% of the time',
+    'Onde melhorar': 'Where to improve', 'Campos': 'Fields', 'Leves': 'LC', 'Cheios': 'Full', 'mais de {0}': 'over {0}',
+    'Poucos relatórios para tirar conclusões: lê todos.': 'Too few reports to draw conclusions: read them all.',
+    '{0} aldeias dão prejuízo (baixas de {1}): tira-as da lista ou limpa-as primeiro.': '{0} villages lose resources (losses of {1}): take them off the list or clear them first.', '1 aldeia dá prejuízo (baixas de {0}): tira-a da lista ou limpa-a primeiro.': '1 village loses resources (losses of {0}): take it off the list or clear it first.',
+    '{0}% voltaram cheios: as bárbaras têm mais do que levas. Manda mais 1 leve por ataque.': '{0}% came back full: the villages have more than you carry. Send 1 more light cavalry per attack.',
+    'Só {0}% voltaram cheios: manda menos leves por ataque ou ataca mais aldeias.': 'Only {0}% came back full: send fewer light cavalry per attack or attack more villages.',
+    'A mais de {0} campos cada leve rende {1} por hora, contra {2} até {0}: ataca primeiro as próximas.': 'Beyond {0} fields each light cavalry yields {1} per hour, against {2} up to {0}: attack the nearby ones first.',
+    'As leves só andam em viagem {0}% do tempo: envia mais vezes por dia.': 'Your light cavalry only travel {0}% of the time: send more often per day.', 'Nada de grave: o farm está equilibrado.': 'Nothing serious: your farming is balanced.',
     'No assistente, {0}% das últimas {1} cargas voltaram cheias.': 'In the assistant, {0}% of the last {1} hauls came back full.',
     'perde mais do que traz: para de atacar ou limpa-a primeiro': 'loses more than it brings: stop attacking or clear it first', 'perde tropas: explora antes de atacar': 'losing troops: scout before attacking',
     'sempre cheia: manda mais leves': 'always full: send more light cavalry', 'quase vazia: ataca menos vezes': 'nearly empty: attack less often',
     'Aldeia': 'Village', 'Saques': 'Attacks', 'Leve/h': 'LC/h', 'Mais {0} aldeias': '{0} more villages'
   });
-  const LOOT_DAYS = 14, lootMon = s => ['jan', 'f', 'mar', 'a[bp]r', 'ma[iy]', 'jun', 'jul', 'a[gu][og]?', 's', 'o', 'n', 'd'].findIndex(m => new RegExp('^' + m, 'i').test(s));
+  const LOOT_MAX = 4000, lootMon = s => ['jan', 'f', 'mar', 'a[bp]r', 'ma[iy]', 'jun', 'jul', 'a[gu][og]?', 's', 'o', 'n', 'd'].findIndex(m => new RegExp('^' + m, 'i').test(s));
   const isMine = c => !!c && ((c[0] === own[0] && c[1] === own[1]) || Object.values(myVillages()).some(v => v.x === c[0] && v.y === c[1]));
   // "27/dez./2026 (19:15:24)" ou "Dec 27, 2026 19:15:24"
   function lootWhen(t) {
@@ -1307,7 +1322,9 @@
         if (rest.length !== us.length && !rest.some(byC)) return;
         if (to === o.u) sent = true;
         rest.forEach((c, i) => { const u = byC(c) || us[i], n = dg(c.textContent); if (U[u] && n) to[u] = n; });
-      } else if (R.haul.test(lb)) { const m = txt.match(/(\d[\d.]*)\s*\/\s*(\d[\d.]*)\s*$/); if (m) haul = [dg(m[1]), dg(m[2])]; }
+      } else if (R.haul.test(lb)) { const m = txt.match(/(\d[\d.]*)\s*\/\s*(\d[\d.]*)\s*$/); if (m) haul = [dg(m[1]), dg(m[2])];
+        const c = r.cells[1].cloneNode(true); c.querySelectorAll('span, img').forEach(e => { const k = RC.findIndex(x => new RegExp('\\b' + x + '\\b').test((e.className || '') + ' ' + (e.getAttribute('src') || ''))); if (k >= 0) e.replaceWith('#' + k + ':'); });
+        o.r = [0, 0, 0]; [...c.textContent.replace(/\s+/g, '').matchAll(/#(\d):([\d.]+)/g)].forEach(x => { o.r[+x[1]] += dg(x[2]); }); }
     });
     if (!o.o || !o.x || !barb || !isMine(o.o) || (!sent && !haul)) return null;
     const cap = q => Object.entries(q).reduce((a, [u, n]) => a + n * U[u][3], 0), left = {}; Object.entries(o.u).forEach(([u, n]) => { left[u] = n - (o.l[u] || 0); });
@@ -1316,42 +1333,127 @@
     o.t = o.t || Date.now(); o.i = view || o.t + ':' + o.x.join('|');
     return o;
   }
-  const loots = () => getG('tbp_loots', []).filter(x => Date.now() - x.t < LOOT_DAYS * 86400000);
-  function lootAdd(o) { if (!o) return; const l = loots().filter(x => x.i !== o.i); l.push(o); l.sort((a, b) => a.t - b.t); setG('tbp_loots', l.slice(-600)); }
+  const loots = () => getG('tbp_loots', []);
+  function lootAdd(list) { const l = new Map(loots().map(x => [x.i, x])); list.filter(Boolean).forEach(o => l.set(o.i, o)); setG('tbp_loots', [...l.values()].sort((a, b) => a.t - b.t).slice(-LOOT_MAX)); }
   // Minutos por campo da unidade mais lenta enviada
   const lootSpd = u => (SPD[u] || SPD[{ spear: 'axe', archer: 'axe', marcher: 'light', knight: 'light', catapult: 'ram' }[u]] || SPD.light)[1];
   // Soma de vários saques. h: horas de viagem (ida e volta) de cada 80 de carga enviada, ou seja, de cada leve
   function lootSum(list) {
-    const s = { k: list.length, n: 0, s: 0, full: 0, h: 0, cost: 0, lost: 0 };
+    const s = { k: list.length, n: 0, s: 0, full: 0, h: 0, lh: 0, cost: 0, r: [0, 0, 0] };
     list.forEach(x => { const us = Object.keys(x.u), sp = us.length ? Math.max(...us.map(lootSpd)) : lootSpd('light');
-      s.n += x.n; s.s += x.s; if (x.c > 0 && x.n >= x.c) s.full++; s.h += x.s / (U.light[3] || 80) * 2 * dist(x.o, x.x) * sp / 60;
-      Object.entries(x.l).forEach(([u, n]) => { s.lost += n; s.cost += n * U[u][1].reduce((a, b) => a + b, 0); }); });
+      s.n += x.n; s.s += x.s; if (x.c > 0 && x.n >= x.c) s.full++; const hh = 2 * dist(x.o, x.x) * sp / 60; s.h += x.s / (U.light[3] || 80) * hh; s.lh += (x.u.light || 0) * hh; if (x.r) x.r.forEach((v, k) => { s.r[k] += v; });
+      Object.entries(x.l).forEach(([u, n]) => { s.cost += n * U[u][1].reduce((a, b) => a + b, 0); }); });
     s.eff = s.s ? Math.round(s.n / s.s * 100) : 0; s.rate = s.h ? s.n / s.h : 0; s.net = s.n - s.cost;
     s.tip = s.cost && s.net < 0 ? ['r', T('perde mais do que traz: para de atacar ou limpa-a primeiro')] : s.cost ? ['y', T('perde tropas: explora antes de atacar')] : s.k >= 2 && s.full === s.k ? ['g', T('sempre cheia: manda mais leves')] : s.k >= 2 && s.eff < 50 ? ['y', T('quase vazia: ataca menos vezes')] : null;
     return s;
   }
-  function lootVillages() {
-    const g = {}; loots().forEach(x => { const k = x.x.join('|'); (g[k] = g[k] || []).push(x); });
-    return Object.entries(g).map(([k, l]) => Object.assign(lootSum(l), { at: k, v: (l.find(x => x.v) || {}).v || 0 })).sort((a, b) => (b.net < 0) - (a.net < 0) || b.rate - a.rate);
+  function lootVillages(list) {
+    const g = {}; (list || loots()).forEach(x => { const k = x.x.join('|'); (g[k] = g[k] || []).push(x); });
+    // o conselho vem dos últimos 10 saques a cada aldeia; as contas, do período todo
+    return Object.entries(g).map(([k, l]) => Object.assign(lootSum(l), { at: k, v: (l.find(x => x.v) || {}).v || 0, tip: lootSum(l.slice(-10)).tip })).sort((a, b) => (b.net < 0) - (a.net < 0) || b.rate - a.rate);
+  }
+
+  // ---------- Ler todos os relatórios ----------
+  const lootRun = { on: false, stop: false, msg: '', wait: 1000 };
+  // Lista de relatórios: os meus ataques a bárbaras (pelo título) e as outras páginas e pastas. Os endereços fazem-se só com
+  // pasta e página, nunca com a ligação do jogo (podia ser a de apagar)
+  function lootFind(doc, group) {
+    const ids = new Map(), pages = new Set(), barbs = new Set((get('barbs', null) || { list: [] }).list.map(b => b.x + '|' + b.y));
+    doc.querySelectorAll('a[href*="view="]').forEach(a => { const h = a.getAttribute('href'), m = h.match(/[?&]view=(\d+)/); if (!m || !/[?&]screen=report\b/.test(h)) return;
+      const t = a.textContent.replace(/\s+/g, ' '), c = coordsIn(t), ok = c.length >= 2 && isMine(c[0]) && (GT.barb.test(t) || barbs.has(c[1].join('|'))); ids.set(m[1], ids.get(m[1]) || ok); });
+    [...[...doc.querySelectorAll('a[href*="screen=report"]')].map(a => a.getAttribute('href')), ...[...doc.querySelectorAll('option')].map(o => o.value)].forEach(h => {
+      if (/[?&](view|action)=/.test(h) || !/screen=report\b/.test(h)) return; const f = h.match(/[?&]from=(\d+)/), g = h.match(/[?&]group_id=(-?\d+)/); if (f || g) pages.add((g ? g[1] : group) + ':' + (f ? f[1] : 0)); });
+    return { ids, pages: [...pages] };
+  }
+  const lootHost = () => box.querySelectorAll('.tbp-loot').forEach(e => { e.outerHTML = renderLoot(); restoreDet(); });
+  const lootMsg = m => { lootRun.msg = m; box.querySelectorAll('.tbp-lootp').forEach(e => { e.textContent = m; }); };
+  async function lootReadAll() {
+    if (lootRun.on) { lootRun.stop = true; return; }
+    if (Date.now() - (getG('tbp_lootlock', 0) || 0) < 15000) { toast(T('Já está a ler noutro separador.'), false); return; }
+    Object.assign(lootRun, { on: true, stop: false, msg: '' }); lootHost();
+    const skip = getG('tbp_lootskip', []), done = new Set([...loots().filter(x => x.r || !x.n).map(x => x.i), ...skip]), all = !!getG('tbp_lootall', false); let buf = [], end = '', good = false, n = 0, first = true;
+    const flush = () => { if (buf.length) lootAdd(buf); buf = []; setG('tbp_lootskip', skip.slice(-LOOT_MAX)); };
+    // um pedido de cada vez; para se o jogo pedir uma verificação
+    const page = async q => { if (!first) await new Promise(r => setTimeout(r, lootRun.wait)); first = false; if (lootRun.stop) throw 'stop'; setG('tbp_lootlock', Date.now());
+      const r = await pfetch(link('report') + q); if (r.ok === false) throw 'read'; const html = await r.text(); const doc = new DOMParser().parseFromString(html, 'text/html');
+      if (doc.querySelector('#botprotection_quest, #bot_check, .bot-protection-row, .h-captcha, .g-recaptcha, iframe[src*="captcha"]')) throw 'bot'; return doc; };
+    window.addEventListener('pagehide', flush);
+    try {
+      const g0 = (location.search.match(/[?&]group_id=(-?\d+)/) || [])[1], q = [':0', ...(screen === 'report' && g0 ? [g0 + ':0'] : [])], seen = new Set(q), todo = new Set(), old = new Set(); let k = 0, any = false;
+      while (q.length && k < 400) {
+        const [g, f] = q.shift().split(':'); if (old.has(g) && f !== '0') continue;
+        const L = lootFind(await page('&mode=attack' + (g ? '&group_id=' + g : '') + (+f ? '&from=' + f : '')), g); k++;
+        if (L.ids.size) any = true;
+        const fresh = [...L.ids].filter(([i]) => !done.has(i)); fresh.forEach(([i, ok]) => { if (ok) todo.add(i); });
+        // já se leu tudo uma vez: quando uma página não traz saques novos, as seguintes dessa pasta são mais antigas
+        if (all && L.ids.size && !fresh.some(x => x[1])) old.add(g);
+        L.pages.forEach(p => { if (!seen.has(p)) { seen.add(p); q.push(p); } });
+        lootMsg(T('A procurar relatórios: página {0}, {1} por ler', k, todo.size));
+      }
+      if (!any) end = T('Não encontrei a lista de relatórios. Copia essa página para diagnóstico.');
+      else {
+        const ids = [...todo].sort((a, b) => b - a); let bad = 0; const t0 = Date.now(); // os mais recentes primeiro
+        for (let i = 0; i < ids.length; i++) {
+          const left = (ids.length - i) * (i > 2 ? (Date.now() - t0) / i : lootRun.wait + 400); lootMsg(T('A ler {0} de {1}, faltam {2}', i + 1, ids.length, hm(left / 1000)));
+          const doc = await page('&mode=attack&view=' + ids[i]), o = parseReport(doc, ids[i]);
+          if (o) { buf.push(o); n++; bad = 0; } else if ([...doc.querySelectorAll('td, th')].some(c => GT.report.time.test(c.textContent.trim()))) { skip.push(ids[i]); bad = 0; } else if (++bad >= 3) throw 'read';
+          if (i % 10 === 9) { flush(); lootHost(); }
+        }
+        if (!bad) { good = true; setG('tbp_lootall', true); }
+        end = ids.length ? T('{0} saques lidos.', n) : T('Não há relatórios de saque novos.');
+      }
+    } catch (e) { end = e === 'stop' ? T('Parado. O que já foi lido fica guardado.') : e === 'bot' ? T('O jogo pediu uma verificação. Parei: resolve-a no jogo e volta a tentar.') : T('Não consegui ler os relatórios. Se a sessão terminou, volta a entrar no jogo.'); if (e !== 'stop' && e !== 'bot' && e !== 'read') console.error('[Atalaia]', e); }
+    window.removeEventListener('pagehide', flush); flush(); setG('tbp_lootlock', 0);
+    Object.assign(lootRun, { on: false, stop: false, msg: end }); toast(end, good); lootHost();
+  }
+
+  // ---------- Análise geral ----------
+  const lootUI = { per: 0 }; // período em dias; 0 = tudo
+  const lootBands = [[0, 5], [5, 10], [10, 15], [15, Infinity]];
+  // Médias por dia e uso das leves: só com os saques desta aldeia, do primeiro lido no período até agora
+  function lootDaily(l) {
+    const m = l.filter(x => x.o[0] === own[0] && x.o[1] === own[1]); if (!m.length || !getG('tbp_lootall', false)) return null;
+    const span = (Date.now() - Math.min(...m.map(x => x.t))) / 3600000; if (span < 6) return null;
+    const s = lootSum(m), mines = prod().reduce((a, b) => a + b, 0) * 86400, day = s.n / span * 24, lc = unitTot('light');
+    return { day, pct: mines > 0 ? Math.round(day / mines * 100) : null, use: lc > 0 && s.lh ? Math.min(100, Math.round(s.lh / (lc * span) * 100)) : null };
+  }
+  function lootTips(l) {
+    const S = lootSum(l), out = [], D = lootDaily(l); if (S.k < 10) return [['b', T('Poucos relatórios para tirar conclusões: lê todos.')]];
+    const bad = lootVillages(l).filter(v => v.net < 0), full = Math.round(S.full / S.k * 100);
+    if (bad.length) { const c = fmt(bad.reduce((a, v) => a + v.cost, 0)); out.push(['r', bad.length > 1 ? T('{0} aldeias dão prejuízo (baixas de {1}): tira-as da lista ou limpa-as primeiro.', bad.length, c) : T('1 aldeia dá prejuízo (baixas de {0}): tira-a da lista ou limpa-a primeiro.', c)]); }
+    if (full >= 80) out.push(['y', T('{0}% voltaram cheios: as bárbaras têm mais do que levas. Manda mais 1 leve por ataque.', full)]); else if (full < 40) out.push(['y', T('Só {0}% voltaram cheios: manda menos leves por ataque ou ataca mais aldeias.', full)]);
+    const cut = [5, 10, 15].map(c => [c, lootSum(l.filter(x => dist(x.o, x.x) <= c)), lootSum(l.filter(x => dist(x.o, x.x) > c))]).find(([, a, b]) => a.k >= 5 && b.k >= 5 && b.rate < a.rate / 2);
+    if (cut) out.push(['y', T('A mais de {0} campos cada leve rende {1} por hora, contra {2} até {0}: ataca primeiro as próximas.', cut[0], fmt(cut[2].rate), fmt(cut[1].rate))]);
+    if (D && D.use != null && D.use < 50) out.push(['y', T('As leves só andam em viagem {0}% do tempo: envia mais vezes por dia.', D.use)]);
+    return out.length ? out : [['g', T('Nada de grave: o farm está equilibrado.')]];
   }
   const lootOpen = () => screen === 'report' ? loots().find(x => x.i === (location.search.match(/[?&]view=(\d+)/) || [])[1]) : null;
   function renderLoot() {
-    const l = loots(), cur = lootOpen(), S = lootSum(l), tr = (a, b) => `<tr><td>${a}</td><td style="text-align:right"><b>${b}</b></td></tr>`;
-    let h = '';
-    if (cur) { const c = lootSum([cur]); h += `<table class="vis"><tr><th colspan="2">${T('Este saque')}</th></tr>${tr(T('Eficiência'), T('{0} de {1} ({2}%)', fmt(c.n), fmt(c.s), c.eff))}${tr(T('Por leve e hora'), fmt(c.rate))}${c.cost ? tr(T('Custo das baixas'), `<span class="warn">${fmt(c.cost)}</span>`) + tr(T('Saldo'), `<span class="${c.net < 0 ? 'warn' : 'ok'}">${fmt(c.net)}</span>`) : ''}</table>`; }
-    h += `<table class="vis"><tr><th colspan="2">${T('Eficiência dos saques')}</th></tr>`;
+    const l0 = loots(), l = lootUI.per ? l0.filter(x => Date.now() - x.t < lootUI.per * 86400000) : l0, cur = lootOpen(), S = lootSum(l), tr = (a, b) => `<tr><td>${a}</td><td style="text-align:right"><b>${b}</b></td></tr>`, money = s => tr(T('Custo das baixas'), `<span class="warn">${fmt(s.cost)}</span>`) + tr(T('Saldo'), `<span class="${s.net < 0 ? 'warn' : 'ok'}">${fmt(s.net)}</span>`);
+    let h = '<div class="tbp-loot">';
+    if (cur) { const c = lootSum([cur]); h += `<table class="vis"><tr><th colspan="2">${T('Este saque')}</th></tr>${tr(T('Eficiência'), T('{0} de {1} ({2}%)', fmt(c.n), fmt(c.s), c.eff))}${tr(T('Por leve e hora'), fmt(c.rate))}${c.cost ? money(c) : ''}</table>`; }
+    h += `<table class="vis"><tr><th colspan="2">${T('Eficiência dos saques')}</th></tr><tr><td colspan="2"><button class="btn${lootRun.on ? '' : ' btn-confirm-yes'} tbp-lootall" type="button">${lootRun.on ? T('Parar') : getG('tbp_lootall', false) ? T('Ler os relatórios novos') : T('Ler todos os relatórios')}</button> <b class="tbp-lootp">${esc(lootRun.msg)}</b><div class="mut">${T('Um pedido por segundo; cada relatório só se lê uma vez e fica marcado como lido no jogo.')}</div></td></tr>`;
+    h += `<tr><td>${T('Período')}</td><td style="text-align:right"><select class="tbp-lootper">${[[0, T('tudo')], [1, T('24 horas')], [3, T('{0} dias', 3)], [7, T('{0} dias', 7)]].map(([v, n]) => `<option value="${v}"${v === lootUI.per ? ' selected' : ''}>${n}</option>`).join('')}</select></td></tr>`;
     const bits = Object.values(get('fa_hist', {})).map(x => String(x.b || '')).join(''), as = bits.length >= 5 ? `<div class="mut">${T('No assistente, {0}% das últimas {1} cargas voltaram cheias.', Math.round((bits.split('1').length - 1) / bits.length * 100), bits.length)}</div>` : '';
-    if (!l.length) return h + `<tr><td colspan="2" class="mut">${T('Ainda sem dados. Abre relatórios de saques a bárbaras: cada um entra na conta.')}${as}</td></tr></table>`;
-    h += tr(T('Eficiência'), T('{0} de {1} ({2}%)', fmt(S.n), fmt(S.s), S.eff)) + tr(T('Voltaram cheios'), T('{0} de {1} ({2}%)', S.full, S.k, Math.round(S.full / S.k * 100))) + tr(T('Por leve e hora'), fmt(S.rate));
-    if (S.cost) h += tr(T('Custo das baixas'), `<span class="warn">${fmt(S.cost)}</span>`) + tr(T('Saldo'), `<span class="${S.net < 0 ? 'warn' : 'ok'}">${fmt(S.net)}</span>`);
-    h += `<tr><td colspan="2" class="mut">${T('{0} relatórios abertos nos últimos {1} dias. Cada relatório de saque que abres entra na conta.', l.length, LOOT_DAYS)}${as}</td></tr></table>`;
-    const vs = lootVillages(), row = v => `<tr><td>${v.tip ? dot(v.tip[0]) : ''}${v.v ? `<a href="${link('info_village')}&id=${v.v}">${v.at}</a>` : v.at}${v.tip ? `<div class="mut">${v.tip[1]}</div>` : ''}</td><td>${v.k}</td><td>${v.eff}%</td><td>${fmt(v.rate)}</td></tr>`;
+    if (!l.length) return h + `<tr><td colspan="2" class="mut">${T('Ainda sem dados neste período.')}${as}</td></tr></table></div>`;
+    const D = lootDaily(l), pc = s => Math.round(s.full / s.k * 100) + '%';
+    h += tr(T('Saques lidos'), fmt(S.k)) + tr(T('Total saqueado'), fmt(S.n) + (S.r.some(Boolean) ? `<div style="font-weight:normal">${S.r.map((x, k) => rIco(k) + fmt(x)).join(' ')}</div>` : ''));
+    if (D) h += tr(T('Por dia'), D.pct == null ? fmt(D.day) : T('{0} ({1}% das minas)', fmt(D.day), D.pct));
+    h += tr(T('Eficiência'), T('{0} de {1} ({2}%)', fmt(S.n), fmt(S.s), S.eff)) + tr(T('Voltaram cheios'), T('{0} de {1} ({2}%)', fmt(S.full), fmt(S.k), Math.round(S.full / S.k * 100))) + tr(T('Por leve e hora'), fmt(S.rate));
+    if (D && D.use != null) h += tr(T('Leves em viagem'), T('{0}% do tempo', D.use));
+    if (S.cost) h += money(S);
+    h += `</table><table class="vis"><tr><th>${T('Onde melhorar')}</th></tr>${lootTips(l).map(([c, t]) => `<tr><td>${dot(c)}${t}</td></tr>`).join('')}${as ? `<tr><td>${as}</td></tr>` : ''}</table>`;
+    const tab4 = (title, rows) => rows.length ? `<table class="vis"><tr><th>${title}</th><th>${T('Saques')}</th><th>${T('Cheios')}</th><th>${T('Leve/h')}</th></tr>${rows.map(([n, s]) => `<tr><td>${n}</td><td>${fmt(s.k)}</td><td>${pc(s)}</td><td>${fmt(s.rate)}</td></tr>`).join('')}</table>` : '';
+    const grp = (defs, f) => defs.map(([n, t]) => [n, lootSum(l.filter(x => t(f(x))))]).filter(x => x[1].k);
+    h += tab4(T('Campos'), grp(lootBands.map(([a, b]) => [b === Infinity ? T('mais de {0}', a) : a + ' - ' + b, d => d > a && d <= b]), x => dist(x.o, x.x)));
+    h += tab4(T('Leves'), grp([[1, 1], [2, 2], [3, 3], [4, 5], [6, 10], [11, Infinity]].map(([a, b]) => [b === Infinity ? T('mais de {0}', a - 1) : a === b ? a : a + ' - ' + b, n => n >= a && n <= b]), x => x.u.light || 0));
+    const vs = lootVillages(l), row = v => `<tr><td>${v.tip ? dot(v.tip[0]) : ''}${v.v ? `<a href="${link('info_village')}&id=${v.v}">${v.at}</a>` : v.at}${v.tip ? `<div class="mut">${v.tip[1]}</div>` : ''}</td><td>${v.k}</td><td>${v.eff}%</td><td>${fmt(v.rate)}</td></tr>`;
     const hd = `<tr><th>${T('Aldeia')}</th><th>${T('Saques')}</th><th>${T('Eficiência')}</th><th>${T('Leve/h')}</th></tr>`;
     h += `<table class="vis">${hd}${vs.slice(0, 10).map(row).join('')}</table>`;
     if (vs.length > 10) h += `<details><summary class="mut">${T('Mais {0} aldeias', vs.length - 10)}</summary><table class="vis">${hd}${vs.slice(10).map(row).join('')}</table></details>`;
-    return h;
+    return h + '</div>';
   }
-  if (screen === 'report') { try { const m = location.search.match(/[?&]view=(\d+)/); if (m) lootAdd(parseReport(document, m[1])); } catch (e) { console.error('[Atalaia]', e); } }
+  if (screen === 'report') { try { const m = location.search.match(/[?&]view=(\d+)/); if (m) lootAdd([parseReport(document, m[1])]); } catch (e) { console.error('[Atalaia]', e); } }
   Object.assign(EN, {
     "Arrasta para mover. Duplo clique repõe a posição.": "Drag to move. Double-click resets the position.",
     "Minimizar (Esc)": "Minimise (Esc)",
@@ -1612,6 +1714,9 @@ a.tbp-buildbtn{box-shadow:0 0 0 2px #fff,0 0 0 4px #2e7d32,0 0 10px 3px rgba(46,
     if (e.key === 'Escape' && !box.classList.contains('min')) { box.classList.add('min'); setG('tbp_min', true); }
   });
   const restoreDet = () => box.querySelectorAll('details').forEach(d => { const sm = d.querySelector('summary'); if (sm && openDet.has(sm.textContent.trim())) d.open = true; });
+  // Eficiência dos saques: o quadro aparece em três sítios e redesenha-se sozinho
+  box.addEventListener('click', e => { if (e.target.closest('.tbp-lootall')) lootReadAll(); });
+  box.addEventListener('change', e => { if (e.target.matches('.tbp-lootper')) { lootUI.per = +e.target.value || 0; lootHost(); } });
   $('tbp-min').addEventListener('click', e => { e.stopPropagation(); box.classList.toggle('min'); setG('tbp_min', box.classList.contains('min')); });
   // Mover livremente (rato e toque) e lembrar posição e tamanho
   {
@@ -2023,7 +2128,7 @@ ${accLine}${others}
     const top = (ps && Array.isArray(ps.top) ? ps.top : [...near15].sort((a, b) => b.pts - a.pts).slice(0, 3)).filter(x => isObj(x) && isNum(x.pts));
     const vizTxt = med == null ? '' : T('vizinhos{0}: mediana {1}{2}', ps ? T(' ({0} no raio)', fmt(ps.n)) : '', fmt(Math.round(med)), top.length ? T(' · mais fortes {0}', top.map(x => esc(String(x.name || '?')) + ' ' + fmt(x.pts)).join(', ')) : '');
     add(T('Pontos'), fmt(pts) + (day != null ? T(' (+{0}/dia)', fmt(day)) : ''), med && pts < med * 0.5 ? 'y' : top.length && top[0].pts > pts * 5 ? 'y' : 'g', vizTxt, link('ranking'));
-    return `<table class="vis tbp-ev"><tr><th>${T('Indicador')}</th><th style="text-align:right">${T('Valor')}</th></tr>${rows.join('')}</table>` + (loots().length ? renderLoot() : '') + renderNobre();
+    return `<table class="vis tbp-ev"><tr><th>${T('Indicador')}</th><th style="text-align:right">${T('Valor')}</th></tr>${rows.join('')}</table>` + renderLoot() + renderNobre();
   }
 
   Object.assign(EN, {
@@ -3110,6 +3215,6 @@ Object.assign(EN, {
   setInterval(() => { if (document.hidden) return; if (getG('tbp_auto', true)) refresh(false); else if (tab === 'agora' || tab === 'evol') safeRender(); }, 30000);
   try { if (W.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
   // Gancho para os testes automáticos (não é usado no jogo)
-  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { scavAfterSend, scavDur, sleepWin, inNight, wakeWindow, refresh, parseOffers, TMISS, T, LANG, GLANG, genPlan, worldNotes, PROF, bPopAt, farmCap, storCap, parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, parseReport, lootWhen, lootSum, lootVillages, loots, recommend, modelGoals, modelKey, modelList, modelW, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, ctxAgain, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
+  try { if (W.__ATALAIA_TEST__) Object.assign(W.__ATALAIA_TEST__, { scavAfterSend, scavDur, sleepWin, inNight, wakeWindow, refresh, parseOffers, TMISS, T, LANG, GLANG, genPlan, worldNotes, PROF, bPopAt, farmCap, storCap, parseScav, parseTrain, parseTrainSplit, parseMain, parseCmds, parseInc, parseSmith, parseWorldXml, applyWorld, scavConst, scavPlan, parseReport, lootWhen, lootSum, lootVillages, loots, lootFind, lootReadAll, lootTips, lootRun, recommend, modelGoals, modelKey, modelList, modelW, situation, rowsAgora, parseProd, parseBuilds, parseUnits, refreshAcc, accData, triage, transfers, supportPlan, opPlan, roleTemplate, suggestRoles, renderConta, HAS, otherOwner, nightQueue, marketAdvice, renderNobre, renderPlano, renderEvol, status, nextStep, renderAgora, ctxAgain, otherVillages, guessUnit, parseWhen, cost, WORLD, U, B, SPD, DEF }); } catch (e) {}
   }
 })();

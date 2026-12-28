@@ -558,8 +558,32 @@ console.log('Perfis de aldeia');
   const dead = go(now(60000).replace(/<table id="attack_results".*?<\/table>/s, '').replace(/>1<\/td>/, '>2</td>')).store['pt119:tbp_loots'][0]; eq([dead.n, dead.c, dead.s, dead.l], [0, 0, 160, { light: 2 }], 'saques: ataque perdido conta como zero');
   eq(go(now(60000).replace('80/80', '1<span class="grey">.</span>234/2.400')).store['pt119:tbp_loots'][0].n, 1234, 'saques: milhares');
   const mk = (i, x, n, c) => ({ i, t: Date.now(), o: [355, 612], x, v: 0, n, c, s: c, u: { light: c / 80 }, l: {} });
-  const v = load({ screen: 'report', body: '<div id="content_value"></div>', store: { 'pt119:tbp_loots': [mk('1', [356, 612], 80, 80), mk('2', [356, 612], 80, 80), mk('3', [359, 612], 20, 80), mk('4', [359, 612], 20, 80), Object.assign(mk('5', [1, 1], 5, 80), { t: 1 })] } }).api.lootVillages();
-  eq(v.map(x => [x.at, x.k, x.eff, x.tip[0]]), [['356|612', 2, 100, 'g'], ['359|612', 2, 25, 'y']], 'saques: aldeias por rendimento, conselhos, e os antigos saem');
+  const v = load({ screen: 'report', body: '<div id="content_value"></div>', store: { 'pt119:tbp_loots': [mk('1', [356, 612], 80, 80), mk('2', [356, 612], 80, 80), mk('3', [359, 612], 20, 80), mk('4', [359, 612], 20, 80)] } }).api.lootVillages();
+  eq(v.map(x => [x.at, x.k, x.eff, x.tip[0]]), [['356|612', 2, 100, 'g'], ['359|612', 2, 25, 'y']], 'saques: aldeias por rendimento, e conselhos');
+  // ler todos: lista com páginas e pastas; só os meus ataques a bárbaras; nunca segue ligações com ação
+  const li = (id, t) => `<tr><td><a class="report-link" href="/game.php?village=50001&screen=report&mode=attack&group_id=0&view=${id}">${t}</a> <a href="/game.php?village=50001&screen=report&action=del_one&id=${id}&h=x">x</a></td></tr>`;
+  const me = 'Jogador (Aldeia Exemplo (355|612) K63) atacou ', LIST = (rows, nav) => '<table id="report_list">' + rows.join('') + '</table>' + nav;
+  const P0 = LIST([li(901, me + 'Aldeia bárbara (353|614) K63'), li(902, me + 'Casa do Vizinho (360|610) K63'), li(903, 'Vizinho (Casa (360|610) K63) atacou Aldeia Exemplo (355|612) K63')], '<a href="/game.php?village=50001&screen=report&mode=attack&group_id=0&from=12">[2]</a><a href="/game.php?village=50001&screen=report&mode=all&group_id=55">Farm</a><a href="/game.php?village=50001&screen=report&action=del_all&group_id=0&from=0&h=x">Apagar</a>');
+  const P1 = LIST([li(904, me + 'Aldeia bárbara (353|614) K63')], ''), P2 = LIST([li(905, me + 'Aldeia bárbara (350|612) K63'), li(906, me + 'Aldeia bárbara (350|612) K63')], '');
+  const run = async (o, tweak) => { const r = load(Object.assign({ screen: 'report', body: '<div id="content_value"></div>' }, o)); const urls = []; r.api.lootRun.wait = 0;
+    r.w.fetch = async u => { u = String(u); urls.push(u); const h = tweak && tweak(u, urls.length, r); if (h != null) return { text: async () => h }; return { text: async () => /view=906/.test(u) ? F.replace('<th>---</th>', '<th>Alguém</th>') : /view=/.test(u) ? now(3600000 * 30) : /from=12/.test(u) ? P1 : /group_id=55/.test(u) ? P2 : P0 }; };
+    await r.api.lootReadAll(); return Object.assign(r, { urls }); };
+  pending.push((async () => {
+    const r = await run(); const views = r.urls.filter(u => /view=/.test(u)).map(u => u.match(/view=(\d+)/)[1]);
+    eq(views, ['906', '905', '904', '901'], 'ler todos: todas as páginas e pastas, só os meus ataques a bárbaras, os recentes primeiro');
+    ok(!r.urls.some(u => /action=|[?&]h=/.test(u)), 'ler todos: nunca pede ligações com ação', r.urls);
+    eq([r.store['pt119:tbp_loots'].map(x => x.i).sort(), r.store['pt119:tbp_lootskip'], r.store['pt119:tbp_lootall'], r.store['pt119:tbp_loots'][0].r], [['901', '904', '905'], ['906'], true, [29, 20, 31]], 'ler todos: guardados, com madeira, argila e ferro');
+    const t = r.d.getElementById('tbp-ctx').textContent; ok(/3 saques lidos/.test(t) && /Ler os relatórios novos/.test(t) && /Total saqueado240/.test(t) && /Por dia/.test(t) && /Onde melhorar/.test(t), 'ler todos: análise geral no painel', t);
+    const n = r.urls.length; await r.api.lootReadAll(); ok(!r.urls.slice(n).some(u => /view=/.test(u)), 'ler todos: a segunda vez não relê nenhum', r.urls.slice(n));
+    const b = await run({}, (u, k) => k === 4 ? '<div id="botprotection_quest"></div>' : null); eq([b.urls.length, !!b.store['pt119:tbp_lootall'], b.api.lootRun.on], [4, false, false], 'ler todos: para logo se o jogo pedir verificação');
+    const s = await run({}, (u, k, r) => { if (/view=905/.test(u)) r.d.querySelector('.tbp-lootall').click(); return null; }); eq([s.store['pt119:tbp_loots'].map(x => x.i), !!s.store['pt119:tbp_lootall']], [['905'], false], 'ler todos: Parar guarda o que já leu');
+    const e = await run({}, () => '<div>login</div>'); ok(e.urls.length === 2 - 1 && /Não encontrei a lista/.test(e.api.lootRun.msg), 'ler todos: sem lista, para e diz', [e.urls.length, e.api.lootRun.msg]);
+    const q = await run({}, u => /view=/.test(u) ? '<div>login</div>' : null); ok(q.urls.filter(u => /view=/.test(u)).length === 3 && !q.store['pt119:tbp_lootall'], 'ler todos: páginas ilegíveis, para ao fim de três', q.urls.length);
+    const z = load({ screen: 'report', body: '<div id="content_value"></div>' }); eq([z.api.lootRun.on, z.store['pt119:tbp_lootlock']], [false, undefined], 'ler todos: nada corre sozinho');
+  })());
+  { const many = [...Array(12).keys()].map(i => mk('n' + i, [356, 612], 80, 80)).concat([...Array(6).keys()].map(i => mk('f' + i, [355, 592], 80, 80)), [Object.assign(mk('z', [357, 612], 80, 80), { u: { light: 2 }, l: { light: 1 }, s: 160 })]);
+    const a = load({ screen: 'report', body: '<div id="content_value"></div>', store: { 'pt119:tbp_loots': many } }).api, tx = a.lootTips(many).map(x => x[1]).join(' ');
+    ok(/1 aldeia dá prejuízo \(baixas de 475\)/.test(tx) && /Manda mais 1 leve/.test(tx) && /A mais de 5 campos/.test(tx), 'análise: prejuízo, cargas cheias e distância', tx); }
   ok(Math.abs(v[0].rate - 80 / (2 * api.SPD.light[1] / 60)) < 0.01, 'saques: rendimento por leve e hora com ida e volta', v[0].rate);
 }
 { // Modelos de tropas no Recrutar

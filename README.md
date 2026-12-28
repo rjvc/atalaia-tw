@@ -128,6 +128,10 @@ Os sintéticos estão marcados em `test/fixtures/LEIA-ME.md`.
 ## 6.2.5
 - Assistente de Saque: o painel mostra logo os leves em casa e para quantos envios do modelo A chegam, e atualiza a cada envio. Lê a tabela de tropas do próprio jogo (no telemóvel escondida em "Gerir modelos"); sem ela, usa os dados da busca. Nada é pedido ao servidor.
 
+## 6.7.0
+- Eficiência dos saques: botão "Ler todos os relatórios". Um toque lê a lista e cada relatório de saque ainda não lido, um pedido por segundo, com progresso e botão Parar. Cada relatório só se lê uma vez; depois, "Ler os relatórios novos". Para se o jogo pedir uma verificação.
+- Análise geral do farm: total saqueado por recurso, por dia face às minas, leves em viagem, rendimento por distância e por leves enviadas, e "Onde melhorar". Período: tudo, 24 horas, 3 ou 7 dias.
+
 ## 6.6.0
 - Eficiência dos saques: cada relatório de saque a uma bárbara que abres é lido na própria página, sem pedidos ao servidor, e fica 14 dias na conta.
 - Mostra o que voltou face à capacidade enviada, quantos voltaram cheios, o rendimento por leve e hora (ida e volta), o custo das baixas e o saldo. No ecrã dos relatórios, no Assistente de Saque e na Evolução.
