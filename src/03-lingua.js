@@ -2,7 +2,9 @@
   // Duas línguas diferentes: a do JOGO (para ler as páginas; vem do domínio do servidor) e a do PAINEL (escolhida nas
   // Opções; por omissão a do jogo). Os textos do painel escrevem-se em português dentro de T('...'); cada módulo junta
   // as suas traduções a EN. Valores variáveis entram como {0}, {1}... e passam como argumentos: T('faltam {0}', x).
-  const GLANG = /\.com\.pt$/i.test(location.hostname) ? 'pt' : 'en';
+  // Clone privado (localhost, rede local...): páginas em português, e o motor automático (85) pode trabalhar
+  const PRIV = /^(localhost|127\.0\.0\.1|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|([a-z0-9-]+\.)+(localhost|test|local|lan|internal|home\.arpa))$/i.test(location.hostname);
+  const GLANG = PRIV || /\.com\.pt$/i.test(location.hostname) ? 'pt' : 'en';
   const LANG = (() => { try { const v = GM_getValue('tbp_lang', null); if (v === 'pt' || v === 'en') return v; } catch (e) {} return GLANG; })();
   const LOC = LANG === 'en' ? 'en-GB' : 'pt-PT';
   const EN = {};
